@@ -71,7 +71,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: npm install --prefix /tmp/pw --no-save playwright@1.66.1
-      - run: go build -o /tmp/serve ./internal/testserver/serve
+      # Git does not trust the checkout inside the container, so Go cannot read its version.
+      - run: go build -buildvcs=false -o /tmp/serve ./internal/testserver/serve
       - run: node conformance/playwright/verify.mjs --server /tmp/serve --playwright /tmp/pw/node_modules/playwright
         env:
           HOME: /root

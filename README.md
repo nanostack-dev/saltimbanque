@@ -66,9 +66,8 @@ Both drive the same browser on the same pages, on Linux in Docker (arm64, Playwr
 
 The browser itself takes most of the memory, and no driver changes that.
 
-saltimbanque is younger and smaller. This version drives Chromium only. Use Playwright if you need:
+saltimbanque is younger and smaller. This version drives Chromium, not Firefox or WebKit. Use Playwright if you need one of those, or:
 
-- Firefox or WebKit
 - network mocks, HAR files, WebSocket routes, proxies or an API client
 - device emulation, permissions, a controlled clock or a saved browser profile
 - videos, comparison of screenshots, or traces with pictures of the page
