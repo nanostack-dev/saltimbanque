@@ -1,0 +1,269 @@
+=== FIL-01 P0 Fill textarea and input
+# playwright tests/page/page-fill.spec.ts:23 FI-001 (Apache-2.0)
+goto /input/textarea.html
+fill textarea "some value"
+want "some value" result
+eval result = ''
+fill input "some value"
+want "some value" result
+
+=== FIL-02 P0 Input types that cannot be filled
+# playwright tests/page/page-fill.spec.ts:35 FI-003 (Apache-2.0)
+goto /input/textarea.html
+repeat type=button,checkbox,file,image,radio,reset,submit <<
+  eval document.querySelector('input').setAttribute('type', '{type}')
+  fails invalid text="{type}" fill input "" timeout=2s
+>>
+
+=== FIL-03 P0 Date after a click (picker open); FI-010 time, FI-011 month, FI-012 week
+# playwright tests/page/page-fill.spec.ts:82 FI-008 (Apache-2.0)
+repeat field=date/2020-03-02,time/13:15,month/2020-07,week/2020-W50 <<
+  content <input type={field.0}>
+  click input
+  fill input "{field.1}"
+  value input "{field.1}"
+>>
+
+=== FIL-04 P0 datetime-local value is normalised by the browser
+# playwright tests/page/page-fill.spec.ts:151 FI-013 (Apache-2.0)
+content <input type=datetime-local>
+fill input "2020-03-02T05:15"
+value input "2020-03-02T05:15"
+fill input "2020-03-02T06:20:00"
+value input "2020-03-02T06:20"
+
+=== FIL-05 P1 Range input; the browser normalises and clamps
+# playwright tests/page/page-fill.spec.ts:54 FI-005 (Apache-2.0)
+content <input type=range min=0 max=100 value=50>
+fill input "42"
+value input "42"
+fill input "42.0"
+want-on input 42 e => e.valueAsNumber
+fill input "1e1"
+want-on input 10 e => e.valueAsNumber
+
+=== FIL-06 P1 Synthetic input is composed and leaves the shadow root; change is not
+# playwright tests/page/page-fill.spec.ts:98 FI-009 (Apache-2.0)
+goto /empty.html
+repeat field=color/#aaaaaa,date/2020-03-02,time/13:15,datetime-local/2020-03-02T13:15:30,month/2020-07,range/42,week/2020-W50 <<
+  content <<<
+    <body><script>{
+      const div = document.createElement('div');
+      div.attachShadow({ mode: 'open' }).innerHTML = '<input type={field.0}></input>';
+      document.body.appendChild(div);
+      window.firedEvents = [];
+      window.firedBodyEvents = [];
+      for (const type of ['input', 'change']) {
+        div.shadowRoot.querySelector('input').addEventListener(type, e => firedEvents.push(e.type + ':' + e.composed));
+        document.body.addEventListener(type, e => firedBodyEvents.push(e.type + ':' + e.composed));
+      }
+    }</script></body>
+  >>>
+  fill input "{field.1}"
+  want ["input:true", "change:false"] firedEvents
+  want ["input:true"] firedBodyEvents
+>>
+
+=== FIL-07 P0 contenteditable
+# playwright tests/page/page-fill.spec.ts:165 FI-014 (Apache-2.0)
+goto /input/textarea.html
+fill div[contenteditable] "some value"
+text div[contenteditable] "some value"
+
+=== FIL-08 P1 Editor that cancels beforeinput and writes the text itself: no double text
+# playwright tests/page/page-fill.spec.ts:180 FI-016 (Apache-2.0)
+content <<
+  <div id="editor" contenteditable="true"></div>
+  <script>
+    const editor = document.getElementById('editor');
+    editor.addEventListener('beforeinput', event => {
+      event.preventDefault();
+      editor.textContent = event.data;
+    });
+  </script>
+>>
+fill #editor "Playwright"
+expect #editor text "Playwright"
+
+=== FIL-09 P0 Fill replaces the old value, whatever the selection
+# playwright tests/page/page-fill.spec.ts:205 FI-017 (Apache-2.0)
+goto /input/textarea.html
+eval document.querySelector('input').value = 'value one'
+fill input "another value"
+want "another value" result
+eval document.querySelector('input').setSelectionRange(1, 2)
+fill input "maybe this one"
+want "maybe this one" result
+eval <<
+  () => {
+    const div = document.querySelector('div[contenteditable]');
+    div.innerHTML = 'some text <span>some more text<span> and even more text';
+    const range = document.createRange();
+    range.selectNodeContents(div.querySelector('span'));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+>>
+fill div[contenteditable] "replace with this"
+text div[contenteditable] "replace with this"
+
+=== FIL-10 P0 Not fillable
+# playwright tests/page/page-fill.spec.ts:231 FI-018 (Apache-2.0)
+content <select><option>value1</option></select>
+fails invalid text="input" fill select "" timeout=2s
+
+=== FIL-11 P0 Wait for enabled
+# playwright tests/page/page-fill.spec.ts:246 FI-020 (Apache-2.0)
+goto /input/textarea.html
+eval document.querySelector('input').disabled = true
+start fill input "some value"
+pending
+want "" result
+eval document.querySelector('input').disabled = false
+finish
+want "some value" result
+
+=== FIL-12 P0 Wait for editable (readonly)
+# playwright tests/page/page-fill.spec.ts:261 FI-021 (Apache-2.0)
+goto /input/textarea.html
+eval document.querySelector('textarea').readOnly = true
+start fill textarea "some value"
+pending
+want "" result
+eval document.querySelector('textarea').readOnly = false
+finish
+want "some value" result
+
+=== FIL-13 P0 Text goes to the target frame even when an iframe has focus
+# playwright tests/page/page-fill.spec.ts:303 FI-025 (Apache-2.0)
+content <<
+  <div contentEditable="true"></div>
+  <iframe srcdoc="<body contenteditable><p>old</p></body>"></iframe>
+>>
+focus iframe
+fill div "some value"
+text div "some value"
+fill frameLocator("iframe").locator("p") "new"
+expect frameLocator("iframe").locator("p") text "new"
+
+=== FIL-14 P0 Target in an inert container: never type into the previously focused field
+# playwright tests/page/page-fill.spec.ts:393 FI-034 (Apache-2.0)
+content <div inert id=container><input id=target></div><input id=outside>
+focus #outside
+start fill #target "some value"
+pending
+value #target ""
+value #outside ""
+eval document.querySelector('#container').removeAttribute('inert')
+finish
+value #target "some value"
+value #outside ""
+
+=== FIL-15 P0 Number input rejects text
+# playwright tests/page/page-fill.spec.ts:336 FI-029 (Apache-2.0)
+content <input id="input" type="number">
+fails invalid text="number" fill input "abc" timeout=2s
+
+=== FIL-16 P0 Fill with an empty string clears
+# playwright tests/page/page-fill.spec.ts:343 FI-030 (Apache-2.0)
+goto /input/textarea.html
+fill input "some value"
+want "some value" result
+fill input ""
+want "" result
+fill input "again"
+clear input
+want "" result
+
+=== FIL-17 P0 Fill whose input handler navigates
+# playwright tests/page/page-fill.spec.ts:351 FI-031 (Apache-2.0)
+goto /input/textarea.html
+content <input type=date>
+eval document.querySelector('input').addEventListener('input', () => location.href = '/empty.html')
+fill input "2020-03-02"
+wait-url **/empty.html
+
+=== FIL-18 P0 Two fills back to back
+# playwright tests/page/page-fill.spec.ts:362 FI-032 (Apache-2.0)
+content <input id="one"><input id="two">
+fill id=one "first value"
+fill id=two "second value"
+expect id=one value "first value"
+expect id=two value "second value"
+
+=== FIL-19 P1 Focus handler collapses the selection
+# playwright tests/page/page-fill.spec.ts:371 FI-033 (Apache-2.0)
+content <<
+  <div contenteditable="true">initial text</div>
+  <script>
+    document.querySelector('[contenteditable]').addEventListener('focus', () => {
+      const selection = window.getSelection();
+      if (selection.rangeCount > 0)
+        selection.collapseToEnd();
+    });
+  </script>
+>>
+fill div[contenteditable] "some value"
+text div[contenteditable] "some value"
+
+=== FIL-20 P0 Fill and read value through a label
+# playwright tests/page/retarget.spec.ts:214 RE-010 (Apache-2.0)
+repeat page=label/label/label,for/label/label,alone/input/input,button/input/input,link/input/input <<
+  eval <<<
+    () => {
+      document.body.innerHTML = {
+        label: '<label>Text <input id=target></label>',
+        for: '<label for=target>Text</label><input id=target>',
+        alone: '<input id=target>',
+        button: '<button><input id=target></button>',
+        link: '<a><input id=target></a>',
+      }['{page.0}'];
+    }
+  >>>
+  value {page.1} ""
+  fill {page.1} "foo"
+  value {page.1} "foo"
+  expect {page.1} value "foo"
+  eval document.querySelector('#target').value = 'bar'
+  value {page.1} "bar"
+  expect {page.1} value "bar"
+>>
+
+=== FIL-21 P1 Page overrides window.Event with a throwing constructor
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:193 (MIT)
+goto /cypress/issue-6125.html
+type #login_username "foobar"
+value #login_username "foobar"
+fill #login_password "secret"
+value #login_password "secret"
+
+=== FIL-22 P1 Focus on a non-focusable element does not blur the current one
+# playwright tests/page/page-focus.spec.ts:183 FO-010 (Apache-2.0)
+content <<
+  <div id="focusable" tabindex="0">focusable</div>
+  <div id="non-focusable">not focusable</div>
+  <script>
+    window.eventLog = [];
+    for (const id of ['focusable', 'non-focusable']) {
+      for (const type of ['blur', 'focus'])
+        document.getElementById(id).addEventListener(type, () => eventLog.push(type + ' ' + id));
+    }
+  </script>
+>>
+click #focusable
+want "focusable" document.activeElement.id
+focus #non-focusable
+want "focusable" document.activeElement.id
+want ["focus focusable"] eventLog
+
+=== FIL-23 P1 Script focus from the page into an iframe
+# playwright tests/page/page-focus.spec.ts:240 FO-013 (Apache-2.0)
+route /frame.html body="<input id=inner>"
+goto /empty.html
+content <iframe src="{PREFIX}/frame.html"></iframe><input id=outer>
+focus #outer
+expect #outer focused
+eval document.querySelector('iframe').contentDocument.querySelector('input').focus()
+expect iframe focused
+expect frameLocator("iframe").locator("#inner") focused

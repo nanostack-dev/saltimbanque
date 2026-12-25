@@ -1,0 +1,170 @@
+=== FRM-01 P0 Locator in an iframe
+# playwright tests/page/locator-frame.spec.ts:69 LO-089 (Apache-2.0)
+route /iframe.html body="<button>Hello iframe</button>"
+goto /empty.html
+content <iframe src="/iframe.html"></iframe>
+waitfor frameLocator("iframe").locator("button") visible
+inner-text frameLocator("iframe").locator("button") "Hello iframe"
+expect frameLocator("iframe").locator("button") text "Hello iframe"
+click frameLocator("iframe").locator("button")
+
+=== FRM-02 P0 Iframe with a 4px border and margins, 2x2 target
+# playwright tests/page/page-click.spec.ts:1047 CL-074 (Apache-2.0)
+repeat sizing=border-box,content-box <<
+  content <<<
+    <style>
+      body, html, iframe { margin: 0; padding: 0; border: none; box-sizing: {sizing}; }
+      iframe { border: 4px solid black; background: gray; margin-left: 33px; margin-top: 24px; width: 400px; height: 400px; }
+    </style>
+    <iframe srcdoc="
+      <style>
+        body, html { margin: 0; padding: 0; }
+        div { margin-left: 10px; margin-top: 20px; width: 2px; height: 2px; }
+      </style>
+      <div>Target</div>
+      <script>
+        document.querySelector('div').addEventListener('click', () => window.top._clicked = '{sizing}');
+      </script>
+    "></iframe>
+  >>>
+  click frameLocator("iframe").locator("div")
+  want "{sizing}" window._clicked
+>>
+
+=== FRM-03 P0 Iframe added late, then navigated
+# playwright tests/page/locator-frame.spec.ts:134 LO-098 (Apache-2.0)
+route /iframe.html body="<button>Hello iframe</button>"
+goto /empty.html
+eval <<
+  () => {
+    setTimeout(() => {
+      document.body.appendChild(document.createElement('iframe'));
+      setTimeout(() => { document.querySelector('iframe').src = 'iframe.html'; }, 500);
+    }, 500);
+  }
+>>
+start click frameLocator("iframe").locator("button")
+start inner-text frameLocator("iframe").locator("button") "Hello iframe"
+start expect frameLocator("iframe").locator("button") text "Hello iframe"
+finish
+
+=== FRM-04 P0 Frame navigates while the click waits
+# playwright tests/page/locator-frame.spec.ts:195 LO-101 (Apache-2.0)
+route /iframe.html body="<div><button>Hello iframe</button></div>"
+route /iframe-2.html body="<button onclick='window.hit = true'>Hello nested iframe</button>"
+goto /empty.html
+content <iframe src="/iframe.html"></iframe>
+start click frameLocator("iframe").locator('button:has-text("Hello nested iframe")')
+pending
+eval document.querySelector('iframe').src = '/iframe-2.html'
+finish
+want-on frameLocator("iframe").locator("button") true () => window.hit
+
+=== FRM-05 P0 Missing iframe: error names the frame step
+# playwright tests/page/locator-frame.spec.ts:98 LO-092 (Apache-2.0)
+goto /empty.html
+fails notfound,timeout text="iframe" click locator("body").frameLocator("iframe").locator("span") timeout=1s
+
+=== FRM-06 P0 Missing frame counts as hidden and detached
+# playwright tests/page/locator-frame.spec.ts:261 LO-107 (Apache-2.0)
+goto about:blank
+hidden frameLocator("iframe1").locator("button") true
+visible frameLocator("iframe1").locator("button") false
+waitfor frameLocator("iframe1").locator("button") hidden timeout=1s
+waitfor frameLocator("iframe1").locator("button") detached timeout=1s
+fails timeout waitfor frameLocator("iframe1").locator("button") attached timeout=1s
+
+=== FRM-07 P1 Click in a hidden iframe waits and says why
+# playwright tests/page/locator-frame.spec.ts:351 LO-112 (Apache-2.0)
+repeat src=/hidden-frame.html,{CROSS}/hidden-frame.html <<
+  route /hidden-frame.html body="<button onclick='window.__clicked = true'>Button</button>"
+  goto /empty.html
+  content <iframe name="frame" style="visibility: hidden" src="{src}"></iframe>
+  expect frameLocator("[name=frame]").locator("button") hidden
+  fails notready,timeout text="hidden" click frameLocator("[name=frame]").locator("button") timeout=1s
+  want-on frameLocator("[name=frame]").locator("button") null () => window.__clicked
+  start click frameLocator("[name=frame]").locator("button")
+  start expect frameLocator("[name=frame]").locator("button") visible
+  eval document.querySelector('iframe').style.visibility = 'visible'
+  finish
+  want-on frameLocator("[name=frame]").locator("button") true () => window.__clicked
+  eval document.querySelector('iframe').style.visibility = 'hidden'
+  expect frameLocator("[name=frame]").locator("button") hidden
+  visible frameLocator("[name=frame]").locator("button") false
+>>
+
+=== FRM-08 P0 A stalled sibling iframe does not block the page
+# playwright tests/page/locator-any-frame.spec.ts:521 LO-050 (Apache-2.0)
+route /page.html body="<iframe src='a.html'></iframe><iframe src='stall.html'></iframe>"
+route /a.html body="<button onclick='window.hit = true'>Click me</button>"
+route /stall.html stall
+goto /page.html until=domcontentloaded
+requested /stall.html
+expect frameLocator('iframe[src="a.html"]').locator("button") count 1
+click frameLocator('iframe[src="a.html"]').locator("button")
+want-on frameLocator('iframe[src="a.html"]').locator("button") true () => window.hit
+count iframe 2
+screenshot
+
+=== OOP-01 P0 Detect the OOPIF
+# playwright tests/library/chromium/oopif.spec.ts:27 OO-001 (Apache-2.0)
+options args=--site-per-process
+goto /dynamic-oopif.html
+want-on frameLocator("iframe").locator("body") "{CROSS}/grid.html" () => location.href
+count iframe 1
+count frameLocator("iframe").locator(".box") 200
+
+=== OOP-02 P0 Click inside an OOPIF with an offset
+# playwright tests/library/chromium/oopif.spec.ts:313 OO-020 (Apache-2.0)
+options args=--site-per-process
+goto /dynamic-oopif.html
+eval () => Object.assign(document.querySelector('iframe').style, { width: '500px', height: '500px', marginLeft: '102px', marginTop: '117px' })
+eval-on frameLocator("iframe").locator(".box:nth-of-type(13)") div => div.addEventListener('click', () => { window._clicked = true; })
+click frameLocator("iframe").locator(".box:nth-of-type(13)")
+want-on frameLocator("iframe").locator(".box:nth-of-type(13)") true () => window._clicked
+
+=== OOP-03 P0 Remote, local, remote
+# playwright tests/library/chromium/oopif.spec.ts:75 OO-005 (Apache-2.0)
+options args=--site-per-process
+goto /dynamic-oopif.html
+soon-on frameLocator("iframe").locator("body") "{CROSS}/grid.html" () => location.href
+eval goLocal()
+soon-on frameLocator("iframe").locator("body") "{PREFIX}/grid.html" () => location.href
+click frameLocator("iframe").locator(".box").first()
+eval goRemote()
+soon-on frameLocator("iframe").locator("body") "{CROSS}/grid.html" () => location.href
+click frameLocator("iframe").locator(".box").first()
+
+=== OOP-04 P0 Frame goto from local to cross-origin
+# playwright tests/library/chromium/oopif.spec.ts:403 OO-027 (Apache-2.0)
+# Frame.goto is not in the API. The page sets the address of the frame.
+options args=--site-per-process
+goto /frames/one-frame.html
+want-on frameLocator("iframe").locator("html") "{PREFIX}/frames/frame.html" () => location.href
+eval document.querySelector('iframe').src = '{CROSS}/grid.html'
+expect frameLocator("iframe").locator(".box") count 200
+want-on frameLocator("iframe").locator("body") "{CROSS}/grid.html" () => location.href
+
+=== OOP-05 P0 Iframe removed right after it goes cross-process: no ghost frame
+# playwright tests/library/chromium/oopif.spec.ts:502 OO-030 (Apache-2.0)
+options args=--site-per-process
+goto /empty.html
+eval <<
+  async () => {
+    for (let delay = 0; delay < 20; delay += 0.5) {
+      const iframe = document.createElement('iframe');
+      iframe.src = '{CROSS}/grid.html';
+      document.body.appendChild(iframe);
+      await new Promise(f => setTimeout(f, 0));
+      const start = performance.now();
+      while (performance.now() - start < delay) {}
+      iframe.remove();
+    }
+  }
+>>
+count iframe 0
+# A ghost frame would hang or break what looks at every frame.
+eval document.body.appendChild(document.createElement('iframe')).src = '{CROSS}/input/button.html'
+click frameLocator("iframe").locator("button") timeout=5s
+want-on frameLocator("iframe").locator("button") "Clicked" () => result
+screenshot

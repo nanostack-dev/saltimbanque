@@ -1,0 +1,18 @@
+<!doctype html><title>Reference</title><site-search></site-search><h1>Elements</h1>
+<iframe src="runner.html" title="Example" style="border:12px solid gray;padding:9px;width:400px;height:160px"></iframe>
+<script>
+customElements.define('site-search', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<button>Search the site</button><div hidden><input role="combobox" aria-label="Search" aria-expanded="true" aria-controls="r"><div role="listbox" id="r"></div></div>';
+    const [button, panel, input, list] = ['button', 'div', 'input', '[role=listbox]'].map(s => root.querySelector(s));
+    button.onclick = () => { panel.hidden = false; input.focus(); };
+    input.oninput = () => setTimeout(() => {
+      const option = document.createElement('div');
+      option.role = 'option'; option.textContent = '<dialog> HTML dialog element';
+      option.onclick = () => { document.querySelector('h1').textContent = option.textContent; panel.hidden = true; };
+      list.replaceChildren(option);
+    }, 80);
+  }
+});
+</script>

@@ -1,0 +1,61 @@
+name: Buy a plan
+base_url: "{{shopUrl}}"
+viewport: 1280x720
+locale: en-US
+timezone: Europe/Paris
+timeout_ms: 90000
+inputs: [shopUrl, email, password, runId]
+steps:
+  - goto: /login
+  - fill: textbox "Email"
+    value: "{{email}}"
+  - fill: {label: Password}
+    value: "{{password}}"
+  - press: Enter
+    on: {label: Password}
+  - expect: page
+    url: /dashboard
+  - expect: page
+    title: {contains: Dashboard}
+  - click: button "Delete"
+    dialog: accept
+    within: row "Invoice {{runId}}"
+  - click: button "Rename"
+    dialog: {accept: New name}
+  - fill: textbox "Card number"
+    value: "4242424242424242"
+    frame: {title: Secure payment}
+  - fill: textbox "CVC"
+    value: "007"
+    frame: [{title: Secure payment}, {css: "iframe[name=cvc]"}]
+  - select: {label: Country}
+    option: Canada
+  - check: {role: checkbox, name: {matches: "^I accept"}}
+  - uncheck: checkbox "Newsletter"
+  - upload: {label: Logo}
+    files: [logo]
+  - hover: {text: Plans, exact: false, nth: 0}
+  - click: button "Accept cookies"
+    optional: true
+    timeout_ms: 2000
+  - click: link "Receipt"
+    opens: receipt
+  - click: button "Save"
+    button: right
+    count: 2
+    modifiers: [Control, Shift]
+    position: {x: 10, y: 5.5}
+  - click: 'link "Invoice #5"'
+    downloads: invoice
+  - expect: heading "Receipt"
+    page: receipt
+  - read: {testid: order-id}
+    matches: "Order (\\d+)"
+    save_as: orderId
+  - expect: status
+    contains: Order {{steps.orderId}} is paid
+    timeout_ms: 20000
+    name: The order is paid
+  - expect: listitem
+    count: 0
+  - screenshot: paid

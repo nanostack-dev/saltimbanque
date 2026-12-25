@@ -1,0 +1,225 @@
+# What saltimbanque sends to the browser for each action, written by
+#   go test -run TestCommandsOfAScript -update .
+# A round trip is a command that the action waits for before it sends the next one.
+# Commands that nobody waits for count only by name. A change that adds a round trip or
+# a command to an action shows here: it makes the action slower for everybody.
+
+launch: 2 round trips
+	Browser.getVersion
+	Target.setAutoAttach
+
+open a page: 3 round trips
+	Browser.setDownloadBehavior
+	Emulation.setDeviceMetricsOverride
+	Emulation.setEmulatedMedia
+	Emulation.setFocusEmulationEnabled
+	Log.enable
+	Network.enable
+	Page.addScriptToEvaluateOnNewDocument
+	Page.createIsolatedWorld
+	Page.enable
+	Page.getFrameTree
+	Page.setLifecycleEventsEnabled
+	Runtime.addBinding
+	Runtime.enable
+	Runtime.runIfWaitingForDebugger
+	Target.createBrowserContext
+	Target.createTarget
+	Target.setAutoAttach
+
+goto: 1 round trips
+	Page.navigate
+
+click: 10 round trips
+	DOM.resolveNode
+	DOMDebugger.getEventListeners
+	Input.dispatchMouseEvent
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.evaluate
+	Runtime.releaseObject
+
+fill: 4 round trips
+	Input.insertText
+	Page.enable
+	Runtime.callFunctionOn
+
+type: 5 round trips
+	Input.dispatchKeyEvent
+	Page.enable
+	Runtime.callFunctionOn
+
+press a chord: 3 round trips
+	Input.dispatchKeyEvent
+	Page.enable
+	Runtime.callFunctionOn
+
+check: 6 round trips
+	Input.dispatchMouseEvent
+	Page.enable
+	Runtime.callFunctionOn
+
+select: 2 round trips
+	Page.enable
+	Runtime.callFunctionOn
+
+upload: 5 round trips
+	DOM.setFileInputFiles
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.releaseObject
+
+expect: 1 round trips
+	Runtime.callFunctionOn
+
+evaluate on an element: 5 round trips
+	DOM.resolveNode
+	DOMDebugger.getEventListeners
+	Runtime.callFunctionOn
+	Runtime.releaseObject
+
+move the mouse: 1 round trips
+	Input.dispatchMouseEvent
+
+screenshot: 5 round trips
+	Page.captureScreenshot
+	Page.getLayoutMetrics
+	Runtime.callFunctionOn
+	Runtime.evaluate
+
+screenshot with a covered text: 8 round trips
+	DOM.disable
+	DOM.enable
+	DOM.getFlattenedDocument
+	Page.captureScreenshot
+	Page.getLayoutMetrics
+	Runtime.callFunctionOn
+	Runtime.evaluate
+
+popup: 4 round trips
+	Emulation.setDeviceMetricsOverride
+	Emulation.setEmulatedMedia
+	Emulation.setFocusEmulationEnabled
+	Input.dispatchMouseEvent
+	Log.enable
+	Network.enable
+	Page.addScriptToEvaluateOnNewDocument
+	Page.createIsolatedWorld
+	Page.enable
+	Page.getFrameTree
+	Page.setLifecycleEventsEnabled
+	Runtime.addBinding
+	Runtime.callFunctionOn
+	Runtime.enable
+	Runtime.runIfWaitingForDebugger
+	Target.setAutoAttach
+
+download: 4 round trips
+	Browser.getVersion
+	Browser.setDownloadBehavior
+	Input.dispatchMouseEvent
+	Page.enable
+	Runtime.callFunctionOn
+
+click that opens a dialog: 4 round trips
+	Input.dispatchMouseEvent
+	Page.enable
+	Page.handleJavaScriptDialog
+	Runtime.callFunctionOn
+
+goto with an iframe of another site: 1 round trips
+	Emulation.setEmulatedMedia
+	Log.enable
+	Network.enable
+	Page.addScriptToEvaluateOnNewDocument
+	Page.createIsolatedWorld
+	Page.enable
+	Page.getFrameTree
+	Page.navigate
+	Page.setLifecycleEventsEnabled
+	Runtime.addBinding
+	Runtime.enable
+	Runtime.runIfWaitingForDebugger
+	Target.setAutoAttach
+
+click in an iframe of another process: 22 round trips
+	DOM.getBoxModel
+	DOM.getFrameOwner
+	DOM.resolveNode
+	DOMDebugger.getEventListeners
+	Input.dispatchMouseEvent
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.evaluate
+	Runtime.releaseObject
+
+fill in an iframe of another process: 7 round trips
+	Input.insertText
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.releaseObject
+
+goto a page with a script: 1 round trips
+	Page.enable
+	Page.navigate
+
+click where a script listens: 12 round trips
+	DOM.resolveNode
+	DOMDebugger.getEventListeners
+	Input.dispatchMouseEvent
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.evaluate
+	Runtime.getProperties
+	Runtime.releaseObject
+
+goto a page with a native drag: 1 round trips
+	Page.navigate
+
+drag: 29 round trips
+	DOM.resolveNode
+	DOMDebugger.getEventListeners
+	Input.dispatchDragEvent
+	Input.dispatchMouseEvent
+	Input.setInterceptDrags
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.evaluate
+	Runtime.releaseObject
+
+reload: 1 round trips
+	Page.reload
+
+go back: 2 round trips
+	Page.getNavigationHistory
+	Page.navigateToHistoryEntry
+
+go forward: 2 round trips
+	Page.getNavigationHistory
+	Page.navigateToHistoryEntry
+
+storage state: 6 round trips
+	Fetch.enable
+	Fetch.fulfillRequest
+	Log.enable
+	Network.enable
+	Network.setBypassServiceWorker
+	Page.addScriptToEvaluateOnNewDocument
+	Page.createIsolatedWorld
+	Page.enable
+	Page.getFrameTree
+	Page.navigate
+	Page.setLifecycleEventsEnabled
+	Runtime.addBinding
+	Runtime.callFunctionOn
+	Runtime.enable
+	Runtime.evaluate
+	Runtime.runIfWaitingForDebugger
+	Storage.getCookies
+	Target.closeTarget
+	Target.createTarget
+	Target.setAutoAttach
+
+close the page: 2 round trips
+	Target.closeTarget
+	Target.disposeBrowserContext

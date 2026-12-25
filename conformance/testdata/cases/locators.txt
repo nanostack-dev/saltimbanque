@@ -1,0 +1,231 @@
+=== LOC-01 P0 CSS pierces open shadow roots
+# playwright tests/page/selectors-css.spec.ts:77 SE-002 (Apache-2.0)
+goto /deep-shadow.html
+text locator("span").first() "Hello from root1"
+text '[attr="value\ space"]' "Hello from root3 #2"
+text locator("div div span").first() "Hello from root2"
+text "div span + span" "Hello from root3 #2"
+text '[data-testid="foo"] + [attr*="value"]' "Hello from root3 #2"
+text #target "Hello from root2"
+text "div #target" "Hello from root2"
+text "div div #target" "Hello from root2"
+count "div div div #target" 0
+text locator("section > div div span").first() "Hello from root2"
+count "section div div div div" 0
+
+=== LOC-02 P0 Text match picks the smallest element
+# playwright tests/page/selectors-text.spec.ts:153 SE-031 (Apache-2.0)
+content <div id=target1>Hello<i>,</i> <span id=target2>world</span><b>!</b></div>
+each getByText("Hello, world!") ["target1"] e => e.id
+each getByText("Hello") ["target1"] e => e.id
+each getByText("world") ["target2"] e => e.id
+count 'text=hello world' 0
+count 'div:text("world")' 0
+each 'text="Hello"' ["target1"] e => e.id
+each 'text="world"' ["target2"] e => e.id
+count 'text="Hello, world!"' 0
+each getByText(/world?/) ["target2"] e => e.id
+
+=== LOC-03 P0 Exact text over nested nodes
+# playwright tests/page/selectors-text.spec.ts:481 SE-049 (Apache-2.0)
+content <div id=div1>hello<span>world</span></div> <div id=div2>hello</div>
+each getByText("helloworld", {exact: true}) ["div1"] e => e.id
+each getByText("hello", {exact: true}) ["div2"] e => e.id
+each locator("div", {hasText: /^helloworld$/}) ["div1"] e => e.id
+each locator("div", {hasText: /^hello$/}) ["div2"] e => e.id
+content <div id=div1><span id=span1>hello</span>world</div> <div id=div2><span id=span2>hello</span></div>
+each getByText("helloworld", {exact: true}) ["div1"] e => e.id
+each getByText("hello", {exact: true}) ["span1", "span2"] e => e.id
+each locator("div", {hasText: /^helloworld$/}) ["div1"] e => e.id
+each locator("div", {hasText: /^hello$/}) ["div2"] e => e.id
+
+=== LOC-04 P1 HTML comments and new lines in text
+# playwright tests/page/selectors-text.spec.ts:186 SE-032 (Apache-2.0)
+content <<
+  <div id=me>hel<!-- comment -->lo
+  <!-- comment -->
+  world</div>
+>>
+each ':text-is("hello world")' ["me"] e => e.id
+attr locator("div", {hasText: "hello world"}) id "me"
+attr getByText("hello world", {exact: true}) id "me"
+
+=== LOC-05 P0 Skip head, script, style text
+# playwright tests/page/selectors-text.spec.ts:339 SE-039 (Apache-2.0)
+content <<
+  <head>
+    <title>title</title>
+    <script>var script</script>
+    <style>.style {}</style>
+  </head>
+  <body>
+    <script>var script</script>
+    <style>.style {}</style>
+    <div>title script style</div>
+  </body>
+>>
+repeat word=title,script,style <<
+  each getByText("{word}") ["DIV"] e => e.nodeName
+  count locator("head").getByText("{word}") 0
+  count locator("body script").getByText("{word}") 0
+>>
+
+=== LOC-06 P0 Buttons by value
+# playwright tests/page/selectors-text.spec.ts:365 SE-040 (Apache-2.0)
+content <input type="submit" value="hello"><input type="button" value="world"><input type="reset" value="clear">
+each getByText("hello") ["submit"] e => e.type
+each getByText("world") ["button"] e => e.type
+each getByText("clear") ["reset"] e => e.type
+
+=== LOC-07 P1 Text with every special character
+# cypress packages/driver/cypress/e2e/commands/querying/querying.cy.ts:1762 (MIT)
+content <label id=one></label><label id=combined-chars></label>
+eval document.getElementById('one').textContent = 'This is a custom label ~!@#$%^&*()_+=-[]{}\\|:",./? UID'
+each getByText("This is a custom label ~!@#$%^&*()_+=-[]{}\\|:\",./? UID") ["one"] e => e.id
+each locator("label", {hasText: "This is a custom label ~!@#$%^&*()_+=-[]{}\\|:\",./? UID"}) ["one"] e => e.id
+expect #one text "This is a custom label ~!@#$%^&*()_+=-[]{}\\|:\",./? UID"
+eval document.getElementById('one').textContent += ' `\'<>'
+each getByText("UID `'<>", {exact: false}) ["one"] e => e.id
+count getByText("not here `'\"\\") 0
+
+=== LOC-08 P0 Implicit roles
+# playwright tests/page/selectors-role.spec.ts:19 SE-050 (Apache-2.0)
+content <<
+  <button>Hello</button>
+  <select multiple="" size="2"></select>
+  <select></select>
+  <h3>Heading</h3>
+  <details><summary>Hello</summary></details>
+  <div role="dialog">I am a dialog</div>
+>>
+each getByRole("button") ["<button>Hello</button>"] e => e.outerHTML
+each getByRole("listbox") ["<select multiple=\"\" size=\"2\"></select>"] e => e.outerHTML
+each getByRole("combobox") ["<select></select>"] e => e.outerHTML
+each getByRole("heading") ["<h3>Heading</h3>"] e => e.outerHTML
+each getByRole("heading", {level: 3}) ["H3"] e => e.nodeName
+count getByRole("heading", {level: 2}) 0
+each getByRole("group") ["<details><summary>Hello</summary></details>"] e => e.outerHTML
+each getByRole("dialog") ["I am a dialog"] e => e.textContent
+count getByRole("menuitem") 0
+
+=== LOC-09 P0 Role query hides inaccessible elements
+# playwright tests/page/selectors-role.spec.ts:376 SE-059 (Apache-2.0)
+content <<
+  <button>Hi</button>
+  <button hidden>Hello</button>
+  <button aria-hidden="true">Yay</button>
+  <button aria-hidden="false">Nay</button>
+  <button style="visibility:hidden">Bye</button>
+  <div style="visibility:hidden"><button>Oh</button></div>
+  <div style="visibility:hidden"><button style="visibility:visible">Still here</button></div>
+  <button style="display:none">Never</button>
+  <div id=host1></div>
+  <div id=host2 style="display:none"></div>
+  <input name="one">
+  <details>
+    <summary>Open form</summary>
+    <label>Label <input name="two"></label>
+  </details>
+  <select>
+    <option style="visibility:hidden">One</option>
+    <option style="display:none">Two</option>
+    <option>Three</option>
+  </select>
+  <script>
+    function addButton(host, text) {
+      const button = document.createElement('button');
+      button.textContent = text;
+      host.attachShadow({ mode: 'open' }).appendChild(button);
+    }
+    addButton(document.getElementById('host1'), 'Shadow1');
+    addButton(document.getElementById('host2'), 'Shadow2');
+  </script>
+>>
+each getByRole("button") ["Hi", "Nay", "Still here", "Shadow1"] e => e.textContent
+each getByRole("button", {includeHidden: true}) ["Hi", "Hello", "Yay", "Nay", "Bye", "Oh", "Still here", "Never", "Shadow1", "Shadow2"] e => e.textContent
+each getByRole("textbox") ["one"] e => e.name
+each getByRole("option") ["One", "Three"] e => e.textContent
+
+=== LOC-10 P0 Accessible name: exact, substring, regex, spaces
+# playwright tests/page/selectors-role.spec.ts:464 SE-060 (Apache-2.0)
+content <<
+  <div role="button" aria-label=" Hello "></div>
+  <div role="button" aria-label="Hallo"></div>
+  <div role="button" aria-label="Hello" aria-hidden="true"></div>
+  <div role="button" aria-label="123" aria-hidden="true"></div>
+  <div role="button" aria-label='foo"bar' aria-hidden="true"></div>
+  <span id="title">Chosen name</span>
+  <div role="group" aria-labelledby="title"></div>
+>>
+expect getByRole("group") name "Chosen name"
+each getByRole("button", {name: "Hello"}) [" Hello "] e => e.ariaLabel
+each getByRole("button", {name: "hello"}) [" Hello "] e => e.ariaLabel
+each getByRole("button", {name: "all"}) ["Hallo"] e => e.ariaLabel
+each getByRole("button", {name: /^H[ae]llo$/}) [" Hello ", "Hallo"] e => e.ariaLabel
+each getByRole("button", {name: /h.*o/i}) [" Hello ", "Hallo"] e => e.ariaLabel
+each getByRole("button", {name: "Hello", includeHidden: true}) [" Hello ", "Hello"] e => e.ariaLabel
+each getByRole("button", {name: "Hello", exact: true}) [" Hello "] e => e.ariaLabel
+each getByRole("button", {name: "hello", exact: true}) [] e => e.ariaLabel
+each getByRole("button", {name: "foo\"bar", includeHidden: true}) ["foo\"bar"] e => e.ariaLabel
+
+=== LOC-11 P0 Get by label: for, wrapping label, form-associated custom element
+# playwright tests/page/selectors-get-by.spec.ts:74 SE-077 (Apache-2.0)
+content <div><label for=target>Name</label><input id=target type=text></div>
+each getByText("Name") ["LABEL"] e => e.nodeName
+each getByLabel("Name") ["INPUT"] e => e.nodeName
+each locator("div").getByLabel("Name") ["INPUT"] e => e.nodeName
+content <<
+  <label for="city">City</label><my-field id="city" role="combobox">Pick one</my-field>
+  <label>Street <my-field id="street" role="combobox">Pick one</my-field></label>
+>>
+eval () => customElements.define('my-field', class extends HTMLElement { static formAssociated = true; constructor() { super(); this.attachInternals(); } })
+each getByLabel("City") ["city"] e => e.id
+each getByLabel("Street") ["street"] e => e.id
+each getByRole("combobox", {name: "City", exact: true}) ["city"] e => e.id
+each getByRole("combobox", {name: "Street", exact: true}) ["street"] e => e.id
+
+=== LOC-12 P0 Test id
+# playwright tests/page/selectors-get-by.spec.ts:19 SE-071 (Apache-2.0)
+content <div><div data-testid="Hello">Hello world</div></div>
+expect getByTestId("Hello") text "Hello world"
+expect locator("div").getByTestId("Hello") text "Hello world"
+
+=== LOC-13 P0 Chained locators, first, last, nth
+# playwright tests/page/locator-query.spec.ts:20 LO-157 (Apache-2.0)
+content <section><div><p>A</p></div><div><p>A</p><p>A</p></div><div><p>A</p><p>A</p><p>A</p></div></section>
+count "div >> p" 6
+count locator("div").locator("p") 6
+count locator("div").first().locator("p") 1
+count locator("div").last().locator("p") 3
+count locator("div").nth(1).locator("p") 2
+count locator("div").nth(-1).locator("p") 3
+
+=== LOC-14 P0 A locator built on the page is re-rooted in a frame
+# playwright tests/page/locator-misc-2.spec.ts:187 LO-154 (Apache-2.0)
+content <<
+  <div><input value=outer></div>
+  <iframe srcdoc="<div><input value=inner></div>"></iframe>
+>>
+value input "outer"
+value locator("div").locator("input") "outer"
+value locator("div", {has: locator("input")}).locator("input") "outer"
+value frameLocator("iframe").locator("input") "inner"
+value frameLocator("iframe").locator("div").locator("input") "inner"
+value frameLocator("iframe").locator("div", {has: locator("input")}).locator("input") "inner"
+value locator("iframe").contentFrame().locator("input") "inner"
+
+=== LOC-15 P1 Page overwrote Map
+# playwright tests/page/locator-misc-2.spec.ts:180 LO-153 (Apache-2.0)
+eval Map = 1
+count "#searchResultTableDiv .x-grid3-row" 0
+expect "#searchResultTableDiv .x-grid3-row" count 0
+
+=== STR-01 P0 More than one match is an error that lists candidates
+# playwright tests/page/page-strict.spec.ts:19 SM-001 (Apache-2.0)
+content <span>span1</span><div><span>target</span></div>
+fails ambiguous text="span1" text="target" text span "span1" timeout=2s
+
+=== STR-02 P0 Strictness violation in an assertion
+# playwright tests/page/expect-misc.spec.ts:640 EX-240 (Apache-2.0)
+content <div>a</div><div>b</div>
+fails ambiguous expect div text "foo" timeout=2s

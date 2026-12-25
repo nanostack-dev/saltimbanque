@@ -1,0 +1,164 @@
+[
+ {
+  "id": "ISC-01",
+  "priority": "P0",
+  "title": "An init script runs before the scripts of the document",
+  "upstream": "playwright tests/page/page-add-init-script.spec.ts:20 IS-001, IS-003, IS-005, IS-006"
+ },
+ {
+  "id": "ISC-02",
+  "priority": "P0",
+  "title": "An init script gets arguments",
+  "upstream": "playwright tests/page/page-add-init-script.spec.ts:20 IS-001"
+ },
+ {
+  "id": "ISC-03",
+  "priority": "P0",
+  "title": "Init scripts do not care about the policy of the document",
+  "upstream": "playwright tests/page/page-add-init-script.spec.ts:65 IS-007"
+ },
+ {
+  "id": "ISC-04",
+  "priority": "P0",
+  "title": "Init scripts after a navigation to another site",
+  "upstream": "playwright tests/page/page-add-init-script.spec.ts:78 IS-008"
+ },
+ {
+  "id": "ISC-05",
+  "priority": "P0",
+  "title": "An init script that is taken away",
+  "upstream": "playwright tests/page/page-add-init-script.spec.ts:87 IS-009, IS-010"
+ },
+ {
+  "id": "ISC-06",
+  "priority": "P0",
+  "title": "An init script runs once in an iframe",
+  "upstream": "playwright tests/page/page-add-init-script.spec.ts:116 IS-011"
+ },
+ {
+  "id": "ISC-07",
+  "priority": "P0",
+  "title": "Init scripts of the context run before those of the page",
+  "upstream": "playwright tests/library/browsercontext-add-init-script.spec.ts:20 IS-024, IS-028"
+ },
+ {
+  "id": "ISC-08",
+  "priority": "P0",
+  "title": "Init scripts of the context run in the empty document of a new page",
+  "upstream": "playwright tests/library/browsercontext-add-init-script.spec.ts:28 IS-025"
+ },
+ {
+  "id": "ISC-09",
+  "priority": "P0",
+  "title": "Init scripts run once in an empty popup",
+  "upstream": "playwright tests/library/browsercontext-add-init-script.spec.ts:45 IS-026, IS-035"
+ },
+ {
+  "id": "ISC-10",
+  "priority": "P0",
+  "title": "An init script of the context that is taken away",
+  "upstream": "playwright tests/library/browsercontext-add-init-script.spec.ts:70 IS-029, IS-030"
+ },
+ {
+  "id": "ISC-11",
+  "priority": "P0",
+  "title": "An empty popup has run the init script when window.open returns",
+  "upstream": "playwright tests/library/popup.spec.ts:195 PO-023"
+ },
+ {
+  "id": "ISC-12",
+  "priority": "P0",
+  "title": "Init scripts and functions in an iframe with a process of its own",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:233 OO-015, OO-016"
+ },
+ {
+  "id": "EXP-01",
+  "priority": "P0",
+  "title": "A page calls a function of the program",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:21 EF-001, EF-002, EF-008"
+ },
+ {
+  "id": "EXP-02",
+  "priority": "P0",
+  "title": "A function that is taken away",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:46 EF-003"
+ },
+ {
+  "id": "EXP-03",
+  "priority": "P0",
+  "title": "The error of a function is an exception in the page",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:78 EF-005"
+ },
+ {
+  "id": "EXP-04",
+  "priority": "P0",
+  "title": "An init script calls a function",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:107 EF-007"
+ },
+ {
+  "id": "EXP-05",
+  "priority": "P0",
+  "title": "Functions in iframes, new and open ones",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:140 EF-010, EF-011"
+ },
+ {
+  "id": "EXP-06",
+  "priority": "P0",
+  "title": "A function gets and returns objects",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:179 EF-013"
+ },
+ {
+  "id": "EXP-07",
+  "priority": "P0",
+  "title": "Two functions cannot have one name",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:187 EF-014; playwright tests/library/browsercontext-expose-function.spec.ts:64 EF-025"
+ },
+ {
+  "id": "EXP-08",
+  "priority": "P0",
+  "title": "A function in new content",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:193 EF-015"
+ },
+ {
+  "id": "EXP-09",
+  "priority": "P0",
+  "title": "Functions work in a page that broke its globals",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:217 EF-018, EF-019"
+ },
+ {
+  "id": "EXP-10",
+  "priority": "P0",
+  "title": "Functions that are exposed at the same time",
+  "upstream": "playwright tests/page/page-expose-function.spec.ts:248 EF-021"
+ },
+ {
+  "id": "EXP-11",
+  "priority": "P0",
+  "title": "Functions of the context and of a page",
+  "upstream": "playwright tests/library/browsercontext-expose-function.spec.ts:34 EF-022, EF-023, EF-024"
+ },
+ {
+  "id": "EXP-12",
+  "priority": "P0",
+  "title": "Init scripts of the context and of a page call a function",
+  "upstream": "playwright tests/library/browsercontext-expose-function.spec.ts:77 EF-026"
+ },
+ {
+  "id": "EXP-13",
+  "priority": "P0",
+  "title": "Functions do not care about the policy of the document",
+  "upstream": "playwright tests/library/browsercontext-expose-function.spec.ts:92 EF-027"
+ },
+ {
+  "id": "EXP-14",
+  "priority": "P0",
+  "title": "A popup calls a function of the context",
+  "upstream": "playwright tests/library/popup.spec.ts:229 PO-025"
+ },
+ {
+  "id": "ISC-14",
+  "priority": "P2",
+  "title": "An init script gets functions as arguments",
+  "upstream": "playwright tests/library/browsercontext-add-init-script.spec.ts:89 IS-031, IS-032, IS-033, IS-034"
+ }
+]

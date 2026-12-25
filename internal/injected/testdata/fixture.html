@@ -1,0 +1,28 @@
+<!doctype html><title>  Fix   ture </title><body>
+<h1 id=h1>Hello   World</h1><h2 id=h2>hello world again</h2>
+<button id=b1>Submit</button><button id=b2>Submit order</button><button id=b3 disabled>Submit off</button><button id=b4 aria-label="Close &quot;it&quot;">x</button><button id=b5 style="display:none">Submit hidden</button>
+<div role=button id=b6 aria-pressed=mixed>Toggle</div>
+<label for=email id=l1>Email address</label><input id=email placeholder="you@example.com" name=email>
+<label id=l2>Password <input id=pw type=password title="Your password"></label>
+<span id=lb>Labelled by</span><input id=lbi aria-labelledby=lb><input id=al aria-label="Aria only">
+<input type=checkbox id=c1 checked aria-label=agree><input type=checkbox id=c2 aria-label=news><input type=radio id=r1 name=r aria-label=r1>
+<select id=sel aria-label=Color><option value=r>Red</option><option value=g>Green</option><option value=x disabled>No</option></select><select id=msel multiple aria-label=Many><option>a<option>b<option>c</select>
+<a id=a1 href="#x">Read <b id=bb>more</b></a><img id=i1 alt="Logo image"><img id=i2 alt="">
+<div data-testid=tid id=t1>T1</div><div data-testid=tid2 id=t2>T2</div>
+<ul id=ul><li id=li1><span>Apple</span><button id=lib1>Buy</button></li><li id=li2><span>Pear</span><button id=lib2>Buy</button></li><li id=li3 style="visibility:hidden"><span>Hidden</span><button id=lib3>Buy</button></li></ul>
+<div id=host></div><div id=closed></div>
+<p id=nb>one two</p><p id=zw>so&shy;ft</p><p id=sp>  a
+  b </p><input type=submit id=sub value="Send it"><div id=q>it's "quoted" >> here</div>
+<textarea id=ta>old</textarea><div id=ce contenteditable>edit <b>me</b></div><input id=num type=number><input id=date type=date><input id=file type=file multiple aria-label=Upload>
+<div id=wrap style="position:relative;width:200px;height:40px"><button id=under style="width:200px;height:40px">Under</button><div id=over style="position:absolute;inset:0;background:#fff">Overlay</div></div>
+<div class="foo bar" id=cls style="color:rgb(1,2,3)">cls</div>
+<form id=form><input name=checkVisibility id=fmatches aria-label="Shadowed name"><input name=closest><input name=title><button id=fsub>Send form</button></form>
+<nav aria-label=Main id=nav><a href="#1" id=n1>Prices</a> <a href="#2" id=n2 aria-current=page>Docs</a></nav>
+<table id=tab><tr id=row1><td>Ada</td><td><button id=edit1>Edit</button></td></tr><tr id=row2><td>Grace</td><td><button id=edit2>Edit</button></td></tr></table>
+<button id=exp aria-expanded=true aria-label="More &gt;&gt; options">M</button><button id=desc aria-describedby=nb>Described</button><div id=path data-path="a/b">a/b</div><div id=bs>back\slash</div>
+<iframe id=fr name=fr src="/frame"></iframe><iframe id=fr2 src="/frame" style="display:none"></iframe>
+<script>
+host.attachShadow({mode:'open'}).innerHTML='<button id=sb1>Shadow Buy</button><slot></slot><div id=inner></div>';host.shadowRoot.getElementById('inner').attachShadow({mode:'open'}).innerHTML='<input id=deep placeholder="Deep one"><p id=sp2>Shadow text</p>';
+document.getElementById('closed').attachShadow({mode:'closed'}).innerHTML='<button id=cb>Closed Buy</button>';
+window.log=[];for(const t of ['click','input','change'])document.addEventListener(t,e=>log.push(t+':'+e.target.id+':'+e.isTrusted),true);
+</script>

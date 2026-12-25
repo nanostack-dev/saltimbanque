@@ -1,0 +1,10 @@
+{
+  "partial": {
+    "FRA-03": "FR-006 to FR-008 pass handles between frames, which comes with JSHandle.",
+    "FRA-08": "FR-022 waits for the network to be idle, a state that this API does not have.",
+    "CNT-03": "PA-026, PA-027, PA-036 and PA-037 end a SetContent by its time; the tests of the package do that."
+  },
+  "differences": {
+    "FRA-03": "Playwright waits for the address and for the elements of a frame that is gone until the time is over. Here both fail at once."
+  }
+}

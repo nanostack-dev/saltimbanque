@@ -1,0 +1,38 @@
+[
+ {
+  "id": "COO-01",
+  "priority": "P0",
+  "title": "Cookies of the server and of a script",
+  "upstream": "playwright tests/library/browsercontext-cookies.spec.ts:20 CO-001, CO-002, CO-003, CO-005, CO-008, CO-012"
+ },
+ {
+  "id": "COO-02",
+  "priority": "P0",
+  "title": "Cookies of some addresses",
+  "upstream": "playwright tests/library/browsercontext-cookies.spec.ts:173 CO-009, CO-010, CO-011, CO-013, CO-014"
+ },
+ {
+  "id": "COO-03",
+  "priority": "P0",
+  "title": "Add cookies",
+  "upstream": "playwright tests/library/browsercontext-add-cookies.spec.ts:22 CO-019, CO-023, CO-024, CO-030, CO-031, CO-032, CO-033, CO-037"
+ },
+ {
+  "id": "COO-04",
+  "priority": "P1",
+  "title": "Cookies that cannot be",
+  "upstream": "playwright tests/library/browsercontext-add-cookies.spec.ts:360 CO-034, CO-035"
+ },
+ {
+  "id": "COO-05",
+  "priority": "P0",
+  "title": "Clear some cookies, and tell of no others",
+  "upstream": "playwright tests/library/browsercontext-clearcookies.spec.ts:20 CO-042, CO-044, CO-045, CO-046, CO-047, CO-048, CO-049"
+ },
+ {
+  "id": "COO-06",
+  "priority": "P1",
+  "title": "Cookies of a partition",
+  "upstream": "playwright tests/library/browsercontext-clearcookies.spec.ts:205 CO-050, CO-051"
+ }
+]

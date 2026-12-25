@@ -1,0 +1,224 @@
+=== ACT-01 P0 Plain trusted click
+# playwright tests/page/page-click.spec.ts:24 CL-001 (Apache-2.0)
+goto /input/button.html
+click button
+want "Clicked" result
+
+=== ACT-02 P0 Inline element whose only box is a pseudo-element or that wraps is clicked on a real quad, not on the bounding-box centre
+# playwright tests/page/page-click.spec.ts:75 CL-006 (Apache-2.0)
+content <style>span::before { content: 'q'; }</style><span onclick='window.CLICKED=42'></span>
+click span
+want 42 window.CLICKED
+
+=== ACT-03 P0 Half-pixel geometry on a 1x1 target: round the point so that it stays inside
+# playwright tests/page/page-click.spec.ts:94 CL-008 (Apache-2.0)
+repeat margin=20.5px/11.5px,20.23px/11.65px,20.68px/11.13px,20.68px/11.52px,20.15px/11.24px <<
+  content <div style="margin-left: {margin.0}; margin-top: {margin.1}; width: 1px; height: 1px;" onclick="window.__clicked = true"></div>
+  eval document.body.style.margin = '0'
+  click div
+  want true window.__clicked
+>>
+
+=== ACT-04 P0 First child is visually hidden (1x1, clip-path): quads must come from a clickable area
+# playwright tests/page/page-click.spec.ts:154 CL-123 (Apache-2.0)
+content <<
+  <style>
+    i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  </style>
+  <p style="line-height: 27px">
+    Before <span onclick='window.CLICKED = 42;'><i>woof</i><b>doggo</b></span> after
+  </p>
+>>
+click span
+want 42 window.CLICKED
+
+=== ACT-05 P0 Auto-wait for display:none
+# playwright tests/page/page-click.spec.ts:224 CL-020 (Apache-2.0)
+goto /input/button.html
+eval document.querySelector('button').style.display = 'none'
+start click button
+pending
+want "Was not clicked" result
+eval document.querySelector('button').style.display = 'block'
+finish
+want "Clicked" result
+
+=== ACT-06 P0 Auto-wait for a stable box: CSS margin transition 500 ms
+# playwright tests/page/page-click.spec.ts:570 CL-042 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    const button = document.querySelector('button');
+    button.style.transition = 'margin 500ms linear 0s';
+    button.style.marginLeft = '200px';
+    button.style.borderWidth = '0';
+    button.style.width = '200px';
+    button.style.height = '20px';
+    button.style.display = 'block';
+    document.body.style.margin = '0';
+  }
+>>
+frames 1
+click button
+want "Clicked" result
+want [300, 10] [pageX, pageY]
+
+=== ACT-07 P0 Click on a child of a disabled button waits for the button
+# playwright tests/page/page-click.spec.ts:702 CL-049 (Apache-2.0)
+content <button onclick="window.__CLICKED=true;" disabled><span>Click target</span></button>
+start click getByText("Click target")
+pending
+want null window.__CLICKED
+eval document.querySelector('button').removeAttribute('disabled')
+finish
+want true window.__CLICKED
+
+=== ACT-08 P0 inert ancestor blocks the action
+# playwright tests/page/page-click.spec.ts:714 CL-050 (Apache-2.0)
+content <div inert id=container><button onclick="window.__CLICKED=true;"><span>Click target</span></button></div>
+start click getByText("Click target")
+pending
+want null window.__CLICKED
+eval document.getElementById('container').removeAttribute('inert')
+finish
+want true window.__CLICKED
+
+=== ACT-09 P0 pointer-events:none on the target waits
+# playwright tests/page/page-click.spec.ts:764 CL-055 (Apache-2.0)
+content <button onclick="window.__CLICKED=true" style="pointer-events:none"><span>Click target</span></button>
+start click getByText("Click target")
+pending
+want null window.__CLICKED
+eval document.querySelector('button').style.removeProperty('pointer-events')
+finish
+want true window.__CLICKED
+content <label onclick="window.__LABEL=true" style="pointer-events:none"><span>Click target</span></label>
+start click getByText("Click target")
+pending
+want null window.__LABEL
+eval document.querySelector('label').style.removeProperty('pointer-events')
+finish
+want true window.__LABEL
+
+=== ACT-10 P0 Checkbox click event order
+# playwright tests/page/page-click.spec.ts:271 CL-024 (Apache-2.0)
+goto /input/checkbox.html
+want null result.check
+click input#agree
+want true result.check
+want ["mouseover", "mouseenter", "mousemove", "mousedown", "mouseup", "click", "input", "change"] result.events
+click input#agree
+want false result.check
+
+=== ACT-11 P0 Navigation answered 204 does not hang the click
+# playwright tests/page/page-click.spec.ts:388 CL-033 (Apache-2.0)
+route /204 status=204
+goto /empty.html
+content <a href="{PREFIX}/204">link</a>
+click a timeout=5s
+url {PREFIX}/empty.html
+
+=== ACT-12 P0 3D or rotated element whose bounding-box centre is off the element or off screen
+# playwright tests/page/page-click.spec.ts:353 CL-030 (Apache-2.0)
+goto /input/rotatedButton.html
+click button
+want "Clicked" result
+content <<
+  <button onclick="window['clicked'] = event.isTrusted">Click target</button>
+  <style>
+    button { position: fixed; left: -280px; top: 80px; width: 360px; height: 80px; transform: rotate(45deg); }
+  </style>
+>>
+click button
+want true window.clicked
+
+=== ACT-13 P0 force skips the hit test and sends the events where the element is
+# playwright tests/page/page-click.spec.ts:685 CL-048 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    document.body.style.position = 'relative';
+    const blocker = document.createElement('div');
+    blocker.style.position = 'absolute';
+    blocker.style.width = '400px';
+    blocker.style.height = '20px';
+    blocker.style.left = '0';
+    blocker.style.top = '0';
+    document.body.appendChild(blocker);
+  }
+>>
+click button force
+want "Was not clicked" result
+
+=== ACT-14 P0 An opened <select> popup overlaps the next target
+# playwright tests/page/page-click.spec.ts:1260 CL-082 (Apache-2.0)
+content <<
+  <div>
+    <select>
+      <option>very long text #1</option>
+      <option>very long text #2</option>
+      <option>very long text #3</option>
+      <option>very long text #4</option>
+      <option>very long text #5</option>
+      <option>very long text #6</option>
+    </select>
+  </div>
+  <div>
+    <button onclick="window.__CLICKED=42">clickme</button>
+  </div>
+>>
+click select
+click button
+want 42 window.__CLICKED
+
+=== ACT-15 P0 Trusted input keeps the real task model: microtasks run between listeners
+# playwright tests/page/page-click.spec.ts:1218 CL-081 (Apache-2.0)
+content <<
+  <div id="outer" style="background: #d4d4d4; width: 60px; height: 60px;">
+    <div id="inner" style="background: #adadad; width: 46px; height: 46px;"></div>
+  </div>
+>>
+eval <<
+  () => {
+    const onClick = name => {
+      console.log(`click ${name}`);
+      setTimeout(() => console.log(`timeout ${name}`), 0);
+      Promise.resolve().then(() => console.log(`promise ${name}`));
+    };
+    document.getElementById('inner').addEventListener('click', () => onClick('inner'));
+    document.getElementById('outer').addEventListener('click', () => onClick('outer'));
+  }
+>>
+click #inner
+console ["click inner", "promise inner", "click outer", "promise outer", "timeout inner", "timeout outer"]
+
+=== ACT-16 P1 First client rect of an inline link has zero width
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1097 (MIT)
+content <div style="width:30px;line-height:2"><a href="#" onclick="window.c=1"><i style="display:inline-block"></i> foofoofoofoofoo bar</a></div>
+click a
+want 1 window.c
+
+=== ACT-17 P1 pointerdown.preventDefault() suppresses the compatibility mouse events
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:238 (MIT)
+content <<
+  <input id=b>
+  <script>
+    window.events = [];
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      b.addEventListener(type, () => events.push(type));
+    b.addEventListener('pointerdown', e => e.preventDefault());
+  </script>
+>>
+click #b
+want ["pointerdown", "pointerup", "click"] events
+expect #b not focused
+
+=== MOU-01 P0 Hover sets :hover
+# playwright tests/page/page-mouse.spec.ts:219 MO-008 (Apache-2.0)
+goto /input/scrollable.html
+hover #button-6
+want "button-6" document.querySelector('button:hover').id
+hover #button-2
+want "button-2" document.querySelector('button:hover').id
+hover #button-91
+want "button-91" document.querySelector('button:hover').id

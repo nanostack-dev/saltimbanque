@@ -1,0 +1,17 @@
+<!doctype html><title>Account</title><h1>Account</h1>
+<table><tr><td>Invoice 6</td><td><button>Delete</button></td></tr><tr><td>Invoice 7</td><td><button>Delete</button></td></tr></table>
+<label for="country">Country</label> <select id="country"><option value="us">United States</option><option value="ca">Canada</option></select>
+<label><input type="checkbox"> I accept the terms</label>
+<label>Logo <input type="file"></label><output id="logo"></output>
+<label>Token <input id="token"></label>
+<label><span id="name">Code</span> <input id="code"></label><p id="echo"></p>
+<iframe src="card.html" title="Secure payment"></iframe>
+<a href="receipt.html" target="_blank">Receipt</a>
+<a href="data:text/plain,a,b,c" download="report.csv">Export</a>
+<button id="hello">Say hello</button>
+<script>
+for (const b of document.querySelectorAll('td button')) b.onclick = () => confirm('Delete the invoice?') && b.closest('tr').remove();
+document.querySelector('[type=file]').onchange = async e => { document.querySelector('#logo').textContent = `${e.target.files[0].name}: ${await e.target.files[0].text()}`; };
+document.querySelector('#code').oninput = e => { document.querySelector('#name').textContent = 'Valid code'; document.querySelector('#echo').textContent = `You typed ${e.target.value}`; };
+document.querySelector('#hello').onclick = () => alert('Hello');
+</script>

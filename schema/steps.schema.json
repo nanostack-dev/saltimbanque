@@ -1,0 +1,1435 @@
+{
+  "$id": "https://raw.githubusercontent.com/nanostack-dev/saltimbanque/main/schema/steps.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "comparison": {
+      "oneOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "matches": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "required": [
+            "matches"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "contains": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "required": [
+            "contains"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "pattern": {
+      "oneOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "matches": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "required": [
+            "matches"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "step": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "goto": {
+              "description": "Open an address and wait for the load event.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "goto"
+          ],
+          "title": "goto",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "dependencies": {
+            "optional": [
+              "timeout_ms"
+            ]
+          },
+          "properties": {
+            "button": {
+              "description": "Mouse button. The default is left.",
+              "enum": [
+                "left",
+                "right",
+                "middle"
+              ]
+            },
+            "click": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Click an element."
+            },
+            "count": {
+              "description": "Number of clicks, or number of elements to expect.",
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dialog": {
+              "description": "The click opens a dialog: accept it, dismiss it, or accept a prompt with a text.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "accept",
+                    "dismiss"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accept": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accept"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "downloads": {
+              "description": "The click downloads a file: its name in the result.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "modifiers": {
+              "description": "Keys to hold during the click.",
+              "items": {
+                "enum": [
+                  "Alt",
+                  "Control",
+                  "ControlOrMeta",
+                  "Meta",
+                  "Shift"
+                ]
+              },
+              "maxItems": 1000,
+              "minItems": 1,
+              "type": "array"
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "opens": {
+              "description": "The click opens a page: the name that later steps use as page.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "optional": {
+              "description": "Skip the click when it is not possible in time: the element is not there, disabled or covered.",
+              "type": "boolean"
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "position": {
+              "additionalProperties": false,
+              "description": "Point to click, from the top left corner of the element.",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "type": "object"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "click"
+          ],
+          "title": "click",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fill": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Replace the value of a field."
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "value": {
+              "description": "Text to type, option value to select, or field value to expect.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "fill",
+            "value"
+          ],
+          "title": "fill",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "on": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Element that gets the key. The default is the focused element."
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "press": {
+              "description": "Press a key or a chord, such as Enter or Control+A.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "press"
+          ],
+          "title": "press",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "option"
+              ]
+            },
+            {
+              "required": [
+                "value"
+              ]
+            },
+            {
+              "required": [
+                "index"
+              ]
+            }
+          ],
+          "properties": {
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "index": {
+              "description": "Position of the option, from 0.",
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "option": {
+              "description": "Visible label of the option.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "select": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Choose an option of a select element."
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "value": {
+              "description": "Text to type, option value to select, or field value to expect.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "select"
+          ],
+          "title": "select",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "check": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Turn a checkbox, radio button or switch on."
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "check"
+          ],
+          "title": "check",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "uncheck": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Turn a checkbox or switch off."
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "uncheck"
+          ],
+          "title": "uncheck",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "hover": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Move the mouse over an element."
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "hover"
+          ],
+          "title": "hover",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "description": "Names of declared files, never paths.",
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "maxItems": 1000,
+              "minItems": 1,
+              "type": "array"
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "upload": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Choose files in a file field."
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "upload",
+            "files"
+          ],
+          "title": "upload",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "state"
+              ]
+            },
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "contains"
+              ]
+            },
+            {
+              "required": [
+                "matches"
+              ]
+            },
+            {
+              "required": [
+                "value"
+              ]
+            },
+            {
+              "required": [
+                "count"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "state"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "contains"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "matches"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "value"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "count"
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "properties": {
+            "contains": {
+              "description": "A part of the text of the element.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "count": {
+              "description": "Number of clicks, or number of elements to expect.",
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "expect": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Wait until an element, or the page, is as described."
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "matches": {
+              "description": "Regular expression for the text. In read, its one group is saved.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "state": {
+              "description": "Condition of the element. The default is visible.",
+              "enum": [
+                "visible",
+                "hidden",
+                "enabled",
+                "disabled",
+                "checked",
+                "unchecked",
+                "focused"
+              ]
+            },
+            "text": {
+              "description": "The whole text of the element.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "value": {
+              "description": "Text to type, option value to select, or field value to expect.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "expect"
+          ],
+          "title": "expect",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "title"
+              ]
+            }
+          ],
+          "properties": {
+            "expect": {
+              "const": "page",
+              "description": "Wait until an element, or the page, is as described."
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "title": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/comparison"
+                }
+              ],
+              "description": "Title of the page."
+            },
+            "url": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/comparison"
+                }
+              ],
+              "description": "Address of the page. Query and fragment count only when written."
+            }
+          },
+          "required": [
+            "expect"
+          ],
+          "title": "expect: page",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "attribute": {
+              "description": "Read this attribute, not the text.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "matches": {
+              "description": "Regular expression for the text. In read, its one group is saved.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "read": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Save the text of an element, or the value of a field."
+            },
+            "save_as": {
+              "description": "Name of the saved value, for {{steps.<name>}}.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "secret": {
+              "description": "Hide the value in every report.",
+              "type": "boolean"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "read",
+            "save_as"
+          ],
+          "title": "read",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "screenshot": {
+              "description": "Take a picture of the page and give it this name.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "screenshot"
+          ],
+          "title": "screenshot",
+          "type": "object"
+        }
+      ]
+    },
+    "target": {
+      "description": "An element: button \"Sign in\", or a map with one of role, label, placeholder, text, testid, alt, title and css.",
+      "oneOf": [
+        {
+          "pattern": "^(alert|alertdialog|application|article|banner|blockquote|button|caption|cell|checkbox|code|columnheader|combobox|complementary|contentinfo|definition|deletion|dialog|directory|document|emphasis|feed|figure|form|generic|grid|gridcell|group|heading|img|insertion|link|list|listbox|listitem|log|main|mark|marquee|math|meter|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|navigation|none|note|option|paragraph|presentation|progressbar|radio|radiogroup|region|row|rowgroup|rowheader|scrollbar|search|searchbox|separator|slider|spinbutton|status|strong|subscript|superscript|switch|tab|table|tablist|tabpanel|term|textbox|time|timer|toolbar|tooltip|tree|treegrid|treeitem)(\\s+\"([^\"\\\\]|\\\\.)+\")?$",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "dependencies": {
+            "name": [
+              "role"
+            ]
+          },
+          "oneOf": [
+            {
+              "required": [
+                "role"
+              ]
+            },
+            {
+              "required": [
+                "label"
+              ]
+            },
+            {
+              "required": [
+                "placeholder"
+              ]
+            },
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "testid"
+              ]
+            },
+            {
+              "required": [
+                "alt"
+              ]
+            },
+            {
+              "required": [
+                "title"
+              ]
+            },
+            {
+              "required": [
+                "css"
+              ]
+            }
+          ],
+          "properties": {
+            "alt": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Alternative text of an image."
+            },
+            "css": {
+              "description": "CSS selector.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "exact": {
+              "description": "False accepts a part of the text, in any case. The default is true.",
+              "type": "boolean"
+            },
+            "has_text": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Keep only elements that contain this text, in any case."
+            },
+            "label": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Label of a form field."
+            },
+            "name": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Accessible name, with role."
+            },
+            "nth": {
+              "description": "Pick one of several matches: 0 is the first, -1 the last.",
+              "maximum": 100000,
+              "minimum": -1,
+              "type": "integer"
+            },
+            "placeholder": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Placeholder of a form field."
+            },
+            "role": {
+              "description": "ARIA role, such as button.",
+              "enum": [
+                "alert",
+                "alertdialog",
+                "application",
+                "article",
+                "banner",
+                "blockquote",
+                "button",
+                "caption",
+                "cell",
+                "checkbox",
+                "code",
+                "columnheader",
+                "combobox",
+                "complementary",
+                "contentinfo",
+                "definition",
+                "deletion",
+                "dialog",
+                "directory",
+                "document",
+                "emphasis",
+                "feed",
+                "figure",
+                "form",
+                "generic",
+                "grid",
+                "gridcell",
+                "group",
+                "heading",
+                "img",
+                "insertion",
+                "link",
+                "list",
+                "listbox",
+                "listitem",
+                "log",
+                "main",
+                "mark",
+                "marquee",
+                "math",
+                "meter",
+                "menu",
+                "menubar",
+                "menuitem",
+                "menuitemcheckbox",
+                "menuitemradio",
+                "navigation",
+                "none",
+                "note",
+                "option",
+                "paragraph",
+                "presentation",
+                "progressbar",
+                "radio",
+                "radiogroup",
+                "region",
+                "row",
+                "rowgroup",
+                "rowheader",
+                "scrollbar",
+                "search",
+                "searchbox",
+                "separator",
+                "slider",
+                "spinbutton",
+                "status",
+                "strong",
+                "subscript",
+                "superscript",
+                "switch",
+                "tab",
+                "table",
+                "tablist",
+                "tabpanel",
+                "term",
+                "textbox",
+                "time",
+                "timer",
+                "toolbar",
+                "tooltip",
+                "tree",
+                "treegrid",
+                "treeitem"
+              ]
+            },
+            "testid": {
+              "description": "Value of the data-testid attribute.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "text": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Text of the element."
+            },
+            "title": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/pattern"
+                }
+              ],
+              "description": "Value of the title attribute."
+            }
+          },
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "description": "A browser script for saltimbanque.",
+  "properties": {
+    "base_url": {
+      "description": "Scheme and host of the addresses in goto and url that start with /.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "browser": {
+      "description": "Browser that the script is for. Without it, the script runs in every one.",
+      "enum": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    "inputs": {
+      "description": "Names that the script may use as {{name}}.",
+      "items": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+        "type": "string"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": "array"
+    },
+    "locale": {
+      "description": "Browser language, such as fr-CA.",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(-[A-Za-z0-9](-[A-Za-z0-9]{2,8})+)*$",
+      "type": "string"
+    },
+    "name": {
+      "description": "Name of the script, for reports.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "steps": {
+      "description": "The steps, in order. The first failure ends the run.",
+      "items": {
+        "$ref": "#/definitions/step"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": "array"
+    },
+    "timeout_ms": {
+      "description": "Time limit of the whole script, in milliseconds.",
+      "maximum": 86400000,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "timezone": {
+      "description": "Time zone, such as Europe/Paris.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "viewport": {
+      "description": "Page size, such as 1280x720, at most 25 million pixels.",
+      "pattern": "^[1-9][0-9]*x[1-9][0-9]*$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "steps"
+  ],
+  "title": "saltimbanque steps",
+  "type": "object"
+}

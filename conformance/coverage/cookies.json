@@ -1,0 +1,6 @@
+{
+  "partial": {
+    "COO-01": "CO-004 and CO-015 to CO-018 are about the limits of the browser for cookies, and about frames of other sites.",
+    "COO-03": "CO-020 to CO-022, CO-025 to CO-029, CO-036 and CO-038 to CO-041 need routes, TLS or a second context."
+  }
+}

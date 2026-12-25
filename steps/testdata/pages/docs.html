@@ -1,0 +1,20 @@
+<!doctype html><title>Docs</title>
+<button id="open">Search</button>
+<aside><a href="effect.html">useEffect</a> <a href="docs.html">useEffectEvent</a></aside><h1>Start</h1>
+<dialog aria-label="Search"><input placeholder="Search docs" role="combobox" aria-expanded="true" aria-controls="hits"><ul id="hits" role="listbox"></ul></dialog>
+<script>
+const dialog = document.querySelector('dialog'), hits = document.querySelector('#hits');
+document.querySelector('#open').onclick = () => setTimeout(() => dialog.showModal(), 50);
+let timer;
+dialog.querySelector('input').oninput = e => {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    hits.replaceChildren(...['useDeferredValue', 'useEffect'].filter(n => n.includes(e.target.value)).map(name => {
+      const li = document.createElement('li');
+      li.role = 'option'; li.textContent = name;
+      li.onclick = () => { dialog.close(); document.querySelector('h1').textContent = name; };
+      return li;
+    }));
+  }, 100);
+};
+</script>

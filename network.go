@@ -1,0 +1,447 @@
+package saltimbanque
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
+)
+
+// Request is one request of a page, a worker or a service worker. A redirect starts a new
+// Request.
+//
+//saltimbanquetest:wrap nil
+type Request struct {
+	context    *BrowserContext
+	page       *Page // nil for a service worker
+	frame      *Frame
+	id         driver.RequestID
+	url        string
+	method     string
+	kind       string
+	navigation bool
+	headers    http.Header
+	body       []byte
+	hasBody    bool
+	start      time.Time
+	from       *Request
+
+	// Guarded by browserState.mu.
+	to       *Request
+	response *Response
+	sent     http.Header // over the network
+	known    bool        // sent and Response.received are final
+	ended    bool
+	pending  bool // the request that the answer causes is still to come
+	failure  string
+	took     time.Duration // since Timing.Start; -1 when unknown
+	size     int64         // of the answer; -1 when unknown
+	changed  chan struct{} // closed at the next change, nil when nobody waits
+}
+
+// URL returns the address without its fragment, the part after "#".
+func (r *Request) URL() string { return r.url }
+
+// Method returns the HTTP method.
+func (r *Request) Method() string { return r.method }
+
+// ResourceType says what the page wants: document, stylesheet, image, media, font, script,
+// texttrack, xhr, fetch, eventsource, websocket, manifest, ping, cspreport or other.
+func (r *Request) ResourceType() string { return r.kind }
+
+// IsNavigation reports whether the request asks for the document of a page or an iframe.
+func (r *Request) IsNavigation() bool { return r.navigation }
+
+// Page returns the page that asked, or nil for a service worker.
+func (r *Request) Page() *Page { return r.page }
+
+// Frame returns the frame that asked, for its document or for something in it. It is nil
+// for a service worker, and when the frame was gone before the browser told of the request.
+func (r *Request) Frame() *Frame { return r.frame }
+
+// RedirectedFrom returns the request whose answer has caused this one, or nil.
+func (r *Request) RedirectedFrom() *Request { return r.from }
+
+// RedirectedTo returns the request that the answer has caused, or nil.
+func (r *Request) RedirectedTo() *Request {
+	r.context.browser.mu.Lock()
+	defer r.context.browser.mu.Unlock()
+	return r.to
+}
+
+// Headers returns the headers that the page asked for, without cookies. AllHeaders waits
+// for the ones that were sent.
+func (r *Request) Headers() http.Header { return r.headers.Clone() }
+
+// AllHeaders returns the headers that were sent, cookies included. It waits for the answer.
+// They are those of Headers when nothing was sent.
+func (r *Request) AllHeaders(ctx context.Context) (http.Header, error) {
+	if err := r.await(ctx, "read the headers of", "the headers are not known yet", func() bool { return r.known }); err != nil {
+		return nil, err
+	}
+	return r.allHeaders().Clone(), nil
+}
+
+// allHeaders is for a request whose headers are known. They do not change any more.
+func (r *Request) allHeaders() http.Header {
+	if r.sent == nil {
+		return r.headers
+	}
+	return r.sent
+}
+
+// Body returns the bytes that the page sends. It is nil without a body, for a file, and for
+// a body of more than 8 MiB. The slice must not be changed.
+func (r *Request) Body() []byte { return r.body }
+
+// JSON decodes the body into out.
+func (r *Request) JSON(out any) error {
+	const op = "read the body of"
+	switch {
+	case r.body == nil && r.hasBody:
+		return r.fail(op, errors.New("it is a file, or larger than 8 MiB, or nobody listened to requests when it was sent"))
+	case r.body == nil:
+		return r.fail(op, errors.New("it has none"))
+	}
+	if err := json.Unmarshal(r.body, out); err != nil {
+		return r.fail(op, fmt.Errorf("it is no JSON: %w", err))
+	}
+	return nil
+}
+
+// Response waits for the answer. It is nil when the request failed.
+func (r *Request) Response(ctx context.Context) (*Response, error) {
+	err := r.await(ctx, "wait for the response of", "no answer has come", func() bool { return r.response != nil || r.ended })
+	return r.response, err
+}
+
+// ResponseNow returns the answer, or nil when none has come yet.
+func (r *Request) ResponseNow() *Response {
+	r.context.browser.mu.Lock()
+	defer r.context.browser.mu.Unlock()
+	return r.response
+}
+
+// Failure returns the reason of the browser, such as net::ERR_ABORTED, or an empty text
+// while the request runs and when it has worked. An answer with an error status is no
+// failure. What still runs when its page leaves counts as aborted, although a beacon can
+// reach the server later.
+func (r *Request) Failure() string {
+	r.context.browser.mu.Lock()
+	defer r.context.browser.mu.Unlock()
+	return r.failure
+}
+
+// Timing holds the moments of a request since Start. One is -1 when it did not happen or
+// is not known, as for an answer from a cache.
+type Timing struct {
+	Start                                    time.Time
+	DNSStart, DNSEnd                         time.Duration
+	ConnectStart, TLSStart, ConnectEnd       time.Duration
+	RequestStart, ResponseStart, ResponseEnd time.Duration
+}
+
+// Timing returns what is known now.
+func (r *Request) Timing() Timing {
+	r.context.browser.mu.Lock()
+	defer r.context.browser.mu.Unlock()
+	t := driver.Timing{Start: r.start, DNSStart: -1, DNSEnd: -1, ConnectStart: -1, TLSStart: -1, ConnectEnd: -1, RequestStart: -1, ResponseStart: -1}
+	if r.response != nil {
+		t = r.response.timing
+	}
+	end := r.took
+	if end >= 0 {
+		end = max(end, t.ResponseStart)
+	}
+	return Timing{t.Start, t.DNSStart, t.DNSEnd, t.ConnectStart, t.TLSStart, t.ConnectEnd, t.RequestStart, t.ResponseStart, end}
+}
+
+// Sizes holds bytes on the wire. Headers count as in HTTP/1.1.
+type Sizes struct{ RequestHeaders, RequestBody, ResponseHeaders, ResponseBody int64 }
+
+// Sizes waits for the end of the answer. It fails when none came.
+func (r *Request) Sizes(ctx context.Context) (Sizes, error) {
+	err := r.await(ctx, "measure", "the answer has not ended", func() bool { return r.known && r.ended })
+	switch {
+	case err != nil:
+		return Sizes{}, err
+	case r.response == nil:
+		return Sizes{}, r.fail("measure", errors.New("the request got no answer: "+r.failure))
+	}
+	return r.sizes(), nil
+}
+
+// sizes needs an answer.
+func (r *Request) sizes() Sizes {
+	res, path := r.response, ""
+	if u, err := url.Parse(r.url); err == nil {
+		path = u.EscapedPath()
+	}
+	s := Sizes{
+		RequestHeaders:  int64(len(r.method)+len(path)+len("  HTTP/1.1\r\n")) + headerSize(r.allHeaders()),
+		RequestBody:     int64(len(r.body)),
+		ResponseHeaders: res.headerBytes,
+	}
+	if s.ResponseHeaders == 0 {
+		s.ResponseHeaders = int64(len("HTTP/1.1 200 \r\n\r\n")+len(res.statusText)) + headerSize(res.allHeaders())
+	}
+	if r.size >= 0 {
+		s.ResponseBody = max(0, r.size-s.ResponseHeaders)
+	} else {
+		s.ResponseBody, _ = strconv.ParseInt(res.allHeaders().Get("Content-Length"), 10, 64)
+	}
+	return s
+}
+
+func headerSize(h http.Header) (n int64) {
+	for name, values := range h {
+		for _, v := range values {
+			n += int64(len(name) + len(v) + len(": \r\n"))
+		}
+	}
+	return n
+}
+
+// Response is the answer to a request.
+//
+//saltimbanquetest:wrap nil
+type Response struct {
+	request           *Request
+	status            int
+	statusText        string
+	headers           http.Header
+	protocol          string
+	remoteAddr        string
+	tls               *TLSInfo
+	fromServiceWorker bool
+	timing            driver.Timing
+	content           driver.Content // nil when nobody asked for it in time
+
+	// Guarded by browserState.mu.
+	received    http.Header // over the network
+	headerBytes int64
+	body        []byte
+	loaded      bool
+	copying     bool // see keep
+}
+
+// URL returns the address of the request.
+func (r *Response) URL() string { return r.request.url }
+
+// Status returns the status code, such as 200.
+func (r *Response) Status() int { return r.status }
+
+// StatusText returns the text after the code, such as "Not Found". HTTP/2 has none.
+func (r *Response) StatusText() string { return r.statusText }
+
+// OK reports whether the status is one from 200 to 299.
+func (r *Response) OK() bool { return r.status >= 200 && r.status <= 299 }
+
+// Request returns the request that this answers.
+func (r *Response) Request() *Request { return r.request }
+
+// Frame returns the frame that asked, see Request.Frame.
+func (r *Response) Frame() *Frame { return r.request.frame }
+
+// FromServiceWorker reports whether a service worker has answered.
+func (r *Response) FromServiceWorker() bool { return r.fromServiceWorker }
+
+// Headers returns the headers that scripts can see, without cookies.
+func (r *Response) Headers() http.Header { return r.headers.Clone() }
+
+// AllHeaders returns the headers that came, Set-Cookie included.
+func (r *Response) AllHeaders(ctx context.Context) (http.Header, error) {
+	if err := r.request.await(ctx, "read the headers of", "the headers are not known yet", func() bool { return r.request.known }); err != nil {
+		return nil, err
+	}
+	return r.allHeaders().Clone(), nil
+}
+
+func (r *Response) allHeaders() http.Header {
+	if r.received == nil {
+		return r.headers
+	}
+	return r.received
+}
+
+// Finished waits for the last byte. It fails when the transfer broke. When the page never
+// reads an answer with "Cache-Control: no-store", the browser may not fetch all of it.
+func (r *Response) Finished(ctx context.Context) error {
+	q := r.request
+	if err := q.await(ctx, "wait for the end of", "the answer has not ended", func() bool { return q.ended }); err != nil {
+		return err
+	}
+	if q.failure != "" {
+		return q.fail("wait for the end of", errors.New(brokeOff+q.failure))
+	}
+	return nil
+}
+
+// Body waits for the end and returns the content, without compression. It is there for a
+// response of WaitForResponse, for the document of a Goto with KeepBody, while functions
+// listen with OnResponse or OnRequestFinished, and with KeepBodies. The browser keeps 20 MiB
+// for each process. See Finished for an answer that does not end. The slice must not be
+// changed.
+func (r *Response) Body(ctx context.Context) ([]byte, error) {
+	ctx, cancel := withDefaultTimeout(ctx, r.request.context.cfg.actionTimeout)
+	defer cancel()
+	if err := r.load(ctx); err != nil {
+		return nil, r.request.fail("read the body of", err)
+	}
+	return r.body, nil
+}
+
+const brokeOff = "the transfer broke: "
+
+// load fetches the content once.
+func (r *Response) load(ctx context.Context) error {
+	q := r.request
+	if err := q.wait(ctx, "the answer has not ended", func() bool { return r.loaded || q.ended && !r.copying }); err != nil {
+		return err
+	}
+	mu := &q.context.browser.mu
+	mu.Lock()
+	loaded := r.loaded
+	mu.Unlock()
+	switch {
+	case loaded:
+		return nil
+	case r.status >= 300 && r.status <= 399:
+		return errors.New("a redirect has no body")
+	case q.failure != "":
+		return errors.New(brokeOff + q.failure)
+	case r.content == nil:
+		return errors.New("nobody asked for the content before the answer came; use WaitForResponse, KeepBody or KeepBodies")
+	}
+	type answer struct {
+		body []byte
+		err  error
+	}
+	answers := make(chan answer, 1)
+	r.content.Read(func(body []byte, err error) { answers <- answer{body, err} })
+	var a answer
+	select {
+	case a = <-answers:
+	case <-ctx.Done():
+		return phase("the browser did not send the content", ctx.Err())
+	}
+	switch {
+	case errors.Is(a.err, driver.ErrTooLarge):
+		return fmt.Errorf("%w, or nobody needed it any more; use WaitForResponse, or KeepBodies with more bytes", a.err)
+	case errors.Is(a.err, driver.ErrForgotten):
+		return fmt.Errorf("%w, because the page has left; read the body before, or use WaitForResponse", a.err)
+	case a.err != nil:
+		return q.over(a.err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	r.body, r.loaded = a.body, true
+	return nil
+}
+
+// Text is Body as a text. It does not look at the encoding that the headers name.
+func (r *Response) Text(ctx context.Context) (string, error) {
+	body, err := r.Body(ctx)
+	return string(body), err
+}
+
+// JSON decodes the body into out.
+func (r *Response) JSON(ctx context.Context, out any) error {
+	body, err := r.Body(ctx)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(body, out); err != nil {
+		return r.request.fail("read the body of", fmt.Errorf("it is no JSON: %w", err))
+	}
+	return nil
+}
+
+// HTTPVersion returns the protocol, such as HTTP/1.1 or HTTP/2.0.
+func (r *Response) HTTPVersion(ctx context.Context) (string, error) {
+	return r.httpVersion(), ctx.Err()
+}
+
+func (r *Response) httpVersion() string {
+	switch r.protocol {
+	case "", "http/1.1":
+		return "HTTP/1.1"
+	case "h2":
+		return "HTTP/2.0"
+	}
+	return r.protocol
+}
+
+// RemoteAddr returns host and port of the server, or an empty text when none was asked.
+func (r *Response) RemoteAddr(ctx context.Context) (string, error) { return r.remoteAddr, ctx.Err() }
+
+// TLS returns the certificate of the server, or nil when the answer came without one.
+func (r *Response) TLS(ctx context.Context) (*TLSInfo, error) { return r.tls, ctx.Err() }
+
+// TLSInfo describes the certificate of a server.
+type TLSInfo struct {
+	Protocol, Subject, Issuer string
+	ValidFrom, ValidTo        time.Time
+}
+
+// await waits for something that a method of the program needs.
+func (r *Request) await(ctx context.Context, op, missing string, cond func() bool) error {
+	ctx, cancel := withDefaultTimeout(ctx, r.context.cfg.actionTimeout)
+	defer cancel()
+	if err := r.wait(ctx, missing, cond); err != nil {
+		return r.fail(op, err)
+	}
+	return nil
+}
+
+// wait blocks until cond holds, which runs with browserState.mu held. What it reads does
+// not change after that. The end of the page or the context ends the wait.
+func (r *Request) wait(ctx context.Context, missing string, cond func() bool) error {
+	mu, gone := &r.context.browser.mu, r.context.goneCh
+	if r.page != nil {
+		gone = r.page.goneCh
+	}
+	for over := false; ; {
+		mu.Lock()
+		if cond() {
+			mu.Unlock()
+			return nil
+		}
+		if r.changed == nil {
+			r.changed = make(chan struct{})
+		}
+		changed := r.changed
+		mu.Unlock()
+		if over {
+			return r.over(errPageClosed)
+		}
+		select {
+		case <-changed:
+		case <-gone:
+			over = true // it can have come before
+		case <-ctx.Done():
+			return phase(missing, ctx.Err())
+		}
+	}
+}
+
+// over returns why the page or the context is gone, or err when it is there.
+func (r *Request) over(err error) error {
+	if r.page != nil {
+		return r.page.driverError(r.page.goneOr(err))
+	}
+	return r.context.closedOr(err)
+}
+
+func (r *Request) fail(op string, err error) error {
+	if r.page != nil {
+		return r.page.fail(op, r.url, nil, "", err)
+	}
+	return r.context.redact(&Error{Op: op, Target: r.url, Reason: reasonOf(err), Err: err})
+}

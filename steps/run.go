@@ -1,0 +1,554 @@
+package steps
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/redact"
+)
+
+// Limits on what a run keeps. The page decides how much there is, and the program that
+// runs the script stores the result.
+const (
+	maxSaved  = 8 << 20  // bytes of all saved texts
+	maxReason = 16 << 10 // bytes of an error or a warning
+	maxShown  = 2 << 10  // bytes of any other text in the result
+	maxKept   = 50       // dialogs, pages, downloads, warnings and reasons not to start, 50 of each
+
+	holdsLimit  = time.Second           // for one search; after it, the text counts as a secret
+	shortLimit  = 5 * time.Second       // for all texts during a run; after it, they are hidden
+	finishLimit = 2 * time.Second       // for all texts at the end
+	settleLimit = 50 * time.Millisecond // how long the effects of the last action may take
+)
+
+const (
+	failureImage          = "failure"
+	failureImageTimeout   = 5 * time.Second
+	defaultMaxPictures    = 20
+	defaultMaxPictureSize = 20 << 20
+)
+
+// Options connects a run to the program that starts it. Every field is optional,
+// but a script with templates needs Resolve, and one with upload needs OpenFile.
+type Options struct {
+	// Resolve returns the value of {{name}}. It is called once for each name,
+	// before the first step. An error stops the run before the first step. Values
+	// marked secret are kept out of the result.
+	Resolve func(name string) (text string, secret bool, err error)
+	// OnStep receives each step when it starts, with status running, and when it
+	// ends. It is called in order, from the goroutine of Run. A page or a dialog that
+	// comes after the end of the step that caused it is a warning of that step in the
+	// Result only.
+	OnStep func(StepResult)
+	// OnPage receives each page that the Result lists, declared or not.
+	OnPage func(OpenedPage)
+	// OnDownload receives the content of each declared download.
+	OnDownload func(d Download, content io.Reader) error
+	// OpenFile returns a file by the name used in files. A Body that is an
+	// io.Closer is closed after the upload.
+	OpenFile func(name string) (saltimbanque.File, error)
+
+	// ScreenshotOnFailure adds a picture named "failure" when a step fails.
+	ScreenshotOnFailure bool
+	// MaxScreenshots and MaxScreenshotBytes limit what the result keeps. The
+	// defaults are 20 pictures and 20 MiB in total. A picture over the limit is
+	// dropped with a warning.
+	MaxScreenshots     int
+	MaxScreenshotBytes int
+}
+
+// Run executes the steps on a page and stops at the first failure. Create the
+// browser with script.LaunchOptions and the page with script.ContextOptions. During
+// the run, Run answers the dialogs that no function of Page.OnDialog has answered.
+//
+// The result is never nil. The error is nil when every step passed or was
+// skipped, a *StepError when a step failed, and another error when the run
+// stopped before the first step.
+func Run(ctx context.Context, p *saltimbanque.Page, script *Script, options Options) (*Result, error) {
+	return run(ctx, enginePage{p}, script, options)
+}
+
+// run goes in this order, and an error before the first step is not the error of a step:
+//
+//  1. prepare checks the script, gives the names their values and covers the secrets.
+//  2. It compares the browser of the script with that of the page.
+//  3. meet prepares the page, and later each page that opens, before the next step.
+//  4. The steps run. At the end, everything that meet has started is stopped.
+func run(ctx context.Context, root page, script *Script, options Options) (*Result, error) {
+	r := newRunner(root, script, options)
+	r.caller = ctx
+	started := time.Now()
+	err := r.prepare(ctx)
+	if err == nil {
+		err = r.steps(ctx)
+	}
+	r.finish(ctx, time.Since(started), err)
+	return r.result, err
+}
+
+type runner struct {
+	caller  context.Context // without the limits of the script and the step
+	root    page
+	script  *Script
+	options Options
+	redact  redact.Set
+	result  *Result
+
+	values    map[string]Value // of {{name}}, saved values included
+	pages     map[string]page  // by the name of opens
+	listed    []page           // same order as result.Pages
+	known     []page           // open pages that were noticed
+	announced map[page]int     // pages that are opening, and the step that caused each
+	stops     []func()         // for the end of the run
+	secrets   []secretField
+	bytes     int       // size of the pictures kept
+	saved     int       // size of the saved texts
+	warned    int       // warnings kept
+	acted     time.Time // when the last action ended
+	left      struct{ pages, downloads, warnings int }
+
+	shortening atomic.Int64 // nanoseconds spent in short
+
+	mu          sync.Mutex // guards the fields below, which dialogs change
+	cause       int        // the last step that can open a dialog or a page
+	awaited     *awaitedDialog
+	dialogs     []Dialog
+	leftDialogs int
+	reported    int       // dialogs that already gave a warning
+	refused     []refusal // downloads that did not give a warning yet
+	leftRefused int
+}
+
+// secretField is a field that received a secret, to cover in pictures.
+type secretField struct {
+	page    page
+	subject string
+	field   element
+}
+
+// refusal is a download that no step declares.
+type refusal struct {
+	step int
+	name string
+}
+
+type awaitedDialog struct {
+	answer Answer
+	opened chan struct{}
+}
+
+func newRunner(root page, script *Script, options Options) *runner {
+	if options.MaxScreenshots <= 0 {
+		options.MaxScreenshots = defaultMaxPictures
+	}
+	if options.MaxScreenshotBytes <= 0 {
+		options.MaxScreenshotBytes = defaultMaxPictureSize
+	}
+	r := &runner{
+		root: root, script: script, options: options,
+		values: map[string]Value{}, pages: map[string]page{}, announced: map[page]int{},
+		result: &Result{Name: script.Name, Status: Failed, Values: map[string]Value{}, Steps: make([]StepResult, len(script.Steps))},
+	}
+	for i := range script.Steps {
+		s := &script.Steps[i]
+		r.result.Steps[i] = StepResult{Index: i, Name: s.Name, Verb: s.Verb(), Target: s.Subject(), Status: NotRun}
+	}
+	return r
+}
+
+// prepare finds every reason not to start.
+func (r *runner) prepare(ctx context.Context) error {
+	if err := r.script.Validate(); err != nil {
+		return err
+	}
+	var problems Problems
+	add := func(path string, err error) {
+		if len(problems) == maxKept {
+			return
+		}
+		problems = append(problems, Problem{Path: path, Message: r.short(err.Error(), maxReason)})
+	}
+	for i := range r.script.Steps {
+		if r.script.Steps[i].Upload != nil && r.options.OpenFile == nil {
+			add(stepPath(i), errors.New("upload needs Options.OpenFile"))
+		}
+	}
+	for _, name := range r.script.References() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := r.resolve(name); err != nil {
+			add("", fmt.Errorf("{{%s}} has no value: %w", name, err))
+		}
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+	if path, err := r.fillScript(); err != nil {
+		add(path, err)
+		return problems
+	}
+	for i, s := range r.script.Steps {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if len(problems) == maxKept {
+			break // each costs up to a few megabytes of work
+		}
+		if err := r.checkEarly(s); err != nil {
+			add(stepPath(i), err)
+		}
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+	if want, got := r.script.Browser, r.root.browser(); want != "" && want != got {
+		return fmt.Errorf("%w: the script asks for %s, but the page is in %s", saltimbanque.ErrUnsupported, want, got)
+	}
+	return nil
+}
+
+func stepPath(i int) string { return fmt.Sprintf("steps[%d]", i) }
+
+func (r *runner) resolve(name string) error {
+	if r.options.Resolve == nil {
+		return errors.New("Options.Resolve is not set")
+	}
+	text, secret, err := r.options.Resolve(name)
+	if secret {
+		r.hide(text)
+	}
+	if err != nil {
+		return err
+	}
+	if !utf8.ValidString(text) {
+		return errors.New("the value is not valid UTF-8")
+	}
+	r.values[name] = Value{text, secret}
+	return nil
+}
+
+// fillScript gives the keys at the top their values. path is the key of an error.
+func (r *runner) fillScript() (path string, err error) {
+	filled := *r.script
+	for _, f := range scriptFields {
+		if f.templates {
+			w := &rewriter{fn: func(text string, _ bool) (string, error) { return expand(text, r.lookup) }}
+			if f.rewrite(w, &filled); w.err != nil {
+				return f.name, w.err
+			}
+		}
+	}
+	r.script = &filled
+	if filled.BaseURL == "" {
+		return "", nil
+	}
+	return "base_url", checkBase(filled.BaseURL)
+}
+
+var errLater = errors.New("needs a value that a step saves")
+
+func (r *runner) lookup(name string) (string, error) {
+	v, ok := r.values[name]
+	if !ok {
+		return "", errLater
+	}
+	return v.text, nil
+}
+
+// checkEarly checks a step whose values are all known before the first step.
+func (r *runner) checkEarly(s Step) error {
+	s, _, err := r.fillIn(s)
+	if errors.Is(err, errLater) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	address := s.Goto
+	if s.URL != nil {
+		address = s.URL.Is
+	}
+	if address == "" {
+		return nil
+	}
+	_, err = resolveAddress(r.script.BaseURL, address)
+	return err
+}
+
+// fillIn replaces the templates of a step. secret reports whether the step types
+// or compares a secret.
+func (r *runner) fillIn(s Step) (filled Step, secret bool, err error) {
+	size := 0
+	filled, err = rewrite(s, func(text string, pattern bool) (string, error) {
+		text, err := expand(text, func(name string) (string, error) {
+			value, err := r.lookup(name)
+			secret = secret || r.values[name].secret
+			if pattern {
+				value = regexp.QuoteMeta(value)
+			}
+			return value, err
+		})
+		if size += len(text); size > maxStep {
+			return "", errors.New("the texts of the step are longer than 4 MiB together once the names have values")
+		}
+		return text, err
+	})
+	return filled, secret, err
+}
+
+func (r *runner) steps(ctx context.Context) error {
+	if ms := r.script.TimeoutMS; ms > 0 {
+		limit := &limitError{time.Duration(ms) * time.Millisecond, "the timeout_ms of the script", true}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeoutCause(ctx, limit.after, limit)
+		defer cancel()
+	}
+	r.known = r.root.siblings()
+	r.meet(r.root)
+	defer func() {
+		for _, stop := range r.stops {
+			stop()
+		}
+	}()
+	for i := range r.script.Steps {
+		if err := r.runStep(ctx, i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *runner) runStep(ctx context.Context, i int) error {
+	r.notice(false) // what came since the last step belongs to it
+	res := &r.result.Steps[i]
+	acts := !r.script.Steps[i].spec().looks
+	if acts {
+		r.mu.Lock()
+		r.cause = i
+		r.mu.Unlock()
+	}
+
+	s, secret, err := r.fillIn(r.script.Steps[i])
+	res.Name, res.Target = r.short(s.Name, maxShown), r.short(s.Subject(), maxShown)
+	res.Secret = secret && s.Fill != nil
+	if s.target() != nil && r.holdsSecret(s.Subject()) {
+		r.warn(res, "the target holds a secret: find the element by something else")
+	}
+	res.Status = Running
+	r.notify(*res)
+
+	started := time.Now()
+	limit := limitOf(&s)
+	stepCtx, cancel := context.WithTimeoutCause(ctx, limit.after, limit)
+	defer cancel()
+	if err == nil {
+		err = r.do(stepCtx, &action{Step: s, secret: secret, result: res})
+	}
+	if acts {
+		r.acted = time.Now()
+	}
+
+	switch {
+	case err == nil:
+		res.Status = Passed
+	case s.Optional && stepCanSkip(ctx, err):
+		res.Status = Skipped
+	default:
+		res.Status = Failed
+	}
+	if err != nil {
+		text := explain(stepCtx, err, s.Verb())
+		if res.Status == Skipped {
+			r.warn(res, "skipped: "+text)
+			err = nil
+		} else {
+			clean := r.clean(err, text)
+			if limit, ok := errors.AsType[*limitError](context.Cause(ctx)); ok && limit.script {
+				clean = &outOfTimeError{clean}
+			}
+			res.Error = clean.Error()
+			err = &StepError{Index: i, Verb: res.Verb, Target: res.Target, Name: res.Name, Err: clean}
+			r.failurePicture(r.caller, &s, res)
+		}
+	}
+	res.DurationMS = time.Since(started).Milliseconds()
+	last := err != nil || i == len(r.script.Steps)-1
+	if last {
+		r.settle(ctx)
+	}
+	r.notice(last)
+	if last {
+		r.countLeftOut(res)
+	}
+	r.notify(*res)
+	return err
+}
+
+// settle gives the last action a moment to open a page or a dialog. It waits only when
+// that action has just ended.
+func (r *runner) settle(ctx context.Context) {
+	left := settleLimit - time.Since(r.acted)
+	if left <= 0 {
+		return
+	}
+	// The browser announces a page or a dialog when it is there, not before.
+	select {
+	case <-ctx.Done():
+	case <-time.After(left):
+	}
+}
+
+func (r *runner) warn(s *StepResult, text string) {
+	if r.warned == maxKept {
+		r.left.warnings++
+		return
+	}
+	r.warned++
+	s.Warnings = append(s.Warnings, r.short(text, maxReason))
+}
+
+// countLeftOut adds the last warning.
+func (r *runner) countLeftOut(s *StepResult) {
+	r.mu.Lock()
+	dialogs := r.leftDialogs
+	r.left.warnings += r.leftRefused
+	r.mu.Unlock()
+	var parts []string
+	for _, one := range []struct {
+		n    int
+		what string
+	}{{dialogs, "dialogs"}, {r.left.pages, "pages"}, {r.left.downloads, "downloads"}, {r.left.warnings, "warnings"}} {
+		if one.n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", one.n, one.what))
+		}
+	}
+	if len(parts) > 0 {
+		s.Warnings = append(s.Warnings, fmt.Sprintf("the result keeps %d of each, these are left out: %s", maxKept, strings.Join(parts, ", ")))
+	}
+}
+
+func (r *runner) notify(res StepResult) {
+	if r.options.OnStep != nil {
+		res.Warnings = slices.Clone(res.Warnings)
+		r.options.OnStep(res)
+	}
+}
+
+// limitError is the cause of a context that ran out of time.
+type limitError struct {
+	after  time.Duration
+	what   string
+	script bool // the limit of the whole script, not of one step
+}
+
+func (e *limitError) Error() string { return fmt.Sprintf("gave up after %s, %s", e.after, e.what) }
+
+func limitOf(s *Step) *limitError {
+	switch {
+	case s.TimeoutMS > 0:
+		return &limitError{time.Duration(s.TimeoutMS) * time.Millisecond, "the timeout_ms of this step", false}
+	case s.Expect != nil:
+		return &limitError{saltimbanque.DefaultExpectTimeout, "the default limit of expect", false}
+	}
+	return &limitError{saltimbanque.DefaultActionTimeout, "the default limit", false}
+}
+
+// stepCanSkip reports whether an optional click found nothing to click. ctx is
+// the context of the whole script.
+func stepCanSkip(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	return errors.Is(err, saltimbanque.ErrNotFound) || errors.Is(err, saltimbanque.ErrNotReady) || errors.Is(err, saltimbanque.ErrCovered)
+}
+
+// explain writes why a step failed and which limit it hit. The verb and the
+// target are in the report already.
+func explain(ctx context.Context, err error, verb Verb) string {
+	text := err.Error()
+	if engine, ok := errors.AsType[*saltimbanque.Error](err); ok {
+		c := *engine
+		c.Target = ""
+		if errors.Is(c.Err, context.DeadlineExceeded) {
+			c.Err = nil // the limit is written below
+		}
+		text = c.Error()
+		if verb != Expect {
+			text = strings.TrimPrefix(text, c.Op+": ")
+		}
+	}
+	if ctx.Err() == nil {
+		return text
+	}
+	reason := "the run was cancelled"
+	if limit, ok := errors.AsType[*limitError](context.Cause(ctx)); ok {
+		reason = limit.Error()
+	} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		reason = "gave up at the deadline of the program that runs the script"
+	}
+	if text == ctx.Err().Error() {
+		return reason
+	}
+	first, rest, more := strings.Cut(text, "\n")
+	first += "; " + reason
+	if more {
+		return first + "\n" + rest
+	}
+	return first
+}
+
+// finish completes the result. A secret that a late step read may be in the
+// texts of earlier steps, so everything is redacted once more.
+func (r *runner) finish(ctx context.Context, took time.Duration, err error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishLimit)
+	defer cancel()
+	res := r.result
+	if err == nil {
+		res.Status = Passed
+	}
+	res.DurationMS = took.Milliseconds()
+	r.mu.Lock()
+	res.Dialogs = slices.Clone(r.dialogs)
+	r.mu.Unlock()
+	for i, p := range r.listed {
+		if !p.closed() {
+			res.Pages[i].URL = p.address()
+		}
+	}
+
+	clean := func(s *string, limit int) { *s = r.redact.Short(ctx, *s, limit) }
+	for i := range res.Steps {
+		s := &res.Steps[i]
+		clean(&s.Name, maxShown)
+		clean(&s.Target, maxShown)
+		clean(&s.Error, maxReason)
+		for j := range s.Warnings {
+			clean(&s.Warnings[j], maxReason)
+		}
+	}
+	for i := range res.Pages {
+		clean(&res.Pages[i].URL, maxShown)
+	}
+	for i := range res.Dialogs {
+		clean(&res.Dialogs[i].Message, maxShown)
+	}
+	for i := range res.Downloads {
+		clean(&res.Downloads[i].URL, maxShown)
+		clean(&res.Downloads[i].File, maxShown)
+	}
+	for name, v := range res.Values {
+		v.secret = v.secret || r.redact.Holds(ctx, v.text)
+		res.Values[name] = v
+	}
+}

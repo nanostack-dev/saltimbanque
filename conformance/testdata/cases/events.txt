@@ -1,0 +1,297 @@
+=== EVT-01 P0 Console event, with the text of all values
+# playwright tests/page/page-event-console.spec.ts:21 CM-001 (Apache-2.0)
+listen page console
+eval console.log('hello', 5, { foo: 'bar' })
+eval () => { for (let i = 0; i < 2; ++i) console.log('hello') }
+soon-events ["console log hello 5 {foo: bar}", "console log hello", "console log hello"]
+
+=== EVT-02 P0 Type and text of each function of the console
+# playwright tests/page/page-event-console.spec.ts:58 CM-004 (Apache-2.0)
+listen page console
+eval <<
+  () => {
+    console.trace('calling console.trace');
+    console.dir('calling console.dir');
+    console.warn('calling console.warn');
+    console.error('calling console.error');
+    console.info('calling console.info');
+    console.debug('calling console.debug');
+    console.log(Promise.resolve('should not wait until resolved!'));
+  }
+>>
+soon-events ["console trace calling console.trace", "console dir calling console.dir", "console warning calling console.warn", "console error calling console.error", "console info calling console.info", "console debug calling console.debug", "console log Promise"]
+
+=== EVT-03 P1 Console with a window, and with what has no text
+# playwright tests/page/page-event-console.spec.ts:120 CM-006, CM-007, CM-011 (Apache-2.0)
+listen page console
+eval console.error(window)
+eval console.log({ toString() { return {}; }, valueOf() { return {}; } })
+eval console.log([1, 2, 3], { a: 1 }, window)
+soon-events ["console error Window", "console log {toString: , valueOf: }", "console log [1, 2, 3] {a: 1} Window"]
+
+=== EVT-04 P1 What the browser writes to the console itself
+# playwright tests/page/page-event-console.spec.ts:146 CM-008 (Apache-2.0)
+listen page console
+eval url => fetch('{PREFIX}/empty.html').catch(() => {})
+soon true () => true
+soon-events ["console error Access to fetch at '{PREFIX}/empty.html' from origin 'null' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.", "console error Failed to load resource: net::ERR_FAILED"]
+
+=== EVT-05 P0 Place of a console message
+# playwright tests/page/page-event-console.spec.ts:157 CM-009 (Apache-2.0)
+route /consolelog.html "Content-Type: text/html" <<
+<!DOCTYPE html>
+<script>
+
+  console.log('here:');
+</script>
+>>
+listen page console-at
+goto /consolelog.html
+soon-events ["console-at /consolelog.html:4:11"]
+
+=== EVT-06 P1 A rejection that is caught later counts for nothing
+# playwright tests/page/page-event-console.spec.ts:224 CM-013 (Apache-2.0)
+listen page console
+eval <<
+  () => {
+    const fail = async () => Promise.reject(new Error('error'));
+    console.log('begin');
+    void fail();
+    void fail();
+    fail().catch(() => console.log('end'));
+  }
+>>
+sleep 200ms
+events ["console log begin", "console log end"]
+
+=== EVT-07 P0 The last messages of the console
+# playwright tests/page/page-event-console.spec.ts:286 CM-017, CM-018 (Apache-2.0)
+options history
+eval () => { console.log('message1'); console.log('message2') }
+history console ["message1", "message2"]
+clear-history
+history console []
+eval () => console.log('message3')
+history console ["message3"]
+
+=== EVT-08 P1 The messages since the last navigation
+# playwright tests/page/page-event-console.spec.ts:324 CM-019 (Apache-2.0)
+options history
+eval () => console.log('before navigation')
+goto /empty.html
+eval () => console.log('after navigation')
+history console ["before navigation", "after navigation"]
+history console since ["after navigation"]
+
+=== EVT-09 P0 Exception with its name, message and stack
+# playwright tests/page/page-event-pageerror.spec.ts:21 ER-001, ER-003 (Apache-2.0)
+route /error.html "Content-Type: text/html" <<
+<script>
+a();
+function a() { b(); }
+function b() { throw new Error('Fancy error!'); }
+//# sourceURL=myscript.js
+</script>
+>>
+listen page error stack console
+goto /error.html
+soon-events ["error [Error] Fancy error!", "stack Error: Fancy error!\n    at b (myscript.js:4:22)\n    at a (myscript.js:3:16)\n    at myscript.js:2:1"]
+
+=== EVT-10 P1 Exception of a script of another site
+# playwright tests/page/page-event-pageerror.spec.ts:21 ER-001 (Apache-2.0)
+route /error.js "Content-Type: text/javascript" <<
+a();
+function a() { throw new Error('Fancy error!'); }
+>>
+route /page.html "Content-Type: text/html" body='<script src="{CROSS}/error.js"></script>'
+listen page error stack
+goto /page.html
+saltimbanque soon-events ["error [Error] Fancy error!", "stack Uncaught Error: Fancy error!\n    at a ({CROSS}/error.js:2:22)\n    at <anonymous> ({CROSS}/error.js:1:1)"]
+playwright soon-events ["error [Uncaught Error] Fancy error!", "stack Uncaught Error: Fancy error!\n    at a ({CROSS}/error.js:2:22)\n    at <anonymous> ({CROSS}/error.js:1:1)"]
+
+=== EVT-11 P1 Exceptions with a name of their own, or none
+# playwright tests/page/page-event-pageerror.spec.ts:124 ER-004, ER-005 (Apache-2.0)
+listen page error
+eval () => { setTimeout(() => { const e = new Error('my-message'); e.name = 'my-name'; throw e }, 0) }
+soon-events ["error [my-name] my-message"]
+forget
+eval () => { setTimeout(() => { const e = new Error('my-message'); e.name = ''; throw e }, 0) }
+soon-events ["error [] my-message"]
+
+=== EVT-12 P1 What a script throws that is no Error
+# playwright tests/page/page-event-pageerror.spec.ts:154 ER-006, ER-007, ER-008 (Apache-2.0)
+listen page error
+repeat value=null,undefined,0,'',{},window <<
+  eval () => { setTimeout(() => { throw {value} }, 0) }
+  sleep 50ms
+>>
+soon-events ["error [] null", "error [] undefined", "error [] 0", "error [] ", "error [] Object", "error [] Window"]
+
+=== EVT-13 P0 The last exceptions
+# playwright tests/page/page-event-pageerror.spec.ts:227 ER-012 (Apache-2.0)
+options history
+eval () => { setTimeout(() => { throw new Error('error1') }, 0); setTimeout(() => { throw new Error('error2') }, 0) }
+soon-history errors ["error1", "error2"]
+clear-history
+history errors []
+eval () => { setTimeout(() => { throw new Error('error3') }, 0) }
+soon-history errors ["error3"]
+
+=== EVT-14 P1 Script that cannot be read
+# playwright tests/page/page-event-pageerror.spec.ts:253 ER-013 (Apache-2.0)
+route /error.html "Content-Type: text/html; charset=utf-8" body="<script>let a=10；</script>"
+listen page error
+goto /error.html
+soon-events ["error [SyntaxError] Invalid or unexpected token"]
+
+=== EVT-15 P0 One load event for one document, whatever an iframe does
+# playwright tests/page/page-event-load.spec.ts:20 NA-087, NA-088 (Apache-2.0)
+route /tracker "Content-Type: text/html" body=tracker
+route /home "Content-Type: text/html" <<
+<form action="/tracker" method=post target=tracker><input type=submit></form><iframe name=tracker src="/tracker"></iframe>
+>>
+listen page dom load
+goto /home
+soon-events ["dom", "load"]
+click input
+sleep 300ms
+events ["dom", "load"]
+goto /empty.html
+soon-events ["dom", "load", "dom", "load"]
+
+=== EVT-16 P0 A closed dialog is told once
+# playwright tests/page/page-dialog.spec.ts:32 DI-002, DI-003, DI-004 (Apache-2.0)
+listen page dialogclosed
+eval alert('nobody answers')
+dialog accept
+eval alert('yo')
+dialog dismiss
+eval confirm('boolean?')
+soon-events ["dialogclosed alert nobody answers", "dialogclosed alert yo", "dialogclosed confirm boolean?"]
+sleep 100ms
+events ["dialogclosed alert nobody answers", "dialogclosed alert yo", "dialogclosed confirm boolean?"]
+
+=== EVT-17 P1 Several dialogs of one document
+# playwright tests/page/page-dialog.spec.ts:110 DI-010, DI-011 (Apache-2.0)
+dialog accept
+content <p>Hello World</p><script>alert(1); alert(2); confirm(3); confirm(4)</script>
+text p "Hello World"
+soon-dialogs ["alert: 1", "alert: 2", "confirm: 3", "confirm: 4"]
+
+=== EVT-18 P0 Dialog of the first script of a popup
+# playwright tests/page/page-event-popup.spec.ts:61 PO-005, tests/library/browsercontext-events.spec.ts:116 BC-039, BC-041 (Apache-2.0)
+listen context dialog dialogclosed
+popup eval () => { const w = window.open(''); w.alert('hello'); }
+want 1 1
+soon-events ["other dialog alert hello", "other dialogclosed alert hello"]
+
+=== EVT-19 P0 Dialog of an inline script of a popup
+# playwright tests/library/browsercontext-events.spec.ts:167 BC-042 (Apache-2.0)
+route /popup.html "Content-Type: text/html" body="<script>window.result = prompt('hey?')</script>"
+goto /empty.html
+content <a href="/popup.html" target=_blank>Click me</a>
+listen context dialog
+popup click a
+soon-events ["other dialog prompt hey?"]
+soon null window.result
+
+=== EVT-20 P0 The context hears its pages
+# playwright tests/library/browsercontext-events.spec.ts:20 BC-032, BC-034, BC-037, BC-038, BC-043 (Apache-2.0)
+listen context console error dialog dialogclosed load
+eval console.log('hello')
+soon-events ["first console log hello"]
+# The function for a dialog does not wait for the others.
+eval alert('hey')
+eval () => { setTimeout(() => { throw new Error('boom') }) }
+soon-events ["first console log hello", "first dialog alert hey", "first dialogclosed alert hey", "first error [Error] boom"]
+forget
+goto /empty.html
+soon-events ["first load"]
+forget
+popup eval () => { window.open('').console.log('popup') }
+soon true () => true
+soon-events ["other load", "other console log popup"]
+
+=== EVT-21 P0 A popup that is closed at once is still told
+# playwright tests/page/page-event-popup.spec.ts:38 PO-003, PO-004, tests/library/browsercontext-events.spec.ts:72 BC-036 (Apache-2.0)
+goto /empty.html
+listen page page
+listen context console
+eval () => { const w = window.open(); w.console.log('hello'); w.close() }
+soon-events ["page", "other console log hello"]
+forget
+eval () => { const w = window.open(location.href); w.close() }
+soon-events ["page"]
+
+=== EVT-22 P0 A new page and its opener
+# playwright tests/library/browsercontext-page-event.spec.ts:129 BC-069, BC-071, BC-072 (Apache-2.0)
+goto /empty.html
+opener false
+listen context page
+popup eval () => { window.open('/title.html') }
+wait-url {PREFIX}/title.html
+opener true
+soon-events ["other page"]
+tab 0
+content <a href="/one-style.html">yo</a>
+click a modifiers=Shift
+soon-events ["other page", "other page"]
+click a modifiers=ControlOrMeta
+soon-events ["other page", "other page", "other page"]
+
+=== EVT-23 P0 A function that a new page gets hears everything of it
+# playwright tests/library/browsercontext-page-event.spec.ts:143 BC-070 (Apache-2.0)
+goto /empty.html
+listen new console error close
+route /early.html "Content-Type: text/html" body="<script>console.log('first'); throw new Error('second')</script>"
+popup eval () => { window.open('/early.html') }
+soon-events ["new page", "new console log first", "new error [Error] second"]
+close page
+soon-events ["new page", "new console log first", "new error [Error] second", "new close"]
+
+=== EVT-24 P1 A function that is removed hears nothing more
+# playwright tests/page/page-event-pageerror.spec.ts:192 ER-009, tests/page/page-listeners.spec.ts:25 EE-001 (Apache-2.0)
+listen page console error
+eval console.log(1)
+soon-events ["console log 1"]
+unlisten
+eval console.log(2)
+sleep 100ms
+events ["console log 1"]
+
+=== EVT-25 P1 A caught fetch that a navigation ends is no page error
+# playwright tests/page/page-event-pageerror.spec.ts:289 ER-022 (Apache-2.0)
+goto /empty.html
+route /wait stall
+route /replacement stall
+listen page error console
+eval () => { void fetch('/wait').catch(() => {}).then(() => fetch('/empty.html')).catch(() => {}).then(() => console.log('fetch done')) }
+requested /wait
+start goto /replacement
+requested /replacement
+release /wait
+soon-events ["console log fetch done"]
+release /replacement
+finish
+eval () => { setTimeout(() => { throw new Error('genuine error') }, 0) }
+soon-events ["console log fetch done", "error [Error] genuine error"]
+
+=== EVT-26 P0 Popup from an iframe
+# playwright tests/page/page-event-popup.spec.ts:149 PO-013 (Apache-2.0)
+goto /frames/two-frames.html
+popup eval () => { frames[0].eval("window.open('')") }
+opener true
+want 1 1
+
+=== EVT-27 P1 Popups without a way back to the opener
+# playwright tests/page/page-event-popup.spec.ts:96 PO-008, PO-009, PO-011, PO-012 (Apache-2.0)
+goto /empty.html
+content <a target=_blank rel=noopener href="/one-style.html">yo</a>
+popup click a
+want false !!window.opener
+tab 0
+popup eval document.querySelector('a').click()
+want false !!window.opener
+tab 0
+popup eval () => { window.open('about:blank', null, 'noopener') }
+want false !!window.opener

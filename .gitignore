@@ -1,0 +1,5 @@
+/saltimbanque
+/dist/
+*.test
+*.out
+/.cache/

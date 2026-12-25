@@ -1,0 +1,65 @@
+=== DNL-01 P0 A download by a navigation, and the page stays
+# playwright tests/library/download.spec.ts:75 DO-002 (Apache-2.0)
+route /downloadWithCOOP "Content-Type: application/octet-stream" "Content-Disposition: attachment" "Cross-Origin-Opener-Policy: same-origin" body="Hello world"
+download maybe navigation goto /downloadWithCOOP
+downloaded url={PREFIX}/downloadWithCOOP body="Hello world"
+url about:blank
+
+=== DNL-02 P0 Name and address of the download attribute
+# playwright tests/library/download.spec.ts:124 DO-005, DO-006, DO-013 (Apache-2.0)
+route /archive.zip "Content-Type: application/octet-stream" body="Hello world"
+goto /empty.html
+content <a href="{PREFIX}/archive.zip" download="foo.zip">download</a>
+download click a
+downloaded name=foo.zip url={PREFIX}/archive.zip body="Hello world"
+
+=== DNL-03 P0 Save to a path whose directories do not exist, and over a file
+# playwright tests/library/download.spec.ts:150 DO-007, DO-008, DO-009, DO-010 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world"
+content <a href="{PREFIX}/download">download</a>
+download click a
+downloaded save=these/are/directories/download.txt body="Hello world"
+
+=== DNL-04 P0 The event tells of every download
+# playwright tests/library/download.spec.ts:267 DO-014, DO-015 (Apache-2.0)
+options downloads
+route /file "Content-Type: application/octet-stream" "Content-Disposition: attachment; filename=file.txt" body="Hello world"
+goto /empty.html
+listen page download
+content <a href="/file">download</a>
+click a
+soon-events ["download file.txt"]
+eval <<
+  () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['Hello world'], { type: 'application/octet-stream' }));
+    a.download = 'example.txt';
+    a.click();
+  }
+>>
+soon-events ["download file.txt", "download example.txt"]
+
+=== DNL-05 P0 Download in a new window
+# playwright tests/library/download.spec.ts:316 DO-017 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world"
+content <a target=_blank href="{PREFIX}/download">download</a>
+download click a
+downloaded body="Hello world"
+
+=== DNL-06 P0 Delete a file
+# playwright tests/library/download.spec.ts:232 DO-012, DO-018 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world"
+content <a href="{PREFIX}/download">download</a>
+download click a
+downloaded body="Hello world"
+download-failure
+delete-download
+fails any downloaded save=late.txt body="Hello world"
+
+=== DNL-07 P0 Cancel a download
+# playwright tests/library/download.spec.ts:524 DO-027 (Apache-2.0)
+route /endless "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world" endless
+content <a href="{PREFIX}/endless">download</a>
+download click a
+cancel-download
+fails any download-failure

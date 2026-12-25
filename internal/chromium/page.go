@@ -1,0 +1,308 @@
+package chromium
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"maps"
+	"sync"
+
+	"github.com/nanostack-dev/saltimbanque/internal/chromium/cdp"
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
+)
+
+// Page is a tab with all its processes.
+type Page struct {
+	browser *Browser
+	context *Context
+	id      driver.PageID // of the target
+	world   string        // name of the isolated world
+	hidden  bool          // answer each request with an empty document
+	asked   size          // by the page that opened it
+	top     *session
+	crash   chan struct{} // closed when PageCrashed was delivered
+	closed  chan struct{} // closed when PageClosed was delivered
+
+	// Used by one Dispatch at a time.
+	drag    json.RawMessage      // data of the native drag under way
+	dragAt  driver.Point         // where it is
+	dragged chan json.RawMessage // holds the data of the last drag that the page started
+
+	// mu guards the rest. Only the receiver of events changes what the frames are.
+	mu         sync.Mutex
+	main       *frame
+	frames     map[driver.FrameID]*frame
+	sessions   map[string]*session // by target id; the page itself included
+	net        network
+	watch      driver.Watch
+	scripts    []driver.InitScript
+	unanswered int         // commands of SetWatch and SetScripts
+	applied    []func()    // to call when all of them have an answer
+	popupSize  size        // asked by the last window.open, until its popup is there
+	dialog     *openDialog // nil without one
+	dialogs    int         // so far
+	failure    error       // the first one of the set-up
+	ready      bool        // PageReady was sent
+	gone       bool        // closed or crashed
+	discarded  bool
+
+	events []driver.Event  // that this change has caused
+	ended  []chan struct{} // to close when the engine knows them
+}
+
+var _ driver.Page = (*Page)(nil)
+
+// newPage returns the page of a target that waits for its debugger.
+func newPage(c *Context, top *cdp.Session, targetID string) *Page {
+	p := &Page{
+		browser: c.browser, context: c, id: driver.PageID(targetID), world: "saltimbanque-" + rand.Text(),
+		crash: make(chan struct{}), closed: make(chan struct{}), dragged: make(chan json.RawMessage, 1),
+		main:   &frame{id: driver.FrameID(targetID)}, // the real id arrives with the frame tree
+		frames: map[driver.FrameID]*frame{}, sessions: map[string]*session{},
+	}
+	p.net = newNetwork(&p.mu, p.tell)
+	p.net.frameOf = p.frameOf
+	p.frames[p.main.id] = p.main
+	p.top = newSession(p, top, targetID)
+	return p
+}
+
+// Close does not run beforeunload handlers.
+func (p *Page) Close(ctx context.Context) error { return p.browser.closeTarget(ctx, p.id, p.closed) }
+
+// Discard closes the page without waiting.
+func (p *Page) Discard() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.discarded = true
+	p.browser.discard(p.id)
+}
+
+func (p *Page) isDiscarded() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.discarded
+}
+
+// close runs when the target is gone.
+func (p *Page) close() {
+	p.change(func() {
+		p.gone = true
+		p.top.dispose()
+		p.tell(driver.PageClosed{})
+	})
+	close(p.closed)
+}
+
+// change runs fn on the state of the page, and then tells the engine what has happened.
+// Only the receiver of events calls it, so the engine hears everything in order. The lock
+// is free by then, because the engine may call the driver.
+func (p *Page) change(fn func()) {
+	p.mu.Lock()
+	fn()
+	events, ended := p.events, p.ended
+	p.events, p.ended = nil, nil
+	p.mu.Unlock()
+	if len(events) > 0 {
+		p.browser.options.Sink(p.id, events...)
+	}
+	// Not before: whoever sees a call end then finds the new state.
+	for _, c := range ended {
+		close(c)
+	}
+}
+
+// SetWatch sends each process what changes for it.
+func (p *Page) SetWatch(w driver.Watch, done func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	old := p.watch
+	if w == old && done == nil {
+		return
+	}
+	p.watch = w
+	if done != nil {
+		p.applied = append(p.applied, done)
+	}
+	switch {
+	case w.Intercept && !old.Intercept:
+		p.net.setIntercepting(true)
+	case old.Intercept && !w.Intercept:
+		p.browser.conn.Post(func() { p.change(func() { p.net.setIntercepting(p.watch.Intercept) }) })
+	}
+	for _, s := range p.sessions {
+		if s.net.on {
+			p.adjust(&s.net, old)
+		}
+		for _, worker := range s.workers {
+			p.adjust(worker, old)
+		}
+	}
+	p.awaitAnswers()
+}
+
+// ask sends a command for which the next done waits. then runs with the lock held.
+func (p *Page) ask(to *cdp.Session, method string, args any, then func(json.RawMessage)) {
+	p.unanswered++
+	to.Send(method, args, func(raw json.RawMessage, _ error) {
+		p.mu.Lock()
+		p.unanswered--
+		if then != nil {
+			then(raw)
+		}
+		p.mu.Unlock()
+		p.answered()
+	})
+}
+
+// awaitAnswers makes sure that done runs when there was nothing to ask.
+func (p *Page) awaitAnswers() {
+	if p.unanswered == 0 {
+		p.browser.conn.Post(p.answered)
+	}
+}
+
+// adjust sends one process what is new since old.
+func (p *Page) adjust(to *source, old driver.Watch) {
+	w := p.watch
+	keeps := w.Bodies > 0
+	if !keeps {
+		to.keeps = false
+	}
+	switch args := networkParams(w); {
+	case to.worker == nil:
+		if !maps.Equal(args, networkParams(old)) {
+			p.ask(to.cdp, "Network.enable", args, func(json.RawMessage) { to.keeps = keeps })
+		}
+	case !to.on && w.Requests, to.on && !maps.Equal(args, networkParams(old)):
+		// It stays on, because requests of the worker can still run. Nobody waits for the
+		// answer: a worker that computes gives none.
+		to.on = true
+		to.cdp.Send("Network.enable", args, func(json.RawMessage, error) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			to.keeps = p.watch.Bodies > 0
+		})
+	}
+	if old.Intercept != w.Intercept {
+		for _, c := range intercepting(to, w.Intercept) {
+			p.ask(to.cdp, c.method, c.args, nil)
+		}
+	}
+}
+
+// answered tells those who wait for SetWatch and SetScripts.
+func (p *Page) answered() {
+	p.mu.Lock()
+	var done []func()
+	if p.unanswered == 0 {
+		done, p.applied = p.applied, nil
+	}
+	p.mu.Unlock()
+	for _, fn := range done {
+		fn()
+	}
+}
+
+// maxRequestBody is the longest body of a request that we want to see. The browser writes
+// it twice, as a text and in base64, and cdp has room for that.
+const maxRequestBody = 8 << 20
+
+// networkParams tells a renderer how much content of responses to keep, and whether to
+// send the bodies of requests. The browser forgets all content when it gets them.
+func networkParams(w driver.Watch) params {
+	posts := 1 // byte; 0 is no limit
+	if w.Requests || w.Bodies > 0 {
+		posts = maxRequestBody
+	}
+	return params{"maxTotalBufferSize": w.Bodies, "maxResourceBufferSize": w.Bodies, "maxPostDataSize": posts}
+}
+
+// frameOf returns the frame of a request. The document of an iframe that changes process has
+// one that this process does not speak for any more.
+func (p *Page) frameOf(from *source, e *requestEvent) (*frame, bool) {
+	f := p.frames[e.FrameID]
+	switch {
+	case e.isDocument():
+		if s := p.sessionOf(f); s == nil || s.cdp != from.cdp {
+			f = nil
+		}
+		return f, true
+	case f == nil:
+		f = from.worker
+	}
+	return f, f != nil
+}
+
+// shows reports whether the frame is in the page. Nobody knows a page that was discarded.
+func (p *Page) shows(id driver.FrameID) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return !p.discarded && p.frames[id] != nil
+}
+
+func (p *Page) crashed(reason string) {
+	if !p.gone {
+		p.gone = true
+		p.ended = append(p.ended, p.crash)
+		p.tell(driver.PageCrashed{Reason: reason})
+	}
+}
+
+func (p *Page) call(ctx context.Context, method string, args, result any) error {
+	return translate(p.top.cdp.Call(ctx, method, args, result))
+}
+
+// Navigate opens an address in a frame.
+func (p *Page) Navigate(ctx context.Context, f driver.FrameID, url, referer string) (driver.NavigationID, error) {
+	p.mu.Lock()
+	s := p.sessionOf(p.frames[f])
+	p.mu.Unlock()
+	if s == nil {
+		return "", driver.ErrFrameGone
+	}
+	args := params{"url": url, "frameId": string(f), "referrerPolicy": "unsafeUrl"}
+	if referer != "" {
+		args["referrer"] = referer
+	}
+	var reply struct {
+		LoaderID   driver.NavigationID `json:"loaderId"`
+		ErrorText  string              `json:"errorText"`
+		IsDownload bool                `json:"isDownload"`
+	}
+	if err := s.cdp.Call(ctx, "Page.navigate", args, &reply); err != nil {
+		return "", translate(err)
+	}
+	switch {
+	case reply.IsDownload: // comes with an errorText, so it is tested first
+		return "", driver.ErrDownload
+	case reply.ErrorText != "" && reply.ErrorText != responseCodeError:
+		return reply.LoaderID, &driver.LoadError{Reason: reply.ErrorText, Canceled: reply.ErrorText == abortedError}
+	}
+	return reply.LoaderID, nil
+}
+
+// Reload loads the main frame again.
+func (p *Page) Reload(ctx context.Context) error { return p.call(ctx, "Page.reload", nil, nil) }
+
+// History goes back or forward by delta entries.
+func (p *Page) History(ctx context.Context, delta int) (bool, error) {
+	var h struct {
+		CurrentIndex int `json:"currentIndex"`
+		Entries      []struct {
+			ID int `json:"id"`
+		} `json:"entries"`
+	}
+	if err := p.call(ctx, "Page.getNavigationHistory", nil, &h); err != nil {
+		return false, err
+	}
+	i := h.CurrentIndex + delta
+	if i < 0 || i >= len(h.Entries) {
+		return false, nil
+	}
+	return true, p.call(ctx, "Page.navigateToHistoryEntry", params{"entryId": h.Entries[i].ID}, nil)
+}
+
+// Settle makes one round trip. The browser can hold the answer back until a navigation
+// is over.
+func (p *Page) Settle(ctx context.Context) error { return p.call(ctx, "Page.enable", nil, nil) }

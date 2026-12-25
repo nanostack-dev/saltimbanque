@@ -1,0 +1,141 @@
+Third party test pages. All files are unchanged copies.
+
+microsoft/playwright 1.66.1, commit 4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd
+  Apache License 2.0, text in the LICENSE file of this repository.
+  Copyright (c) Microsoft Corporation. Some files come from Puppeteer:
+  Copyright 2017, 2018 Google Inc., Apache License 2.0.
+facebook/react 18.3.1, npm packages react and react-dom
+  MIT License, Copyright (c) Facebook, Inc. and its affiliates.
+cypress-io/cypress, commit ff94a8f23413f41bed92e2ee031e69a25f8e7469
+  MIT License, Copyright (c) 2023 Cypress.io
+
+Files
+
+cypress/issue-14864.html                              MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-14864.html
+cypress/issue-2956.html                               MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-2956.html
+cypress/issue-4373.html                               MIT (Cypress.io), parts MIT (Salesforce)  cypress-io/cypress packages/driver/cypress/fixtures/issue-4373.html
+cypress/issue-565.html                                MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-565.html
+cypress/issue-6125.html                               MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-6125.html
+cypress/issue-6125.js                                 MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-6125.js
+cypress/issue-7170.html                               MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-7170.html
+cypress/issue-7794.html                               MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-7794.html
+cypress/issue-8279.html                               MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/issue-8279.html
+cypress/select-event-counter.html                     MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/select-event-counter.html
+cypress/shadow-dom-button.html                        MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/shadow-dom-button.html
+cypress/shadow-dom-type.html                          MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/shadow-dom-type.html
+cypress/shadow-dom.html                               MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/shadow-dom.html
+cypress/sticky-header.html                            MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/sticky-header.html
+cypress/visibility/basic-css-properties.html          MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/basic-css-properties.html
+cypress/visibility/form-elements.html                 MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/form-elements.html
+cypress/visibility/overflow.html                      MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/overflow.html
+cypress/visibility/positioning.html                   MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/positioning.html
+cypress/visibility/style.css                          MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/style.css
+cypress/visibility/transforms.html                    MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/transforms.html
+cypress/visibility/ux.js                              MIT (Cypress.io)                          cypress-io/cypress packages/driver/cypress/fixtures/visibility/ux.js
+playwright/beforeunload.html                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/beforeunload.html
+playwright/button-overlay-oopif.html                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/button-overlay-oopif.html
+playwright/cached/bfcached.html                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/cached/bfcached.html
+playwright/cached/one-style.css                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/cached/one-style.css
+playwright/cached/one-style.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/cached/one-style.html
+playwright/consolelog.html                            Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/consolelog.html
+playwright/counter.html                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/counter.html
+playwright/deep-shadow.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/deep-shadow.html
+playwright/digits/0.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/0.png
+playwright/digits/1.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/1.png
+playwright/digits/2.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/2.png
+playwright/digits/3.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/3.png
+playwright/digits/4.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/4.png
+playwright/digits/5.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/5.png
+playwright/digits/6.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/6.png
+playwright/digits/7.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/7.png
+playwright/digits/8.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/8.png
+playwright/digits/9.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/9.png
+playwright/download-blob.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/download-blob.html
+playwright/drag-n-drop.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/drag-n-drop.html
+playwright/dynamic-oopif.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/dynamic-oopif.html
+playwright/empty.html                                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/empty.html
+playwright/file-to-upload-2.txt                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/file-to-upload-2.txt
+playwright/file-to-upload.txt                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/file-to-upload.txt
+playwright/frames/child-redirect.html                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/child-redirect.html
+playwright/frames/frame.html                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/frame.html
+playwright/frames/frameset.html                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/frameset.html
+playwright/frames/lazy-frame.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/lazy-frame.html
+playwright/frames/nested-frames.html                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/nested-frames.html
+playwright/frames/one-frame.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/one-frame.html
+playwright/frames/redirect-my-parent.html             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/redirect-my-parent.html
+playwright/frames/script.js                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/script.js
+playwright/frames/style.css                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/style.css
+playwright/frames/two-frames.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/two-frames.html
+playwright/grid.html                                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/grid.html
+playwright/injectedstyle.css                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/injectedstyle.css
+playwright/input/animating-button.html                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/animating-button.html
+playwright/input/button.html                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/button.html
+playwright/input/checkbox.html                        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/checkbox.html
+playwright/input/drag-n-drop-manual.html              Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/drag-n-drop-manual.html
+playwright/input/fileupload-multi.html                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/fileupload-multi.html
+playwright/input/fileupload.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/fileupload.html
+playwright/input/folderupload.html                    Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/folderupload.html
+playwright/input/handle-locator.html                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/handle-locator.html
+playwright/input/keyboard.html                        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/keyboard.html
+playwright/input/mouse-helper.js                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/mouse-helper.js
+playwright/input/rotatedButton.html                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/rotatedButton.html
+playwright/input/scrollable.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/scrollable.html
+playwright/input/select.html                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/select.html
+playwright/input/textarea.html                        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/textarea.html
+playwright/load-event/load-event.html                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/load-event/load-event.html
+playwright/load-event/module.js                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/load-event/module.js
+playwright/mui.html                                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/mui.html
+playwright/networkidle-frame.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/networkidle-frame.html
+playwright/networkidle.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/networkidle.html
+playwright/networkidle.js                             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/networkidle.js
+playwright/offscreenbuttons.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/offscreenbuttons.html
+playwright/one-style.css                              Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/one-style.css
+playwright/one-style.html                             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/one-style.html
+playwright/pptr.png                                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/pptr.png
+playwright/react.html                                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/react.html
+playwright/react/material-ui@5.2.2.production.min.js  MIT (MUI)                                 microsoft/playwright 1.66.1 tests/assets/react/material-ui@5.2.2.production.min.js
+playwright/react/react-dom@16.13.1.production.min.js  MIT (Facebook)                            microsoft/playwright 1.66.1 tests/assets/react/react-dom@16.13.1.production.min.js
+playwright/react/react-dom@17.0.2.production.min.js   MIT (Facebook)                            microsoft/playwright 1.66.1 tests/assets/react/react-dom@17.0.2.production.min.js
+playwright/react/react@16.13.1.production.min.js      MIT (Facebook)                            microsoft/playwright 1.66.1 tests/assets/react/react@16.13.1.production.min.js
+playwright/react/react@17.0.2.production.min.js       MIT (Facebook)                            microsoft/playwright 1.66.1 tests/assets/react/react@17.0.2.production.min.js
+playwright/redirectloop1.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/redirectloop1.html
+playwright/redirectloop2.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/redirectloop2.html
+playwright/serviceworkers/fetch/style.css             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/fetch/style.css
+playwright/serviceworkers/fetch/sw.html               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/fetch/sw.html
+playwright/serviceworkers/fetch/sw.js                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/fetch/sw.js
+playwright/shadow.html                                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/shadow.html
+playwright/title.html                                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/title.html
+playwright/webfont/iconfont.woff2                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/webfont/iconfont.woff2
+playwright/webfont/webfont.html                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/webfont/webfont.html
+playwright/window-stop.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/window-stop.html
+playwright/worker/worker.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/worker/worker.html
+playwright/worker/worker.js                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/worker/worker.js
+playwright/wrappedlink.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/wrappedlink.html
+
+MIT License
+
+Applies to the files marked MIT above, with these copyright notices:
+  Copyright (c) 2023 Cypress.io
+  Copyright (c) Facebook, Inc. and its affiliates. (React, ReactDOM)
+  Copyright (c) 2014 Call-Em-All (MUI)
+  Copyright (c) 2018, salesforce.com, inc. (Lightning Web Components)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+react18/react-dom.production.min.js                   MIT (Facebook)                            npm react-dom@18.3.1 umd/react-dom.production.min.js
+react18/react.production.min.js                       MIT (Facebook)                            npm react@18.3.1 umd/react.production.min.js

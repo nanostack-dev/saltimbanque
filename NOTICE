@@ -1,0 +1,16 @@
+saltimbanque
+Copyright 2026 Nanostack
+
+This product includes software from Playwright, licensed under the Apache License 2.0:
+
+  Playwright
+  Portions Copyright (c) Microsoft Corporation.
+  Portions Copyright 2017 Google Inc.
+
+  This software contains code derived from the Puppeteer project
+  (https://github.com/puppeteer/puppeteer), available under the Apache 2.0
+  license (https://github.com/puppeteer/puppeteer/blob/master/LICENSE).
+
+internal/injected embeds a minified build of Playwright's injected script.
+conformance ports tests and fixtures from Playwright (Apache License 2.0) and
+Cypress (MIT License, Copyright (c) 2023 Cypress.io).

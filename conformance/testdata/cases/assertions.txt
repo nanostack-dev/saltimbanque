@@ -1,0 +1,83 @@
+=== AST-01 P0 Failure message has locator, expected, received, timeout and log
+# playwright tests/page/expect-boolean.spec.ts:54 EX-006 (Apache-2.0)
+content <input type=checkbox>
+fails expectation,timeout text="input" text="unchecked|not checked" expect input checked timeout=1s
+
+=== AST-02 P0 A negative assertion on a missing element FAILS
+# playwright tests/page/expect-boolean.spec.ts:120 EX-012 (Apache-2.0)
+content <div>no inputs here</div>
+fails expectation expect input2 not checked timeout=1s
+
+=== AST-03 P0 Hidden passes on a missing element (not visible too)
+# playwright tests/page/expect-boolean.spec.ts:422 EX-053 (Apache-2.0)
+content <div></div>
+expect button hidden
+expect button not visible
+
+=== AST-04 P0 Timeout 1 ms still makes one real check
+# playwright tests/page/expect-boolean.spec.ts:157 EX-015 (Apache-2.0)
+content <input type=checkbox checked>
+expect input checked timeout=1ms
+
+=== AST-05 P0 Element shows up between two retries, just before the deadline
+# playwright tests/page/expect-timeout.spec.ts:114 EX-252 (Apache-2.0)
+content <div id="target" style="display:none">content</div>
+eval () => { setTimeout(() => { document.getElementById('target').style.display = 'block'; }, 1500); }
+expect #target visible timeout=1800ms
+
+=== AST-06 P0 Assertion survives a navigation
+# playwright tests/page/expect-boolean.spec.ts:403 EX-051 (Apache-2.0)
+goto /empty.html
+start expect input visible
+sleep 500ms
+pending
+goto /input/checkbox.html
+finish
+
+=== AST-07 P0 Text with a string: normalise spaces, nbsp, zero-width space, soft hyphen
+# playwright tests/page/expect-to-have-text.spec.ts:93 EX-280 (Apache-2.0)
+content <<
+  <div id=node><span></span>Text
+  content&nbsp;    </div>
+>>
+expect #node text "Text                        content"
+expect #node text "T\u200be\u200bx\u200bt content"
+expect #node text "T\u00ade\u00adxt content"
+expect #node text /^text\s+CONTENT\s*$/i
+expect #node not text "TEXT"
+
+=== AST-08 P0 not text on a missing element fails
+# playwright tests/page/expect-to-have-text.spec.ts:217 EX-290 (Apache-2.0)
+content <div>hello</div>
+fails expectation text="span" expect span not text "hello" timeout=1s
+
+=== AST-09 P0 Focused in a shadow root
+# playwright tests/page/expect-boolean.spec.ts:500 EX-063 (Apache-2.0)
+content <<
+  <div id="app"></div>
+  <script>
+    const input = document.createElement('input');
+    input.id = 'my-input';
+    document.querySelector('div').attachShadow({ mode: 'open' }).appendChild(input);
+  </script>
+>>
+focus input
+want "my-input" document.activeElement.shadowRoot.activeElement.id
+expect #app focused
+expect input focused
+
+=== AST-10 P0 Page closes during an assertion
+# playwright tests/page/expect-misc.spec.ts:668 EX-242 (Apache-2.0)
+content <div>hello</div>
+start fails closed expect div text "world" timeout=10s
+sleep 500ms
+close page
+finish 3s
+
+=== AST-11 P0 Navigation during a one-shot check is retried
+# playwright tests/page/expect-timeout.spec.ts:80 EX-249 (Apache-2.0)
+content <div>hello</div>
+start expect div text "bye"
+goto /empty.html
+content <div>bye</div>
+finish

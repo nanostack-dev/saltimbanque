@@ -1,0 +1,7 @@
+<!doctype html>
+<title>Requests</title>
+<body>
+<script>
+Promise.all(Array.from({ length: 1000 }, (_, i) => fetch('/form?' + i).then(r => r.text())))
+	.then(() => document.body.append('all have arrived'));
+</script>

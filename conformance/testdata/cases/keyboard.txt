@@ -1,0 +1,204 @@
+=== KEY-01 P0 Type into the focused textarea
+# playwright tests/page/page-keyboard.spec.ts:23 KB-001 (Apache-2.0)
+eval () => { const t = document.createElement('textarea'); document.body.appendChild(t); t.focus(); }
+keys "Hello world. I am the text that was typed!"
+want "Hello world. I am the text that was typed!" document.querySelector('textarea').value
+
+=== KEY-02 P0 Only the cancelled keys are lost
+# playwright tests/page/page-keyboard.spec.ts:201 KB-013 (Apache-2.0)
+goto /input/textarea.html
+focus textarea
+eval <<
+  () => {
+    window.addEventListener('keydown', event => {
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (event.key === 'l' || event.key === 'o')
+        event.preventDefault();
+    }, false);
+  }
+>>
+keys "Hello World!"
+value textarea "He Wrd!"
+
+=== KEY-03 P0 Event order of a printable key
+# playwright tests/page/page-keyboard.spec.ts:106 KB-007 (Apache-2.0)
+content <input>
+eval () => { window.events = []; for (const type of ['keydown', 'keypress', 'textInput', 'input', 'keyup']) document.querySelector('input').addEventListener(type, () => events.push(type)); }
+focus input
+key f
+want ["keydown", "keypress", "textInput", "input", "keyup"] events
+
+=== KEY-04 P0 New line, and characters without a key
+# playwright tests/page/page-keyboard.spec.ts:291 KB-020 (Apache-2.0)
+goto /input/textarea.html
+focus textarea
+keys "This text goes onto two lines.\nThis character is 嗨."
+value textarea "This text goes onto two lines.\nThis character is 嗨."
+
+=== KEY-05 P0 Enter, NumpadEnter, \n, \r
+# playwright tests/page/page-keyboard.spec.ts:355 KB-025 (Apache-2.0)
+content <textarea></textarea>
+focus textarea
+eval document.addEventListener('keydown', e => window.last = [e.key, e.code], true)
+key Enter
+want ["Enter", "Enter"] last
+value textarea "\n"
+eval document.querySelector('textarea').value = ''
+key NumpadEnter
+want ["Enter", "NumpadEnter"] last
+value textarea "\n"
+eval document.querySelector('textarea').value = ''
+key "\n"
+want ["Enter", "Enter"] last
+value textarea "\n"
+eval document.querySelector('textarea').value = ''
+key "\r"
+want ["Enter", "Enter"] last
+value textarea "\n"
+
+=== KEY-06 P0 Unknown key
+# playwright tests/page/page-keyboard.spec.ts:396 KB-027 (Apache-2.0)
+content <input>
+fails invalid text="NotARealKey" key NotARealKey
+fails invalid text="ё" key "ё"
+fails invalid text="NotARealKey" press input NotARealKey
+
+=== KEY-07 P0 ControlOrMeta+a then Backspace
+# playwright tests/page/page-keyboard.spec.ts:422 KB-030 (Apache-2.0)
+goto /input/textarea.html
+type textarea "some text"
+key ControlOrMeta+a
+key Backspace
+value textarea ""
+
+=== KEY-08 P1 Alt combinations insert no text
+# playwright tests/page/page-keyboard.spec.ts:72 KB-005 (Apache-2.0)
+content <input><textarea></textarea><div contenteditable></div>
+repeat field=input,textarea,div <<
+  press {field} Alt+KeyA
+  press {field} Alt+Digit1
+  press {field} Alt+Shift+KeyA
+  key Alt+b
+  press {field} c
+>>
+expect input value "c"
+expect textarea value "c"
+expect div text "c"
+
+=== KEY-09 P0 Space activates a button
+# playwright tests/page/page-keyboard.spec.ts:551 KB-041 (Apache-2.0)
+content <button type="button">a11y</button>
+eval () => { window.clicks = 0; document.querySelector('button').addEventListener('click', () => clicks++); }
+focus button
+key Space
+want 1 clicks
+key Enter
+want 2 clicks
+
+=== KEY-10 P0 Type in 2 contenteditables in one shadow root
+# playwright tests/page/page-keyboard.spec.ts:608 KB-046 (Apache-2.0)
+content <<
+  <shadow-element></shadow-element>
+  <script>
+    customElements.define('shadow-element', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+      }
+      connectedCallback() {
+        this.shadowRoot.innerHTML = `
+          <style>.editor { padding: 1rem; margin: 1rem; border: 1px solid #ccc; }</style>
+          <div class=editor contenteditable id=foo></div>
+          <hr>
+          <section><div class=editor contenteditable id=bar></div></section>
+        `;
+      }
+    });
+  </script>
+>>
+type locator("shadow-element > .editor").first() "This is the first box."
+type "section .editor" "This is the second box."
+text locator("shadow-element > .editor").first() "This is the first box."
+text "section .editor" "This is the second box."
+
+=== KEY-11 P0 Press on an unfocused input puts the caret at the start
+# playwright tests/page/elementhandle-press.spec.ts:26 EH-063 (Apache-2.0)
+content <input type='text' value='hello' />
+press input w
+value input "whello"
+
+=== KEY-12 P0 Press on the focused input keeps the user selection
+# playwright tests/page/elementhandle-press.spec.ts:43 EH-065 (Apache-2.0)
+content <input type='text' value='hello' />
+eval () => { const i = document.querySelector('input'); i.focus(); i.setSelectionRange(2, 4); }
+press input w
+value input "hewo"
+
+=== KEY-13 P1 Tab moves focus out of an iframe
+# playwright tests/page/page-focus.spec.ts:226 FO-012 (Apache-2.0)
+route /frame.html body="<input id=inner>"
+goto /empty.html
+content <iframe src="{PREFIX}/frame.html"></iframe><input id=outer>
+click frameLocator("iframe").locator("#inner")
+want-on frameLocator("iframe").locator("#inner") true e => e === document.activeElement
+key Tab
+expect #outer focused
+
+=== KEY-14 P0 The page moves the focus to another field in the middle of the text, cypress issue 2240
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:2179 (MIT)
+# The fields of a code are in EXT-22. Here the first field takes more than one character.
+content <input id=a><input id=b><script>let n = 0; a.addEventListener('keydown', () => { if (++n === 4) b.focus(); });</script>
+playwright type #a "foobar"
+playwright value #b "bar"
+saltimbanque fails notapplied text="after 4 of 6 characters" type #a "foobar"
+saltimbanque value #b "b"
+value #a "foo"
+
+=== KEY-15 P1 Focus lost in the middle, no new target
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:2192 (MIT)
+# Playwright types the rest into nothing and reports success.
+content <input id=a><script>let n = 0; a.addEventListener('keydown', () => { if (++n === 4) a.blur(); });</script>
+playwright type #a "foobar"
+saltimbanque fails notapplied type #a "foobar"
+value #a "foo"
+
+=== KEY-16 P1 Focus handler sets the selection
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:932 (MIT)
+content <input id=a value=foo><script>a.onfocus = () => a.setSelectionRange(0, 1);</script>
+type #a "bar"
+value #a "barfoo"
+
+=== KEY-17 P1 Focus handler selects all
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:978 (MIT)
+content <input id=a value=f><script>a.onfocus = () => a.select();</script>
+type #a "foo"
+value #a "foof"
+
+=== KEY-18 P1 Number input drops invalid characters
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:1261 (MIT)
+content <input id=a type=number><input id=b type=number>
+type #a "-a42"
+value #a "-42"
+type #b "1,000"
+value #b "1000"
+
+=== KEY-19 P1 keyup comes after the microtasks of input
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:3231 (MIT)
+goto /cypress/issue-14864.html
+type input "/"
+text #feedback "You typed Slash"
+
+=== KEY-20 P1 Key events leave the shadow root
+# cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:3270 (MIT)
+goto /cypress/shadow-dom-type.html
+type "test-element input" "asdf"
+value "test-element input" "asdf"
+text #result "typed"
+
+=== KEY-21 P1 Enter on a button in a shadow root
+# cypress packages/driver/cypress/e2e/commands/actions/type_events.cy.ts:661 (MIT)
+goto /cypress/shadow-dom-button.html
+eval () => { window.clicks = 0; document.querySelector('cy-test-element').addEventListener('click', () => clicks++); }
+press "cy-test-element button" Enter
+want 1 clicks

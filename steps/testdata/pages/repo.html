@@ -1,0 +1,21 @@
+<!doctype html><title>Repository</title>
+<nav><a href="#issues">Issues</a> <a href="#pulls">Pull requests</a></nav><main></main>
+<script>
+// Each view stays for a moment while the next one is there, as in a route change.
+const views = {
+  '': '<h2>Files</h2><a href="#docs" aria-label="docs, (Directory)">docs</a>',
+  '#docs': '<h2>docs</h2><a href="#start" aria-label="getting-started.md, (File)">getting-started.md</a>',
+  '#start': '<h1>Getting started with the engine</h1>',
+  '#issues': '<h2>Open issues</h2><a href="#new">New issue</a>',
+};
+const show = () => {
+  const old = document.querySelector('main > section');
+  const next = document.createElement('section');
+  setTimeout(() => {
+    next.innerHTML = views[location.hash] ?? '';
+    document.querySelector('main').append(next);
+    setTimeout(() => old?.remove(), 80);
+  }, 60);
+};
+addEventListener('hashchange', show); show();
+</script>

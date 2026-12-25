@@ -1,0 +1,137 @@
+=== DET-01 P0 Element removed and re-added 3 times: re-resolve the locator and retry
+# playwright tests/page/page-click.spec.ts:837 CL-061 (Apache-2.0)
+goto /input/animating-button.html
+eval addButton()
+start click button
+want null window.clicked
+eval stopButton(true)
+eval addButton()
+pending
+want null window.clicked
+eval stopButton(true)
+eval addButton()
+pending
+want null window.clicked
+eval stopButton(false)
+finish
+want true window.clicked
+
+=== DET-02 P0 The button is gone after a navigation in the stable wait: retry and log the reason
+# playwright tests/page/page-click.spec.ts:971 CL-068 (Apache-2.0)
+# Upstream navigates from a test hook. Here the button moves, so the click is in
+# its wait for a stable box when the navigation comes.
+goto /input/button.html
+eval () => { const b = document.querySelector('button'); b.style.transition = 'margin 20s linear'; b.offsetWidth; b.style.marginLeft = '400px'; }
+start fails notfound,timeout click button timeout=2s
+pending
+goto /empty.html
+finish
+
+=== DET-03 P0 Navigation during the stable wait: continue on the new document
+# playwright tests/page/page-click.spec.ts:956 CL-067 (Apache-2.0)
+# Upstream navigates from a test hook, see DET-02.
+goto /input/button.html
+eval () => { const b = document.querySelector('button'); b.style.transition = 'margin 20s linear'; b.offsetWidth; b.style.marginLeft = '400px'; }
+start click button
+pending
+goto /input/button.html
+finish
+want "Clicked" result
+
+=== DET-04 P0 Navigation between the stable check and the click
+# playwright tests/page/page-click-during-navigation.spec.ts:20 CL-109 (Apache-2.0)
+# Upstream navigates from a test hook after the stable check. Here the page
+# reloads itself when the pointer arrives, the last moment before the press.
+goto /input/button.html
+eval document.querySelector('button').addEventListener('mousemove', () => location.reload())
+click button
+click button
+want "Clicked" result
+
+=== DET-05 P0 Frame detached during the action: fail at once, never hang
+# playwright tests/page/page-click.spec.ts:987 CL-069 (Apache-2.0)
+goto /empty.html
+content <iframe id=frame1 src="{PREFIX}/input/button.html"></iframe>
+eval-on frameLocator("#frame1").locator("button") b => { b.style.transition = 'margin 20s linear'; b.offsetWidth; b.style.marginLeft = '200px'; }
+start fails timeout click frameLocator("#frame1").locator("button") timeout=2s
+pending
+eval document.querySelector('#frame1').remove()
+finish
+
+=== DET-06 P0 Removed in pointerup: the click is done, no retry, no error
+# playwright tests/page/locator-click.spec.ts:50 LO-055 (Apache-2.0)
+repeat type=pointerup,pointerdown <<
+  content <button id=clickme>Clickable</button>
+  eval () => { window.n = 0; clickme.addEventListener('{type}', e => { n++; e.target.remove(); }); }
+  click #clickme
+  want 1 window.n
+>>
+
+=== DET-07 P0 DOM re-rendered (outerHTML replaced) between retries: query again
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:760 (MIT)
+content <button id=b disabled>x</button>
+start click #b
+pending
+eval document.getElementById('b').outerHTML = '<button id=b onclick="window.c=1">x</button>'
+finish
+want 1 window.c
+
+=== DET-08 P0 Button text node replaced by a <span> on mousedown
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:450 (MIT)
+content <<
+  <button id=b>first text</button>
+  <script>
+    window.events = [];
+    for (const type of ['mousedown', 'mouseup', 'click'])
+      b.addEventListener(type, () => events.push(type));
+    b.onmousedown = () => { b.innerHTML = '<span>foooo</span>'; };
+  </script>
+>>
+click #b
+want ["mousedown", "mouseup", "click"] events
+
+=== DET-09 P1 Stable means the same box on 2 consecutive animation frames
+# playwright tests/page/elementhandle-wait-for-element-state.spec.ts:115 EH-122 (Apache-2.0)
+# Upstream waits for the element state "stable". Trial runs the same checks.
+goto /input/button.html
+eval () => { const b = document.querySelector('button'); b.style.transition = 'margin 10000ms linear 0s'; b.offsetWidth; b.style.marginLeft = '20000px'; }
+start click button trial
+pending
+eval document.querySelector('button').style.transition = 'none'
+finish
+want "Was not clicked" result
+
+=== TMO-01 P0 No late click after a timeout
+# playwright tests/page/page-click-timeout-1.spec.ts:20 CL-110 (Apache-2.0)
+# Upstream sleeps in a test hook before the press. Here the button becomes ready
+# only after the time is over.
+goto /input/button.html
+eval document.querySelector('button').disabled = true
+fails notready,timeout click button timeout=1s
+eval document.querySelector('button').disabled = false
+sleep 1500ms
+want "Was not clicked" result
+
+=== TMO-02 P0 Next click works after a timed-out click
+# playwright tests/page/page-click-timeout-4.spec.ts:36 CL-121 (Apache-2.0)
+# No test hook, see TMO-01.
+goto /input/button.html
+eval document.querySelector('button').disabled = true
+fails notready,timeout click button timeout=1s
+eval document.querySelector('button').disabled = false
+want "Was not clicked" result
+click button
+want "Clicked" result
+
+=== TMO-03 P0 Disabled reason
+# playwright tests/page/page-click-timeout-1.spec.ts:30 CL-111 (Apache-2.0)
+content <button onclick="javascript:window.__CLICKED=true;" disabled><span>Click target</span></button>
+fails notready,timeout text="not enabled|disabled" click getByText("Click target") timeout=1s
+want null window.__CLICKED
+
+=== TMO-04 P0 Not visible reason
+# playwright tests/page/page-click-timeout-2.spec.ts:20 CL-114 (Apache-2.0)
+goto /input/button.html
+eval document.querySelector('button').style.display = 'none'
+fails notready,timeout text="not visible|hidden" click button timeout=1s
+want "Was not clicked" result

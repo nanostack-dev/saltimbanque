@@ -1,0 +1,10 @@
+{
+  "not_ported": {
+    "ISC-14": "A function of Go gets its name with Expose, and the script calls it by that name. Arguments are only values."
+  },
+  "partial": {
+    "EXP-06": "EF-016 and EF-017 write objects without a JSON value in a way of Playwright. Arguments are JSON here.",
+    "EXP-09": "With a wrong Array.prototype.toJSON (EF-020) the call works, because each argument is encoded by itself.",
+    "EXP-14": "PO-025 also wants the function of OnPage to come first. Both run at the same time here."
+  }
+}

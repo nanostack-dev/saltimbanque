@@ -1,0 +1,113 @@
+=== SEL-01 P0 Select by value
+# playwright tests/page/page-select-option.spec.ts:23 SO-001 (Apache-2.0)
+goto /input/select.html
+select select value=blue returns=["blue"]
+want ["blue"] result.onInput
+want ["blue"] result.onChange
+
+=== SEL-02 P0 Text falls back to the label
+# playwright tests/page/page-select-option.spec.ts:37 SO-003 (Apache-2.0)
+goto /input/select.html
+select select label=Blue returns=["blue"]
+want ["blue"] result.onInput
+want ["blue"] result.onChange
+
+=== SEL-03 P0 Not a select
+# playwright tests/page/page-select-option.spec.ts:130 SO-015 (Apache-2.0)
+goto /input/select.html
+fails invalid text="select" select body value=blue timeout=2s
+
+=== SEL-04 P0 Wait until the option exists
+# playwright tests/page/page-select-option.spec.ts:243 SO-026 (Apache-2.0)
+goto /input/select.html
+start select select value=scarlet returns=["scarlet"]
+pending
+eval () => { const o = document.createElement('option'); o.value = 'scarlet'; o.textContent = 'Scarlet'; document.querySelector('select').appendChild(o); }
+finish
+
+=== SEL-05 P0 Wait until the option is enabled
+# playwright tests/page/page-select-option.spec.ts:356 SO-031 (Apache-2.0)
+content <<
+  <select>
+    <option>one</option>
+    <option disabled id=myoption>two</option>
+  </select>
+  <script>
+    function hydrate() {
+      document.querySelector('#myoption').removeAttribute('disabled');
+      const select = document.querySelector('select');
+      select.addEventListener('change', () => window.result = select.value);
+    }
+  </script>
+>>
+fails notready,timeout text="not enabled|disabled" select select value=two timeout=1s
+start select select value=two
+pending
+eval hydrate()
+finish
+want "two" result
+expect select value "two"
+
+=== SEL-06 P0 The select is swapped during the wait
+# playwright tests/page/page-select-option.spec.ts:418 SO-033 (Apache-2.0)
+content <<
+  <select disabled>
+    <option>one</option>
+    <option>two</option>
+  </select>
+  <script>
+    function hydrate() {
+      document.querySelector('select').remove();
+      const select = document.createElement('select');
+      select.innerHTML = '<option>one</option><option>two</option>';
+      document.body.appendChild(select);
+      select.addEventListener('change', () => window.result = select.value);
+    }
+  </script>
+>>
+start select select value=two
+pending
+eval hydrate()
+finish
+expect select value "two"
+want "two" result
+
+=== SEL-07 P1 Select the option that is already selected
+# cypress packages/driver/cypress/e2e/commands/actions/select.cy.ts:390 (MIT)
+# Cypress sends no event for the option that is already selected. Playwright
+# sends both events each time, and saltimbanque does the same.
+goto /cypress/select-event-counter.html
+select .ice-cream label=Chocolate returns=["chocolate"]
+select .ice-cream label=Sardine returns=["sardine"]
+select .ice-cream label=Sardine returns=["sardine"]
+text #change-result "Number of times onChange event fired: 3"
+text #input-result "Number of times input event fired: 3"
+
+=== SEL-08 P0 Check, and no-op when already checked
+# playwright tests/page/page-check.spec.ts:20 CH-001 (Apache-2.0)
+content <input id='checkbox' type='checkbox'>
+check input
+want true checkbox.checked
+check input
+want true checkbox.checked
+uncheck input
+want false checkbox.checked
+
+=== SEL-09 P0 Uncheck a radio
+# playwright tests/page/page-check.spec.ts:149 CH-017 (Apache-2.0)
+content <input type='radio' name='test' checked id='radio'>
+fails invalid text="radio" uncheck #radio timeout=2s
+want true radio.checked
+
+=== SEL-10 P1 Indeterminate checkbox
+# cypress packages/driver/cypress/e2e/commands/actions/check.cy.ts:76 (MIT)
+content <input type=checkbox id=box><script>box.indeterminate = true;</script>
+check #box
+want [true, false] [box.checked, box.indeterminate]
+
+=== SEL-11 P1 Force selects in a disabled select
+# saltimbanque, no upstream test. The option exists in both.
+content <select id=s disabled><option>one</option><option value=2>two</option></select>
+fails timeout select #s label=two timeout=300ms
+select #s label=two force returns=["2"]
+want "2" s.value

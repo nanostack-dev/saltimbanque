@@ -1,0 +1,27 @@
+=== DRG-01 P0 Take hold and drop at a point
+# playwright tests/page/page-drag.spec.ts:378 DD-015 (Apache-2.0)
+content <<
+  <div style="width:100px;height:100px;background:red;" id="red"></div>
+  <div style="width:100px;height:100px;background:blue;" id="blue"></div>
+  <script>
+    window.events = [];
+    red.addEventListener('mousedown', e => events.push(['mousedown', e.offsetX, e.offsetY]));
+    blue.addEventListener('mouseup', e => events.push(['mouseup', e.offsetX, e.offsetY]));
+  </script>
+>>
+drag #red #blue from=34,7 at=10,20
+want [["mousedown", 34, 7], ["mouseup", 10, 20]] events
+
+=== DRG-02 P0 Without points it is the middle
+# saltimbanque, no upstream test.
+content <<
+  <div style="width:100px;height:100px;background:red;" id="red"></div>
+  <div style="width:100px;height:100px;background:blue;" id="blue"></div>
+  <script>
+    window.events = [];
+    red.addEventListener('mousedown', e => events.push([e.offsetX, e.offsetY]));
+    blue.addEventListener('mouseup', e => events.push([e.offsetX, e.offsetY]));
+  </script>
+>>
+drag #red #blue
+want [[50, 50], [50, 50]] events

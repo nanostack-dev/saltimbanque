@@ -1,0 +1,308 @@
+=== FRA-01 P0 Each frame has its own globals
+# playwright tests/page/frame-evaluate.spec.ts:21 FR-001, FR-002, FR-010 (Apache-2.0)
+goto /frames/one-frame.html
+in 0 eval window.FOO = 'foo'
+in 1 eval window.FOO = 'bar'
+in 0 want "foo" FOO
+in 1 want "bar" FOO
+in 1 want "Hi, I'm frame" document.body.textContent.trim()
+
+=== FRA-02 P0 The main frame stays after a navigation to another site
+# playwright tests/page/frame-evaluate.spec.ts:65 FR-005 (Apache-2.0)
+# playwright tests/page/frame-hierarchy.spec.ts:89 FR-027 (Apache-2.0)
+goto /empty.html
+keep-frame main 0
+in main want "/empty.html" location.pathname
+goto {CROSS}/title.html
+frame main {"main":true,"detached":false,"parent":null,"page":true,"name":""}
+in main want "/title.html" location.pathname
+in main title Woof-Woof
+
+=== FRA-03 P0 A frame that is gone says so
+# playwright tests/page/frame-evaluate.spec.ts:108 FR-009 (Apache-2.0)
+# playwright tests/page/frame-frame-element.spec.ts:51 FR-017 (Apache-2.0)
+goto /frames/one-frame.html
+keep-frame old 1
+eval document.querySelector('iframe').remove()
+fails closed text="detached|the frame is gone" in old eval 7 * 8
+fails closed text="detached|the frame is gone" in old click div timeout=5s
+fails closed text="detached|the frame is gone" in old goto /empty.html
+fails closed text="detached|the frame is gone" in old content hello
+saltimbanque fails closed text="the frame is gone" in old wait-url **/other
+saltimbanque fails closed text="the frame is gone" in old expect div visible
+frame old {"detached":true}
+frame-tree ["/frames/one-frame.html"]
+
+=== FRA-04 P1 Iframes that failed their first navigation
+# playwright tests/page/frame-evaluate.spec.ts:135 FR-011 (Apache-2.0)
+content until=domcontentloaded <<
+  <meta http-equiv="Content-Security-Policy" content="script-src 'none';">
+  <iframe src='javascript:""'></iframe>
+>>
+eval () => { const d = document.querySelector('iframe').contentDocument; d.body.appendChild(d.createElement('div')); }
+in 1 want "about:blank" window.location.href
+in 1 count div 1
+
+=== FRA-05 P0 The element of a frame
+# playwright tests/page/frame-frame-element.spec.ts:21 FR-014, FR-016, FR-033, FR-036 (Apache-2.0)
+goto /frames/nested-frames.html
+frame 2frames {"owner":"2frames","parent":"/frames/nested-frames.html","children":2,"page":true,"main":false}
+frame dos {"owner":"dos","parent":"/frames/two-frames.html","children":0,"page":true}
+frame 0 {"owner":null,"parent":null}
+goto /frames/frameset.html
+frame 1 {"parent":"/frames/frameset.html","detached":false}
+
+=== FRA-06 P0 The element of a frame in a shadow root, open or closed
+# playwright tests/page/frame-frame-element.spec.ts:59 FR-018, FR-019 (Apache-2.0)
+repeat mode=open,closed <<
+  goto /empty.html
+  content <<<
+    <div id=box></div>
+    <script>
+      const iframe = document.createElement('iframe');
+      iframe.setAttribute('name', 'myframe');
+      iframe.setAttribute('srcdoc', '<button onclick="top.clicked = true">find me</button>');
+      box.attachShadow({ mode: '{mode}' }).appendChild(iframe);
+    </script>
+  >>>
+  frame 1 {"owner":"myframe","name":"myframe"}
+  in 1 click button
+  want true window.clicked
+>>
+
+=== FRA-07 P0 Goto in an iframe
+# playwright tests/page/frame-goto.spec.ts:21 FR-020 (Apache-2.0)
+goto /frames/one-frame.html
+frame-tree ["/frames/one-frame.html","  /frames/frame.html"]
+in 1 goto /title.html status=200 at={PREFIX}/title.html
+request-frame /title.html 1
+frame-tree ["/frames/one-frame.html","  /title.html"]
+in 1 title Woof-Woof
+in 1 goto {CROSS}/title.html status=200
+in 1 title Woof-Woof
+url {PREFIX}/frames/one-frame.html
+
+=== FRA-08 P0 A frame goes away while it navigates
+# playwright tests/page/frame-goto.spec.ts:31 FR-021 (Apache-2.0)
+route /one-style.css stall
+goto /frames/one-frame.html
+keep-frame old 1
+start fails any text="ERR_ABORTED|detached|the frame is gone" in old goto /one-style.html
+requested /one-style.css
+eval document.querySelector('iframe').remove()
+finish 5s
+
+=== FRA-09 P0 Three frames navigate at the same time
+# playwright tests/page/frame-goto.spec.ts:57 FR-023 (Apache-2.0)
+route /0.html stall body=AAA
+route /1.html stall body=BBB
+route /2.html stall body=CCC
+content <iframe name=a></iframe><iframe name=b></iframe><iframe name=c></iframe>
+start in 1 goto /0.html at={PREFIX}/0.html
+requested /0.html
+start in 2 goto /1.html at={PREFIX}/1.html
+requested /1.html
+start in 3 goto /2.html at={PREFIX}/2.html
+requested /2.html
+pending
+release /1.html
+release /2.html
+release /0.html
+finish
+in 1 want "AAA" document.body.textContent
+in 2 want "BBB" document.body.textContent
+in 3 want "CCC" document.body.textContent
+request-frame /1.html 2
+
+=== FRA-10 P0 Nested frames with their names
+# playwright tests/page/frame-hierarchy.spec.ts:38 FR-024, FR-032 (Apache-2.0)
+goto /frames/nested-frames.html
+frame-tree ["/frames/nested-frames.html","  /frames/frame.html (aframe)","  /frames/two-frames.html (2frames)","    /frames/frame.html (dos)","    /frames/frame.html (uno)"]
+content <iframe id=theID src=/empty.html></iframe><iframe name=theName id=other src=/empty.html></iframe>
+frame 0 {"name":""}
+frame 1 {"name":"theID"}
+frame 2 {"name":"theName"}
+
+=== FRA-11 P0 Events of frames
+# playwright tests/page/frame-hierarchy.spec.ts:52 FR-025, FR-026, FR-028 (Apache-2.0)
+listen page frame-attached frame-navigated frame-detached
+goto /empty.html
+soon-events ["frame-navigated /empty.html"]
+forget
+eval () => { const f = document.createElement('iframe'); f.src = '/title.html'; document.body.append(f); return new Promise(done => f.onload = done).then(() => 1); }
+soon-events ["frame-attached","frame-navigated /title.html"]
+forget
+goto {PREFIX}/empty.html#foo
+soon-events ["frame-navigated /empty.html#foo"]
+forget
+eval document.querySelector('iframe').remove()
+soon-events ["frame-detached true"]
+
+=== FRA-12 P0 A navigation takes the iframes away
+# playwright tests/page/frame-hierarchy.spec.ts:104 FR-029, FR-030 (Apache-2.0)
+repeat path=/frames/nested-frames.html,/frames/frameset.html <<
+  goto {path}
+  listen page frame-attached frame-detached
+  goto /empty.html
+  soon-events ["frame-detached true","frame-detached true","frame-detached true","frame-detached true"]
+  frame-tree ["/empty.html"]
+  unlisten
+  forget
+>>
+
+=== FRA-13 P1 Iframes that navigate while the page is redirected by script
+# playwright tests/page/frame-hierarchy.spec.ts:104 FR-029 (Apache-2.0)
+route /child.html <<
+  <iframe src="/frames/frame.html"></iframe>
+  <script>parent.postMessage('redirect', '*'); location.href = '/frames/two-frames.html';</script>
+>>
+route /redirect1.html <<
+  <script>addEventListener('message', () => location.href = '{PREFIX}/redirect2.html', { once: true });</script>
+  <iframe src="{CROSS}/child.html"></iframe>
+>>
+route /redirect2.html <<
+  <script>addEventListener('message', () => location.href = '{PREFIX}/empty.html', { once: true });</script>
+  <iframe src="{CROSS}/child.html"></iframe>
+>>
+goto /redirect1.html until=commit
+wait-url {PREFIX}/empty.html
+frame-tree ["/empty.html"]
+expect iframe count 0
+
+=== FRA-14 P0 An iframe that comes back is another frame
+# playwright tests/page/frame-hierarchy.spec.ts:208 FR-034 (Apache-2.0)
+goto /empty.html
+content <iframe id=one src=/title.html></iframe>
+keep-frame old 1
+eval () => { window.kept = one; one.remove(); }
+frame old {"detached":true}
+eval () => { document.body.append(kept); return new Promise(done => kept.onload = done).then(() => 1); }
+frame old {"detached":true}
+frame 1 {"detached":false,"url":"/title.html"}
+
+=== FRA-15 P1 An iframe that refuses to be shown
+# playwright tests/page/frame-hierarchy.spec.ts:224 FR-035 (Apache-2.0)
+route /deny.html "X-Frame-Options: DENY" body="<p>login</p>"
+goto /empty.html
+content <iframe src="{CROSS}/deny.html"></iframe>
+console ["Refused to display '{CROSS}/' in a frame because it set 'X-Frame-Options' to 'deny'."]
+
+=== FRA-16 P0 Wait for the address of an iframe
+# playwright tests/page/page-wait-for-url.spec.ts:143 WA-120 (Apache-2.0)
+goto /frames/one-frame.html
+in 1 eval void setTimeout(() => window.location.href = '/grid.html', 50)
+in 1 wait-url **/grid.html
+in 1 wait-load load
+in 1 url {PREFIX}/grid.html
+fails timeout in 1 wait-url **/never timeout=200ms
+
+=== FRA-17 P0 Requests know their frame, also across processes
+# playwright tests/library/chromium/oopif.spec.ts:197 OO-014 (Apache-2.0)
+options args=--site-per-process
+listen page request
+route /inside.html <<
+  <img src="/pptr.png"><iframe src="{PREFIX}/title.html"></iframe>
+>>
+goto /empty.html
+request-frame /empty.html 0
+content <iframe src="{CROSS}/inside.html"></iframe><script src="/nothing.js"></script>
+request-frame {CROSS}/inside.html 1
+request-frame {CROSS}/pptr.png 1
+request-frame /title.html 2
+request-frame /nothing.js 0
+in 2 title Woof-Woof
+
+=== FRA-18 P0 A frame with a process of its own
+# playwright tests/library/chromium/oopif.spec.ts:118 OO-007, OO-001, OO-002 (Apache-2.0)
+options args=--site-per-process
+goto /dynamic-oopif.html
+keep-frame inner 1
+in inner wait-url **/grid.html
+expose page add sum
+in inner want 13 add(9, 4)
+in inner eval document.body.innerHTML = '<button style="margin: 50px" onclick="this.textContent = 1 + 1">go</button>'
+in inner click getByRole("button")
+in inner expect button text "2"
+eval goLocal()
+in inner wait-url {PREFIX}/grid.html
+frame inner {"detached":false,"url":"/grid.html"}
+in inner want 13 add(9, 4)
+in inner content <p>hello</p>
+in inner expect p text "hello"
+
+=== FRA-19 P0 Locators of a frame act like others
+# saltimbanque, no upstream test: a click in nested iframes with borders, a hidden iframe and a filter.
+goto /empty.html
+content <<
+  <iframe name=outer style="border: 7px solid; margin: 30px" srcdoc="
+    <iframe name=inner style='border: 5px solid; margin: 20px' srcdoc='<button>save</button><input>'></iframe>"></iframe>
+>>
+in inner eval void (document.querySelector('button').onclick = e => window.at = [e.isTrusted, e.offsetX > 0])
+in inner click locator("button").filter({hasText: "save"})
+in inner want [true,true] window.at
+in inner fill input hello
+in inner value input hello
+in outer count iframe 1
+in inner visible button true
+eval document.querySelector('iframe').style.display = 'none'
+in inner visible button false
+fails notready|timeout in inner click button timeout=300ms
+
+=== CNT-01 P0 Content that was set comes back
+# playwright tests/page/page-set-content.spec.ts:24 PA-020, PA-021, PA-022, PA-023, PA-024 (Apache-2.0)
+repeat until=load,domcontentloaded,commit <<
+  content until={until} <div>hello</div>
+  has-content "<html><head></head><body><div>hello</div></body></html>"
+>>
+content <!DOCTYPE html><div>hello</div>
+has-content "<!DOCTYPE html><html><head></head><body><div>hello</div></body></html>"
+content <!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><div>hello</div>
+has-content '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><html><head></head><body><div>hello</div></body></html>'
+
+=== CNT-02 P1 Content with its shadow roots
+# playwright tests/page/page-set-content.spec.ts:57 PA-025 (Apache-2.0)
+content <!DOCTYPE html><html lang="en"><head></head><body><div id="host"><template shadowrootmode="open"><div id="nested"><template shadowrootmode="open"><span>nested</span></template><slot></slot></div></template><span>light</span></div><div id="closed"><template shadowrootmode="closed"><span>closed</span></template></div></body></html>
+has-content '<!DOCTYPE html><html lang="en"><head></head><body><div id="host"><span>light</span></div><div id="closed"></div></body></html>'
+has-content '<!DOCTYPE html><html lang="en"><head></head><body><div id="host"><template shadowrootmode="open"><div id="nested"><template shadowrootmode="open"><span>nested</span></template><slot></slot></div></template><span>light</span></div><div id="closed"></div></body></html>' shadow
+
+=== CNT-03 P0 SetContent waits for what the content loads
+# playwright tests/page/page-set-content.spec.ts:84 PA-028 (Apache-2.0)
+goto /empty.html
+route /img.png stall
+start content <img src="/img.png">
+requested /img.png
+pending
+content until=domcontentloaded <p>other</p>
+release /img.png
+finish
+
+=== CNT-04 P1 Content with other letters
+# playwright tests/page/page-set-content.spec.ts:101 PA-030, PA-031, PA-032, PA-033 (Apache-2.0)
+content <div>aberración 🐥</div>
+text div "aberración 🐥"
+eval document.body.innerHTML = ''
+content <<
+  <div id=x>
+  </div>
+>>
+want true x.textContent.includes('\n')
+
+=== CNT-05 P1 The content of an iframe without an address
+# playwright tests/page/page-set-content.spec.ts:135 PA-035 (Apache-2.0)
+content <iframe src="javascript:console.log(1)"></iframe>
+in 1 has-content "<html><head></head><body></body></html>"
+in 1 content <p>new</p>
+in 1 has-content "<html><head></head><body><p>new</p></body></html>"
+
+=== REF-01 P0 Goto with a referer
+# playwright tests/page/page-goto.spec.ts:825 NA-052, NA-053 (Apache-2.0)
+route /page.html body="<script src=/script.js></script>"
+route /script.js body=1
+listen page request
+repeat from=http://google.com/,https://microsoft.com/xbox/ <<
+  goto /page.html referer={from}
+  request /page.html {"allHeaders":{"referer":"{from}"}}
+  request /script.js {"allHeaders":{"referer":"{PREFIX}/page.html"}}
+>>
+goto /page.html
+request /page.html {"allHeaders":{"referer":null}}

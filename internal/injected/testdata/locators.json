@@ -1,0 +1,721 @@
+[
+ {
+  "expression": "page.getByRole('button',{name:'Submit'})",
+  "selector": "internal:role=button[name=\"Submit\"i]",
+  "ids": [
+   "b1",
+   "b2",
+   "b3"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:'submit',exact:true})",
+  "selector": "internal:role=button[name=\"submit\"s]",
+  "ids": []
+ },
+ {
+  "expression": "page.getByRole('button',{name:'Submit',exact:true})",
+  "selector": "internal:role=button[name=\"Submit\"s]",
+  "ids": [
+   "b1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:'Submit',includeHidden:true})",
+  "selector": "internal:role=button[include-hidden=true][name=\"Submit\"i]",
+  "ids": [
+   "b1",
+   "b2",
+   "b3",
+   "b5"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:'Submit',disabled:true})",
+  "selector": "internal:role=button[disabled=true][name=\"Submit\"i]",
+  "ids": [
+   "b3"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:/^sub.*r$/i})",
+  "selector": "internal:role=button[name=/^sub.*r$/i]",
+  "ids": [
+   "b2"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:'Close \"it\"'})",
+  "selector": "internal:role=button[name=\"Close \\\"it\\\"\"i]",
+  "ids": [
+   "b4"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{pressed:'mixed'})",
+  "selector": "internal:role=button[pressed=mixed]",
+  "ids": [
+   "b6"
+  ]
+ },
+ {
+  "expression": "page.getByRole('heading',{level:1})",
+  "selector": "internal:role=heading[level=1]",
+  "ids": [
+   "h1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('heading',{name:'hello world'})",
+  "selector": "internal:role=heading[name=\"hello world\"i]",
+  "ids": [
+   "h1",
+   "h2"
+  ]
+ },
+ {
+  "expression": "page.getByRole('checkbox',{checked:true})",
+  "selector": "internal:role=checkbox[checked=true]",
+  "ids": [
+   "c1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('option',{selected:true})",
+  "selector": "internal:role=option[selected=true]",
+  "ids": [
+   "option"
+  ]
+ },
+ {
+  "expression": "page.getByRole('link',{name:'read more'})",
+  "selector": "internal:role=link[name=\"read more\"i]",
+  "ids": [
+   "a1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('img')",
+  "selector": "internal:role=img",
+  "ids": [
+   "i1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('textbox',{name:'Email address'})",
+  "selector": "internal:role=textbox[name=\"Email address\"i]",
+  "ids": [
+   "email"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:'Buy'})",
+  "selector": "internal:role=button[name=\"Buy\"i]",
+  "ids": [
+   "lib1",
+   "lib2",
+   "sb1"
+  ]
+ },
+ {
+  "expression": "page.getByLabel('email')",
+  "selector": "internal:label=\"email\"i",
+  "ids": [
+   "email"
+  ]
+ },
+ {
+  "expression": "page.getByLabel('Password')",
+  "selector": "internal:label=\"Password\"i",
+  "ids": [
+   "pw"
+  ]
+ },
+ {
+  "expression": "page.getByLabel('labelled by')",
+  "selector": "internal:label=\"labelled by\"i",
+  "ids": [
+   "lbi"
+  ]
+ },
+ {
+  "expression": "page.getByLabel('Aria only',{exact:true})",
+  "selector": "internal:label=\"Aria only\"s",
+  "ids": [
+   "al"
+  ]
+ },
+ {
+  "expression": "page.getByPlaceholder('EXAMPLE')",
+  "selector": "internal:attr=[placeholder=\"EXAMPLE\"i]",
+  "ids": [
+   "email"
+  ]
+ },
+ {
+  "expression": "page.getByPlaceholder('deep')",
+  "selector": "internal:attr=[placeholder=\"deep\"i]",
+  "ids": [
+   "deep"
+  ]
+ },
+ {
+  "expression": "page.getByAltText('logo')",
+  "selector": "internal:attr=[alt=\"logo\"i]",
+  "ids": [
+   "i1"
+  ]
+ },
+ {
+  "expression": "page.getByTitle('Your password',{exact:true})",
+  "selector": "internal:attr=[title=\"Your password\"s]",
+  "ids": [
+   "pw"
+  ]
+ },
+ {
+  "expression": "page.getByTestId('tid')",
+  "selector": "internal:testid=[data-testid=\"tid\"s]",
+  "ids": [
+   "t1"
+  ]
+ },
+ {
+  "expression": "page.getByTestId(/tid\\d/)",
+  "selector": "internal:testid=[data-testid=/tid\\d/]",
+  "ids": [
+   "t2"
+  ]
+ },
+ {
+  "expression": "page.getByText('hello world')",
+  "selector": "internal:text=\"hello world\"i",
+  "ids": [
+   "h1",
+   "h2"
+  ]
+ },
+ {
+  "expression": "page.getByText('Hello World',{exact:true})",
+  "selector": "internal:text=\"Hello World\"s",
+  "ids": [
+   "h1"
+  ]
+ },
+ {
+  "expression": "page.getByText('one two')",
+  "selector": "internal:text=\"one two\"i",
+  "ids": [
+   "nb"
+  ]
+ },
+ {
+  "expression": "page.getByText('soft')",
+  "selector": "internal:text=\"soft\"i",
+  "ids": [
+   "zw"
+  ]
+ },
+ {
+  "expression": "page.getByText('a b')",
+  "selector": "internal:text=\"a b\"i",
+  "ids": [
+   "sp"
+  ]
+ },
+ {
+  "expression": "page.getByText('Send it')",
+  "selector": "internal:text=\"Send it\"i",
+  "ids": [
+   "sub"
+  ]
+ },
+ {
+  "expression": "page.getByText('Read more')",
+  "selector": "internal:text=\"Read more\"i",
+  "ids": [
+   "a1"
+  ]
+ },
+ {
+  "expression": "page.getByText('Shadow')",
+  "selector": "internal:text=\"Shadow\"i",
+  "ids": [
+   "sb1",
+   "sp2"
+  ]
+ },
+ {
+  "expression": "page.getByText(/^hello/)",
+  "selector": "internal:text=/^hello/",
+  "ids": [
+   "h2"
+  ]
+ },
+ {
+  "expression": "page.getByText('it\\'s \"quoted\" >> here')",
+  "selector": "internal:text=\"it's \\\"quoted\\\" >> here\"i",
+  "ids": [
+   "q"
+  ]
+ },
+ {
+  "expression": "page.getByText(/it's \"quoted\" >> h/)",
+  "selector": "internal:text=/it\\'s \\\"quoted\\\" \\>\\> h/",
+  "ids": [
+   "q"
+  ]
+ },
+ {
+  "expression": "page.locator('li').filter({hasText:'Pear'}).getByRole('button')",
+  "selector": "li >> internal:has-text=\"Pear\"i >> internal:role=button",
+  "ids": [
+   "lib2"
+  ]
+ },
+ {
+  "expression": "page.locator('li').filter({has:page.getByText('Apple')})",
+  "selector": "li >> internal:has=\"internal:text=\\\"Apple\\\"i\"",
+  "ids": [
+   "li1"
+  ]
+ },
+ {
+  "expression": "page.locator('li').filter({hasNot:page.getByText('Apple')})",
+  "selector": "li >> internal:has-not=\"internal:text=\\\"Apple\\\"i\"",
+  "ids": [
+   "li2",
+   "li3"
+  ]
+ },
+ {
+  "expression": "page.locator('li').filter({hasNotText:'pear'})",
+  "selector": "li >> internal:has-not-text=\"pear\"i",
+  "ids": [
+   "li1",
+   "li3"
+  ]
+ },
+ {
+  "expression": "page.locator('li').filter({visible:true})",
+  "selector": "li >> visible=true",
+  "ids": [
+   "li1",
+   "li2"
+  ]
+ },
+ {
+  "expression": "page.locator('li').filter({visible:false})",
+  "selector": "li >> visible=false",
+  "ids": [
+   "li3"
+  ]
+ },
+ {
+  "expression": "page.locator('li').first()",
+  "selector": "li >> nth=0",
+  "ids": [
+   "li1"
+  ]
+ },
+ {
+  "expression": "page.locator('li').last()",
+  "selector": "li >> nth=-1",
+  "ids": [
+   "li3"
+  ]
+ },
+ {
+  "expression": "page.locator('li').nth(1)",
+  "selector": "li >> nth=1",
+  "ids": [
+   "li2"
+  ]
+ },
+ {
+  "expression": "page.locator('li').nth(9)",
+  "selector": "li >> nth=9",
+  "ids": []
+ },
+ {
+  "expression": "page.getByRole('button').and(page.locator('#b2'))",
+  "selector": "internal:role=button >> internal:and=\"#b2\"",
+  "ids": [
+   "b2"
+  ]
+ },
+ {
+  "expression": "page.locator('#li2').or(page.locator('#h1'))",
+  "selector": "#li2 >> internal:or=\"#h1\"",
+  "ids": [
+   "h1",
+   "li2"
+  ]
+ },
+ {
+  "expression": "page.locator('ul').locator(page.locator('li button'))",
+  "selector": "ul >> internal:chain=\"li button\"",
+  "ids": [
+   "lib1",
+   "lib2",
+   "lib3"
+  ]
+ },
+ {
+  "expression": "page.locator('#host button')",
+  "selector": "#host button",
+  "ids": [
+   "sb1"
+  ]
+ },
+ {
+  "expression": "page.locator('#inner > input')",
+  "selector": "#inner > input",
+  "ids": [
+   "deep"
+  ]
+ },
+ {
+  "expression": "page.locator('css=button:has-text(\"order\")')",
+  "selector": "css=button:has-text(\"order\")",
+  "ids": [
+   "b2"
+  ]
+ },
+ {
+  "expression": "page.locator('ul >> text=Apple')",
+  "selector": "ul >> text=Apple",
+  "ids": [
+   "span"
+  ]
+ },
+ {
+  "expression": "page.locator('text=\"Apple\"')",
+  "selector": "text=\"Apple\"",
+  "ids": [
+   "span"
+  ]
+ },
+ {
+  "expression": "page.locator('//li[2]')",
+  "selector": "//li[2]",
+  "ids": [
+   "li2"
+  ]
+ },
+ {
+  "expression": "page.locator('li:nth-match(li, 2)')",
+  "selector": "li:nth-match(li, 2)",
+  "ids": [
+   "li2"
+  ]
+ },
+ {
+  "expression": "page.locator('button:right-of(#b1)')",
+  "selector": "button:right-of(#b1)",
+  "ids": [
+   "b2",
+   "b3",
+   "b4",
+   "lib1",
+   "lib2",
+   "lib3",
+   "fsub"
+  ]
+ },
+ {
+  "expression": "page.locator('button:visible')",
+  "selector": "button:visible",
+  "ids": [
+   "b1",
+   "b2",
+   "b3",
+   "b4",
+   "lib1",
+   "lib2",
+   "under",
+   "fsub",
+   "edit1",
+   "edit2",
+   "exp",
+   "desc",
+   "sb1"
+  ]
+ },
+ {
+  "expression": "page.locator(':light(#sb1)')",
+  "selector": ":light(#sb1)",
+  "ids": []
+ },
+ {
+  "expression": "page.getByRole('button',{name:''})",
+  "selector": "internal:role=button[name=\"\"i]",
+  "ids": [
+   "b1",
+   "b2",
+   "b3",
+   "b4",
+   "b6",
+   "lib1",
+   "lib2",
+   "sub",
+   "file",
+   "under",
+   "fsub",
+   "edit1",
+   "edit2",
+   "exp",
+   "desc",
+   "sb1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{expanded:true})",
+  "selector": "internal:role=button[expanded=true]",
+  "ids": [
+   "exp"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{expanded:false,disabled:false,name:'Submit'})",
+  "selector": "internal:role=button[disabled=false][expanded=false][name=\"Submit\"i]",
+  "ids": []
+ },
+ {
+  "expression": "page.getByRole('button',{name:'More >> options'})",
+  "selector": "internal:role=button[name=\"More >> options\"i]",
+  "ids": [
+   "exp"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{description:'one two'})",
+  "selector": "internal:role=button[description=\"one two\"i]",
+  "ids": [
+   "desc"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:'Described',description:/^one/,exact:true})",
+  "selector": "internal:role=button[name=\"Described\"s][description=/^one/]",
+  "ids": [
+   "desc"
+  ]
+ },
+ {
+  "expression": "page.getByRole('checkbox',{checked:false,name:'news'})",
+  "selector": "internal:role=checkbox[checked=false][name=\"news\"i]",
+  "ids": [
+   "c2"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:/more >> \"?opt/i})",
+  "selector": "internal:role=button[name=/more \\>\\> \\\"?opt/i]",
+  "ids": [
+   "exp"
+  ]
+ },
+ {
+  "expression": "page.getByRole('button',{name:/a\\/b|Submit$/})",
+  "selector": "internal:role=button[name=/a\\/b|Submit$/]",
+  "ids": [
+   "b1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('link',{name:'Docs'})",
+  "selector": "internal:role=link[name=\"Docs\"i]",
+  "ids": [
+   "n2"
+  ]
+ },
+ {
+  "expression": "page.getByRole('navigation',{name:'Main'}).getByRole('link').first()",
+  "selector": "internal:role=navigation[name=\"Main\"i] >> internal:role=link >> nth=0",
+  "ids": [
+   "n1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('row',{name:'Grace'}).getByRole('button',{name:'Edit'})",
+  "selector": "internal:role=row[name=\"Grace\"i] >> internal:role=button[name=\"Edit\"i]",
+  "ids": [
+   "edit2"
+  ]
+ },
+ {
+  "expression": "page.getByRole('row').filter({has:page.getByRole('cell',{name:'Ada'}),hasText:'Edit',visible:true}).getByRole('button')",
+  "selector": "internal:role=row >> internal:has-text=\"Edit\"i >> internal:has=\"internal:role=cell[name=\\\"Ada\\\"i]\" >> visible=true >> internal:role=button",
+  "ids": [
+   "edit1"
+  ]
+ },
+ {
+  "expression": "page.getByRole('row').filter({hasNotText:'Ada',hasNot:page.locator('#nope')})",
+  "selector": "internal:role=row >> internal:has-not-text=\"Ada\"i >> internal:has-not=\"#nope\"",
+  "ids": [
+   "row2"
+  ]
+ },
+ {
+  "expression": "page.getByText('a/b')",
+  "selector": "internal:text=\"a/b\"i",
+  "ids": [
+   "path"
+  ]
+ },
+ {
+  "expression": "page.getByText(/^a\\/b$/)",
+  "selector": "internal:text=/^a\\/b$/",
+  "ids": [
+   "path"
+  ]
+ },
+ {
+  "expression": "page.getByText('back\\\\slash')",
+  "selector": "internal:text=\"back\\\\slash\"i",
+  "ids": [
+   "bs"
+  ]
+ },
+ {
+  "expression": "page.getByText('<b>&')",
+  "selector": "internal:text=\"<b>&\"i",
+  "ids": []
+ },
+ {
+  "expression": "page.getByText('one\\ttwo')",
+  "selector": "internal:text=\"one\\ttwo\"i",
+  "ids": [
+   "nb"
+  ]
+ },
+ {
+  "expression": "page.getByLabel(/^pass/i)",
+  "selector": "internal:label=/^pass/i",
+  "ids": [
+   "pw"
+  ]
+ },
+ {
+  "expression": "page.getByLabel('Shadowed name')",
+  "selector": "internal:label=\"Shadowed name\"i",
+  "ids": [
+   "fmatches"
+  ]
+ },
+ {
+  "expression": "page.getByRole('textbox',{name:'Shadowed name'})",
+  "selector": "internal:role=textbox[name=\"Shadowed name\"i]",
+  "ids": [
+   "fmatches"
+  ]
+ },
+ {
+  "expression": "page.getByTitle(/PASS/i)",
+  "selector": "internal:attr=[title=/PASS/i]",
+  "ids": [
+   "pw"
+  ]
+ },
+ {
+  "expression": "page.getByAltText('Logo image',{exact:true})",
+  "selector": "internal:attr=[alt=\"Logo image\"s]",
+  "ids": [
+   "i1"
+  ]
+ },
+ {
+  "expression": "page.getByPlaceholder(/deep/i)",
+  "selector": "internal:attr=[placeholder=/deep/i]",
+  "ids": [
+   "deep"
+  ]
+ },
+ {
+  "expression": "page.locator('ul').getByText('Apple').or(page.getByText('Pear')).last()",
+  "selector": "ul >> internal:text=\"Apple\"i >> internal:or=\"internal:text=\\\"Pear\\\"i\" >> nth=-1",
+  "ids": [
+   "span"
+  ]
+ },
+ {
+  "expression": "page.locator('button').filter({hasText:/submit/i}).nth(-1)",
+  "selector": "button >> internal:has-text=/submit/i >> nth=-1",
+  "ids": [
+   "b5"
+  ]
+ },
+ {
+  "expression": "page.locator('#row1, #row2').locator('button', {hasText:'Edit'})",
+  "selector": "#row1, #row2 >> button >> internal:has-text=\"Edit\"i",
+  "ids": [
+   "edit1",
+   "edit2"
+  ]
+ },
+ {
+  "expression": "page.locator('form').getByRole('button')",
+  "selector": "form >> internal:role=button",
+  "ids": [
+   "fsub"
+  ]
+ },
+ {
+  "expression": "page.locator('[data-path=\"a/b\"]')",
+  "selector": "[data-path=\"a/b\"]",
+  "ids": [
+   "path"
+  ]
+ },
+ {
+  "expression": "page.locator('id=nav')",
+  "selector": "id=nav",
+  "ids": [
+   "nav"
+  ]
+ },
+ {
+  "expression": "page.frameLocator('#fr').getByRole('button')",
+  "selector": "#fr >> internal:control=enter-frame >> internal:role=button",
+  "ids": [
+   "fb"
+  ]
+ },
+ {
+  "expression": "page.frameLocator('#fr').getByLabel('FName')",
+  "selector": "#fr >> internal:control=enter-frame >> internal:label=\"FName\"i",
+  "ids": [
+   "fi"
+  ]
+ },
+ {
+  "expression": "page.locator('iframe').first().contentFrame().locator('button')",
+  "selector": "iframe >> nth=0 >> internal:control=enter-frame >> button",
+  "ids": [
+   "fb"
+  ]
+ },
+ {
+  "expression": "page.frameLocator('iframe').last().getByText('In frame')",
+  "selector": "iframe >> nth=-1 >> internal:control=enter-frame >> internal:text=\"In frame\"i",
+  "ids": [
+   "fb"
+  ]
+ },
+ {
+  "expression": "page.frameLocator('#fr').owner()",
+  "selector": "#fr",
+  "ids": [
+   "fr"
+  ]
+ },
+ {
+  "expression": "page.locator('body').frameLocator('#fr2').locator('input').first()",
+  "selector": "body >> #fr2 >> internal:control=enter-frame >> input >> nth=0",
+  "ids": [
+   "fi"
+  ]
+ }
+]

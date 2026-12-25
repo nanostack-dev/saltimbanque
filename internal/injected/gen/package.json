@@ -1,0 +1,13 @@
+{
+  "name": "saltimbanque-injected-gen",
+  "private": true,
+  "type": "module",
+  "description": "Maintainers only: rebuilds ../injected.min.js from the published playwright-core package.",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "playwright-core": "1.66.1"
+  }
+}

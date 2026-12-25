@@ -1,0 +1,36 @@
+{
+	"form": [
+		{"do": "goto", "url": "{PREFIX}/form"},
+		{"do": "fill", "selector": "#name", "value": "Ada Lovelace"},
+		{"do": "fill", "selector": "#mail", "value": "ada@example.com"},
+		{"do": "click", "selector": "#agree"},
+		{"do": "click", "selector": "role=button[name=\"Send\"]"},
+		{"do": "expect", "selector": "text=Thank you"}
+	],
+	"react": [
+		{"do": "goto", "url": "{PREFIX}/react"},
+		{"do": "fill", "selector": "input", "value": "milk"},
+		{"do": "click", "selector": "role=button[name=\"Add\"]"},
+		{"do": "expect", "selector": "li >> text=milk"},
+		{"do": "fill", "selector": "input", "value": "bread"},
+		{"do": "click", "selector": "role=button[name=\"Add\"]"},
+		{"do": "expect", "selector": "li >> text=bread"}
+	],
+	"long-page": [
+		{"do": "goto", "url": "{PREFIX}/long"},
+		{"do": "click", "selector": "role=button[name=\"Row 2999\"]"},
+		{"do": "expect", "selector": "text=chosen: 2999"},
+		{"do": "click", "selector": "role=button[name=\"Row 1\"] >> nth=0"},
+		{"do": "expect", "selector": "text=chosen: 1"}
+	],
+	"iframe": [
+		{"do": "goto", "url": "{PREFIX}/outer"},
+		{"do": "fill", "frame": "iframe", "selector": "#name", "value": "Ada Lovelace"},
+		{"do": "click", "frame": "iframe", "selector": "role=button[name=\"Send\"]"},
+		{"do": "expect", "frame": "iframe", "selector": "text=Thank you"}
+	],
+	"requests": [
+		{"do": "goto", "url": "{PREFIX}/requests"},
+		{"do": "expect", "selector": "text=all have arrived"}
+	]
+}

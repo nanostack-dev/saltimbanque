@@ -1,0 +1,28 @@
+<!doctype html><title>Store</title><main></main>
+<script>
+const main = document.querySelector('main');
+const views = {
+  login: '<form><input placeholder="Username"><input placeholder="Password" type="password"><button>Login</button><p role="alert"></p></form>',
+  list: '<h1>Products</h1><button data-test="add-backpack">Add to cart</button><button data-test="add-light">Add to cart</button><a href="#" data-test="cart"></a>',
+  cart: '<h1>Your cart</h1><p id="items"></p><button>Checkout</button>',
+  address: '<form><input placeholder="First name"><input placeholder="Last name"><input placeholder="Postal code"><button>Continue</button></form>',
+  review: '<h1>Overview</h1><button>Finish</button>',
+  done: '<h2>Thank you for your order!</h2>',
+};
+let items = 0;
+const go = name => { main.innerHTML = views[name]; wire[name]?.(); };
+const on = (selector, fn) => main.querySelector(selector).addEventListener(selector === 'form' ? 'submit' : 'click', e => { e.preventDefault(); fn(); });
+const value = i => main.querySelectorAll('input')[i].value;
+const wire = {
+  login: () => on('form', () => value(0) === 'ada' && value(1) === 'correct horse' ? go('list') : main.querySelector('p').textContent = 'Wrong password'),
+  list: () => {
+    on('[data-test=add-backpack]', () => { items++; main.querySelector('[data-test=cart]').textContent = items; });
+    on('[data-test=cart]', () => go('cart'));
+    main.querySelector('[data-test=cart]').textContent = 'Cart';
+  },
+  cart: () => { main.querySelector('#items').textContent = `${items} item`; on('button', () => go('address')); },
+  address: () => on('form', () => value(0) && value(1) && value(2) === '01001' && go('review')),
+  review: () => on('button', () => go('done')),
+};
+go('login');
+</script>

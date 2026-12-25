@@ -1,0 +1,146 @@
+[
+ {
+  "id": "FRA-01",
+  "priority": "P0",
+  "title": "Each frame has its own globals",
+  "upstream": "playwright tests/page/frame-evaluate.spec.ts:21 FR-001, FR-002, FR-010"
+ },
+ {
+  "id": "FRA-02",
+  "priority": "P0",
+  "title": "The main frame stays after a navigation to another site",
+  "upstream": "playwright tests/page/frame-evaluate.spec.ts:65 FR-005; playwright tests/page/frame-hierarchy.spec.ts:89 FR-027"
+ },
+ {
+  "id": "FRA-03",
+  "priority": "P0",
+  "title": "A frame that is gone says so",
+  "upstream": "playwright tests/page/frame-evaluate.spec.ts:108 FR-009; playwright tests/page/frame-frame-element.spec.ts:51 FR-017"
+ },
+ {
+  "id": "FRA-04",
+  "priority": "P1",
+  "title": "Iframes that failed their first navigation",
+  "upstream": "playwright tests/page/frame-evaluate.spec.ts:135 FR-011"
+ },
+ {
+  "id": "FRA-05",
+  "priority": "P0",
+  "title": "The element of a frame",
+  "upstream": "playwright tests/page/frame-frame-element.spec.ts:21 FR-014, FR-016, FR-033, FR-036"
+ },
+ {
+  "id": "FRA-06",
+  "priority": "P0",
+  "title": "The element of a frame in a shadow root, open or closed",
+  "upstream": "playwright tests/page/frame-frame-element.spec.ts:59 FR-018, FR-019"
+ },
+ {
+  "id": "FRA-07",
+  "priority": "P0",
+  "title": "Goto in an iframe",
+  "upstream": "playwright tests/page/frame-goto.spec.ts:21 FR-020"
+ },
+ {
+  "id": "FRA-08",
+  "priority": "P0",
+  "title": "A frame goes away while it navigates",
+  "upstream": "playwright tests/page/frame-goto.spec.ts:31 FR-021"
+ },
+ {
+  "id": "FRA-09",
+  "priority": "P0",
+  "title": "Three frames navigate at the same time",
+  "upstream": "playwright tests/page/frame-goto.spec.ts:57 FR-023"
+ },
+ {
+  "id": "FRA-10",
+  "priority": "P0",
+  "title": "Nested frames with their names",
+  "upstream": "playwright tests/page/frame-hierarchy.spec.ts:38 FR-024, FR-032"
+ },
+ {
+  "id": "FRA-11",
+  "priority": "P0",
+  "title": "Events of frames",
+  "upstream": "playwright tests/page/frame-hierarchy.spec.ts:52 FR-025, FR-026, FR-028"
+ },
+ {
+  "id": "FRA-12",
+  "priority": "P0",
+  "title": "A navigation takes the iframes away",
+  "upstream": "playwright tests/page/frame-hierarchy.spec.ts:104 FR-029, FR-030"
+ },
+ {
+  "id": "FRA-13",
+  "priority": "P1",
+  "title": "Iframes that navigate while the page is redirected by script",
+  "upstream": "playwright tests/page/frame-hierarchy.spec.ts:104 FR-029"
+ },
+ {
+  "id": "FRA-14",
+  "priority": "P0",
+  "title": "An iframe that comes back is another frame",
+  "upstream": "playwright tests/page/frame-hierarchy.spec.ts:208 FR-034"
+ },
+ {
+  "id": "FRA-15",
+  "priority": "P1",
+  "title": "An iframe that refuses to be shown",
+  "upstream": "playwright tests/page/frame-hierarchy.spec.ts:224 FR-035"
+ },
+ {
+  "id": "FRA-16",
+  "priority": "P0",
+  "title": "Wait for the address of an iframe",
+  "upstream": "playwright tests/page/page-wait-for-url.spec.ts:143 WA-120"
+ },
+ {
+  "id": "FRA-17",
+  "priority": "P0",
+  "title": "Requests know their frame, also across processes",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:197 OO-014"
+ },
+ {
+  "id": "FRA-18",
+  "priority": "P0",
+  "title": "A frame with a process of its own",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:118 OO-007, OO-001, OO-002"
+ },
+ {
+  "id": "CNT-01",
+  "priority": "P0",
+  "title": "Content that was set comes back",
+  "upstream": "playwright tests/page/page-set-content.spec.ts:24 PA-020, PA-021, PA-022, PA-023, PA-024"
+ },
+ {
+  "id": "CNT-02",
+  "priority": "P1",
+  "title": "Content with its shadow roots",
+  "upstream": "playwright tests/page/page-set-content.spec.ts:57 PA-025"
+ },
+ {
+  "id": "CNT-03",
+  "priority": "P0",
+  "title": "SetContent waits for what the content loads",
+  "upstream": "playwright tests/page/page-set-content.spec.ts:84 PA-028"
+ },
+ {
+  "id": "CNT-04",
+  "priority": "P1",
+  "title": "Content with other letters",
+  "upstream": "playwright tests/page/page-set-content.spec.ts:101 PA-030, PA-031, PA-032, PA-033"
+ },
+ {
+  "id": "CNT-05",
+  "priority": "P1",
+  "title": "The content of an iframe without an address",
+  "upstream": "playwright tests/page/page-set-content.spec.ts:135 PA-035"
+ },
+ {
+  "id": "REF-01",
+  "priority": "P0",
+  "title": "Goto with a referer",
+  "upstream": "playwright tests/page/page-goto.spec.ts:825 NA-052, NA-053"
+ }
+]

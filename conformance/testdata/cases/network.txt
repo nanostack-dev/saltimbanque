@@ -1,0 +1,410 @@
+=== NET-01 P0 Failed request
+# playwright tests/page/page-event-network.spec.ts:45 NE-086 (Apache-2.0)
+route /one-style.css destroy
+listen page failed
+goto /one-style.html
+soon-events ["failed /one-style.css net::ERR_EMPTY_RESPONSE"]
+request /one-style.css {"response": false, "type": "stylesheet", "failure": "net::ERR_EMPTY_RESPONSE"}
+
+=== NET-02 P0 Redirect events
+# playwright tests/page/page-event-network.spec.ts:95 NE-089 (Apache-2.0)
+redirect /foo.html /empty.html
+listen page request response finished failed
+goto /foo.html status=200 at={PREFIX}/empty.html
+soon-events ["request GET /foo.html", "response 302 /foo.html", "finished /foo.html", "request GET /empty.html", "response 200 /empty.html", "finished /empty.html"]
+request /foo.html {"from": null, "to": "/empty.html", "status": 302}
+request /empty.html {"from": "/foo.html", "to": null, "status": 200}
+requests /foo.html 1
+requests /empty.html 1
+
+=== NET-03 P1 Request cancelled by a navigation
+# playwright tests/page/page-event-network.spec.ts:119 NE-090, NE-143 (Apache-2.0)
+repeat site={PREFIX},{CROSS} <<
+  route /foo stall
+  goto /empty.html
+  unlisten
+  forget
+  listen page failed
+  wait-request /foo eval () => { void fetch('/foo').catch(() => {}); }
+  goto {site}/title.html
+  soon-events ["failed /foo net::ERR_ABORTED"]
+  request /foo {"response": false, "failure": "net::ERR_ABORTED"}
+  release /foo
+>>
+
+=== NET-04 P0 Wait for a response with a predicate
+# playwright tests/page/page-wait-for-response.spec.ts:20 WA-129, WA-133, WA-134 (Apache-2.0)
+goto /empty.html
+wait-response /digits/2.png eval <<
+  () => { for (const i of [1, 2, 3]) void fetch(`/digits/${i}.png`).then(r => r.text()); }
+>>
+request /digits/2.png {"status": 200, "type": "fetch"}
+wait-response "text=contents of the file" eval <<
+  () => { void fetch('/one-style.html').then(r => r.text()); void fetch('/file-to-upload.txt').then(r => r.text()); }
+>>
+request /file-to-upload.txt {"text": "contents of the file"}
+
+=== NET-07 P0 Request and response of a document
+# playwright tests/page/page-event-network.spec.ts:21 NE-084, NE-085, NE-087, NE-088 (Apache-2.0)
+listen page request response finished failed
+goto /empty.html
+soon-events ["request GET /empty.html", "response 200 /empty.html", "finished /empty.html"]
+request /empty.html {"type": "document", "method": "GET", "navigation": true, "response": true, "status": 200, "ok": true, "failure": "", "finished": true, "body": null}
+
+=== NET-08 P0 Requests of iframes and scripts
+# playwright tests/page/page-event-request.spec.ts:28 NE-092, NE-093, NE-094 (Apache-2.0)
+goto /empty.html
+listen page request
+eval <<
+  () => new Promise(done => {
+    const frame = document.createElement('iframe');
+    frame.src = '/title.html';
+    frame.onload = () => done();
+    document.body.append(frame);
+  })
+>>
+eval () => fetch('/digits/1.png').then(() => fetch('/digits/2.png', { keepalive: true })).then(() => undefined)
+soon-events ["request GET /title.html", "request GET /digits/1.png", "request GET /digits/2.png"]
+request /title.html {"navigation": true, "type": "document"}
+request /digits/1.png {"navigation": false, "type": "fetch"}
+
+=== NET-09 P1 Types of requests, and which ask for a document
+# playwright tests/page/page-network-request.spec.ts:343 NE-021, NE-022, NE-023 (Apache-2.0)
+redirect /rrredirect /page-with-all.html
+route /page-with-all.html <<
+<!DOCTYPE html>
+<link rel=stylesheet href=/one-style.css><script src=/networkidle.js></script><iframe src=/title.html></iframe>
+<picture><source><img src=/digits/1.png></picture>
+>>
+listen page request
+goto /rrredirect
+request /rrredirect {"navigation": true, "type": "document"}
+request /page-with-all.html {"navigation": true, "type": "document"}
+request /title.html {"navigation": true, "type": "document"}
+request /networkidle.js {"navigation": false, "type": "script"}
+request /one-style.css {"navigation": false, "type": "stylesheet"}
+request /digits/1.png {"navigation": false, "type": "image"}
+eval () => new Promise(done => { new EventSource('/sse').onmessage = () => done(); })
+request /sse {"navigation": false, "type": "eventsource"}
+goto /pptr.png
+request /pptr.png {"navigation": true}
+
+=== NET-10 P1 A request of a script for the address of the page
+# playwright tests/page/page-event-request.spec.ts:247 NE-101 (Apache-2.0)
+goto /empty.html
+wait-request **/empty.html eval () => { const x = new XMLHttpRequest(); x.open('GET', location.href, false); x.send(); }
+request /empty.html {"navigation": false, "type": "xhr"}
+
+=== NET-11 P0 An answer without content
+# playwright tests/page/page-event-request.spec.ts:262 NE-102, NE-103 (Apache-2.0)
+route /204 status=204
+goto /empty.html
+listen page finished failed
+eval () => fetch('/204').then(() => undefined)
+soon-events ["finished /204"]
+forget
+content <a href="{PREFIX}/204">link</a>
+click a
+soon-events ["failed /204 net::ERR_ABORTED"]
+
+=== NET-12 P1 The question before a request to another site is not told of
+# playwright tests/page/page-event-request.spec.ts:316 NE-105 (Apache-2.0)
+route /cors "Access-Control-Allow-Origin: *" "Access-Control-Allow-Methods: GET, POST" "Access-Control-Allow-Headers: *" <<
+Hello there!
+>>
+goto /empty.html
+listen page request
+want "Hello there!" <<
+  () => fetch('{CROSS}/cors', { method: 'POST', body: '', headers: { 'X-Custom-Header': 'test-value' } }).then(r => r.text()).then(t => t.trim())
+>>
+soon-events ["request POST {CROSS}/cors"]
+requests /cors 2
+
+=== NET-13 P1 The last hundred requests
+# playwright tests/page/page-event-request.spec.ts:403 NE-107 (Apache-2.0)
+options history
+goto /title.html
+eval async () => { for (let i = 0; i < 99; i++) await (await fetch('/empty.html?' + i)).text(); }
+soon-history requests ["100", "/title.html", "/empty.html?98"]
+request /empty.html?0 {"status": 200}
+eval async () => { for (let i = 99; i < 199; i++) await (await fetch('/empty.html?' + i)).text(); }
+soon-history requests ["100", "/empty.html?99", "/empty.html?198"]
+
+=== NET-14 P0 Headers of a request, with cookies
+# playwright tests/page/page-network-request.spec.ts:81 NE-006, NE-024, NE-026 (Apache-2.0)
+goto /empty.html
+# To read a cookie takes until it is stored. A navigation does not wait for that.
+want "myCookie=myValue; myOtherCookie=myOtherValue" () => { document.cookie = 'myCookie=myValue'; document.cookie = 'myOtherCookie=myOtherValue'; return document.cookie; }
+goto /empty.html
+request /empty.html {"headers": {"Cookie": null}, "allHeaders": {"Cookie": "myCookie=myValue; myOtherCookie=myOtherValue"}}
+wait-request **/title.html eval <<
+  () => fetch('/title.html', { headers: [['header-a', 'value-a'], ['header-b', 'value-b'], ['header-a', 'value-a-1']] }).then(() => undefined)
+>>
+request /title.html {"headers": {"header-a": "value-a, value-a-1", "header-b": "value-b"}, "allHeaders": {"header-a": "value-a, value-a-1", "header-b": "value-b", "not-there": null}}
+
+=== NET-15 P1 Headers of each answer in a chain of redirects
+# playwright tests/page/page-network-request.spec.ts:433 NE-025 (Apache-2.0)
+route /1.html status=302 "Location: /2.html" "sec-test-header: 1.html"
+route /2.html status=302 "Location: /3.html" "sec-test-header: 2.html"
+route /3.html "sec-test-header: 3.html"
+listen page request
+goto /1.html
+request /1.html {"from": null, "allResponseHeaders": {"sec-test-header": "1.html"}}
+request /2.html {"from": "/1.html", "allResponseHeaders": {"sec-test-header": "2.html"}}
+request /3.html {"from": "/2.html", "allResponseHeaders": {"sec-test-header": "3.html"}}
+
+=== NET-16 P0 Body of a request
+# playwright tests/page/page-network-request.spec.ts:210 NE-011, NE-012, NE-015, NE-016 (Apache-2.0)
+goto /empty.html
+listen page request
+eval () => fetch('/post', { method: 'POST', body: JSON.stringify({ foo: 'bar' }) }).then(() => undefined)
+request /post {"method": "POST", "body": "{\"foo\":\"bar\"}"}
+parse /post
+eval () => fetch('/binary', { method: 'POST', body: new Uint8Array([0, 1, 127, 128, 254, 255]) }).then(() => undefined)
+request /binary {"bytes": [0, 1, 127, 128, 254, 255]}
+eval () => fetch('/none').then(() => undefined)
+request /none {"body": null}
+
+=== NET-17 P1 Bodies of other methods, and text that is not ASCII
+# playwright tests/page/network-post-data.spec.ts:19 NE-108, NE-109, NE-110, NE-111 (Apache-2.0)
+goto /empty.html
+wait-request /title.html eval <<
+  () => fetch('/title.html', { method: 'PUT', body: JSON.stringify('ba\u1e9e'), headers: { 'content-type': '' } }).then(() => undefined)
+>>
+request /title.html {"method": "PUT", "body": "\"ba\u1e9e\""}
+parse /title.html
+wait-request /grid.html eval () => fetch('/grid.html', { method: 'POST', body: '<not a json>' }).then(() => undefined)
+request /grid.html {"body": "<not a json>"}
+fails any parse /grid.html
+
+=== NET-18 P1 Data of a form
+# playwright tests/page/page-network-request.spec.ts:288 NE-017 (Apache-2.0)
+goto /empty.html
+content <form method=POST action=/post><input name=foo value=bar><input type=number name=baz value=123><input type=submit></form>
+wait-request **/post click input[type=submit]
+request /post {"navigation": true, "body": "foo=bar&baz=123"}
+
+=== NET-19 P0 Status and headers of a response
+# playwright tests/page/page-network-response.spec.ts:23 NE-030, NE-042, NE-055 (Apache-2.0)
+route /answer status=404 "foo: bar" "BaZ: bAz"
+goto /answer status=404
+request /answer {"status": 404, "statusText": "Not Found", "ok": false, "http": "HTTP/1.1", "responseHeaders": {"foo": "bar", "baz": "bAz"}, "allResponseHeaders": {"foo": "bar", "baz": "bAz", "none": null}}
+
+=== NET-20 P0 Content of a document
+# playwright tests/page/page-network-response.spec.ts:55 NE-032, NE-038 (Apache-2.0)
+route /simple.json "Content-Type: application/json" body={"foo":"bar"}
+goto /simple.json keep
+request /simple.json {"text": "{\"foo\":\"bar\"}", "json": {"foo": "bar"}}
+goto {CROSS}/simple.json keep
+request {CROSS}/simple.json {"json": {"foo": "bar"}}
+
+=== NET-21 P1 A redirect has no content
+# playwright tests/page/page-network-response.spec.ts:102 NE-036 (Apache-2.0)
+redirect /foo.html /empty.html
+listen page response
+goto /foo.html
+fails any text=redirect request /foo.html {"text": ""}
+
+=== NET-22 P0 Content of a response that takes its time
+# playwright tests/page/page-network-response.spec.ts:114 NE-037 (Apache-2.0)
+goto /empty.html
+route /slow endless body=hello
+listen page finished
+wait-response /slow eval () => { void fetch('/slow'); }
+request /slow {"status": 200}
+events []
+start request /slow {"text": "hello"}
+pending
+goto /title.html
+fails any finish
+
+=== NET-23 P1 Content of an image, and of a script from the cache of the page
+# playwright tests/page/page-network-response.spec.ts:153 NE-039, NE-051, NE-145 (Apache-2.0)
+route /module.js "Content-Type: text/javascript" "Cache-Control: max-age=3600" <<
+export const one = 1;
+>>
+route /module.html <<
+<script type=module src=/module.js></script>
+>>
+repeat 3 <<
+  wait-response **/module.js goto /module.html
+  request /module.js {"text": "export const one = 1;"}
+>>
+route /pixel.gif "Content-Type: image/gif" body=GIF89a
+route /image.html <<
+<img src=/pixel.gif>
+>>
+wait-response **/pixel.gif goto /image.html
+request /pixel.gif {"text": "GIF89a"}
+
+=== NET-24 P0 Content after the page has left
+# playwright tests/page/page-network-response.spec.ts:541 NE-057 (Apache-2.0)
+# saltimbanque has copied it.
+wait-response /title.html goto /title.html
+goto /grid.html
+saltimbanque request /title.html {"status": 200, "text": "<!DOCTYPE html>\n<title>Woof-Woof</title>\n"}
+playwright fails any request /title.html {"text": ""}
+
+=== NET-25 P1 Answers of a service worker
+# playwright tests/page/page-network-response.spec.ts:347 NE-049, tests/page/page-event-request.spec.ts:57 NE-095 (Apache-2.0)
+route /sw.html <<
+<script>
+  navigator.serviceWorker.register('/sw.js');
+  window.activated = new Promise(done => navigator.serviceWorker.oncontrollerchange = () => done());
+</script>
+>>
+route /sw.js "Content-Type: text/javascript" <<
+  self.addEventListener('fetch', event => {
+    const name = event.request.url.split('/').pop();
+    event.respondWith(name === 'error' ? Promise.reject(new Error('error')) : new Response('worker:' + name));
+  });
+  self.addEventListener('activate', event => event.waitUntil(clients.claim()));
+>>
+goto /sw.html
+request /sw.html {"serviceWorker": false}
+eval () => window.activated
+wait-response /foo eval () => fetch('/foo').then(r => r.text()).then(() => undefined)
+request /foo {"serviceWorker": true, "text": "worker:foo"}
+listen page failed
+eval () => fetch('/error').catch(() => undefined)
+request /error {"response": false, "failure": "net::ERR_FAILED"}
+
+=== NET-26 P1 Requests of a service worker itself
+# playwright tests/library/browsercontext-network-event.spec.ts:21 NE-121 (Apache-2.0)
+listen context request
+goto /serviceworkers/fetch/sw.html
+eval () => window.activationPromise.then(() => undefined)
+request /request-from-within-worker.txt {"worker": true, "navigation": false, "status": 404}
+request /serviceworkers/fetch/style.css {"worker": false}
+
+=== NET-27 P0 Requests of all pages of a context
+# playwright tests/library/browsercontext-network-event.spec.ts:21 NE-121, NE-122, NE-123, NE-124, NE-125 (Apache-2.0)
+route /broken.css destroy
+listen context request response finished failed
+goto /empty.html
+soon-events ["first request GET /empty.html", "first response 200 /empty.html", "first finished /empty.html"]
+forget
+popup eval () => { window.open('/title.html'); }
+wait-load load
+soon-events ["other request GET /title.html", "other response 200 /title.html", "other finished /title.html"]
+forget
+eval () => fetch('/broken.css').catch(() => undefined)
+soon-events ["other request GET /broken.css", "other failed /broken.css net::ERR_EMPTY_RESPONSE"]
+
+=== NET-28 P1 The first request of a popup
+# playwright tests/page/page-network-request.spec.ts:494 NE-027 (Apache-2.0)
+content <a target=_blank href="{PREFIX}/empty.html">click me</a>
+listen new request finished
+popup click a
+saltimbanque soon-events ["new page", "new request GET /empty.html", "new finished /empty.html"]
+playwright soon-events ["new page", "new finished /empty.html"]
+
+=== NET-29 P1 A page that has not changed
+# playwright tests/page/page-network-request.spec.ts:517 NE-028 (Apache-2.0)
+route /test.html "Cache-Control: no-cache" "Last-Modified: Fri, 05 Jan 2024 01:56:20 GMT" body=<div>Test</div>
+goto /test.html status=200
+route /test.html status=304 "Cache-Control: no-cache" "Last-Modified: Fri, 05 Jan 2024 01:56:20 GMT"
+reload keep
+request /test.html {"status": 200, "statusText": "OK", "text": "<div>Test</div>"}
+
+=== NET-30 P1 Sizes
+# playwright tests/page/page-network-sizes.spec.ts:25 NE-058, NE-059, NE-060, NE-061, NE-065, NE-067 (Apache-2.0)
+goto /empty.html
+request /empty.html {"responseSize": 0, "responseHeadersLargerThan": 100}
+listen page response
+redirect /foo /bar
+route /bar body=bar
+eval () => fetch('/foo', { method: 'POST', body: '12345' }).then(r => r.text()).then(() => undefined)
+request /foo {"bodySize": 5, "headersLargerThan": 250}
+request /bar {"bodySize": 0, "responseSize": 3, "headersLargerThan": 190}
+repeat status=200,401,404,500 <<
+  route /{status} status={status} body=four
+  eval () => fetch('/{status}', { method: 'POST', body: '12345' }).then(r => r.text()).then(() => undefined)
+  request /{status} {"status": {status}, "bodySize": 5, "responseSize": 4}
+>>
+
+=== NET-31 P1 A failed request has no sizes
+# playwright tests/page/page-network-sizes.spec.ts:138 NE-066 (Apache-2.0)
+route /one-style.css destroy
+listen page failed
+goto /one-style.html
+fails any request /one-style.css {"responseSize": 0}
+
+=== NET-32 P1 Times
+# playwright tests/library/resource-timing.spec.ts:20 NE-131, NE-132, NE-134 (Apache-2.0)
+redirect /foo.html /one-style.html
+listen page response
+goto /foo.html
+request /foo.html {"timing": "connected"}
+request /one-style.html {"timing": "reused"}
+request /one-style.css {"timing": "reused"}
+
+=== NET-33 P1 Address patterns
+# playwright tests/page/page-wait-for-request.spec.ts:21 WA-121, WA-127 (Apache-2.0)
+goto /empty.html
+wait-request regex:/digits\/\d\.png/ eval () => { void fetch('/digits/1.png'); }
+request /digits/1.png {"method": "GET"}
+wait-request /digits/2.png eval () => { void fetch('/digits/1.png'); void fetch('/digits/2.png'); }
+request /digits/2.png {"method": "GET"}
+
+=== NET-34 P1 A page that closes ends what waits for a response
+# playwright tests/library/browsercontext-network-event.spec.ts:148 NE-127 (Apache-2.0)
+goto /empty.html
+route /slow endless body=hello
+wait-response /slow eval () => { void fetch('/slow'); }
+start request /slow {"finished": true}
+pending
+close context
+fails closed finish
+
+=== NET-35 P1 Content of a document that gets a new process
+# playwright tests/page/page-event-request.spec.ts:181 NE-099 (Apache-2.0)
+route /alone.html "Cross-Origin-Opener-Policy: same-origin" body=<div>Hello</div>
+goto /empty.html
+goto /alone.html keep
+request /alone.html {"text": "<div>Hello</div>", "failure": "", "finished": true}
+
+=== NET-36 P1 A request that has no answer yet
+# playwright tests/page/page-network-response.spec.ts:469 NE-053, NE-054 (Apache-2.0)
+goto /empty.html
+request /empty.html {"answered": true}
+route /slow stall
+wait-request /slow eval () => { void fetch('/slow'); }
+requested /slow
+request /slow {"answered": false}
+wait-response /slow release /slow
+request /slow {"answered": true, "status": 200}
+
+=== NET-37 P1 A service worker that answers for documents
+# playwright tests/page/page-event-request.spec.ts:122 NE-097 (Apache-2.0)
+route /stub/sw.html <<
+<script>
+  window.activated = new Promise(done => navigator.serviceWorker.oncontrollerchange = () => done());
+  navigator.serviceWorker.register('/stub/sw.js');
+</script>
+>>
+route /stub/sw.js "Content-Type: text/javascript" <<
+  self.addEventListener('fetch', event => event.respondWith(event.request.url.includes('error')
+    ? Promise.reject(new Error('uh oh'))
+    : new Response('<title>from the worker</title>', { headers: { 'Content-Type': 'text/html' } })));
+  self.addEventListener('activate', event => event.waitUntil(clients.claim()));
+>>
+goto /stub/sw.html
+eval () => window.activated
+reload keep status=200 at={PREFIX}/stub/sw.html
+title "from the worker"
+request /stub/sw.html {"serviceWorker": true, "text": "<title>from the worker</title>"}
+listen page failed
+eval () => { location.href = '/stub/error.html'; }
+request /stub/error.html {"navigation": true, "response": false, "failure": "net::ERR_FAILED"}
+
+=== NET-38 P0 Content of a request of an iframe in its own process
+# playwright tests/library/chromium/oopif.spec.ts:394 OO-026 (Apache-2.0)
+options args=--site-per-process
+goto /empty.html
+wait-response **/grid.html eval <<
+  () => { document.body.append(Object.assign(document.createElement('iframe'), { src: '{CROSS}/grid.html', id: 'other' })); }
+>>
+request {CROSS}/grid.html {"navigation": true, "status": 200, "finished": true}
+wait-response **/file-to-upload.txt eval-on frameLocator("#other").locator("body") () => { void fetch('/file-to-upload.txt').then(r => r.text()); }
+request {CROSS}/file-to-upload.txt {"text": "contents of the file"}

@@ -1,0 +1,9 @@
+<!doctype html>
+<title>3000 rows</title>
+<p id="chosen" style="position: fixed; right: 0">nothing</p>
+<ol id="rows"></ol>
+<script>
+	rows.innerHTML = Array.from({ length: 3000 }, (_, i) => `<li>Text of the row <button>Row ${i}</button></li>`).join('');
+	window.events = { rows: [] };
+	rows.onclick = e => { events.rows.push(e.target.textContent); if (e.target.matches('button')) chosen.textContent = 'chosen: ' + e.target.textContent.slice(4); };
+</script>

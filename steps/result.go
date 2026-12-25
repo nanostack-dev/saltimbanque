@@ -1,0 +1,121 @@
+package steps
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+
+	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/redact"
+)
+
+// Status is the state of a step or of a whole run.
+type Status string
+
+// Statuses. A run is passed or failed. Running appears only in Options.OnStep.
+const (
+	Passed  Status = "passed"
+	Failed  Status = "failed"
+	Skipped Status = "skipped" // an optional click whose element did not appear
+	NotRun  Status = "not_run" // an earlier step failed
+	Running Status = "running"
+)
+
+// Result tells what a run did. No text in it holds a secret: secrets print ***. It
+// keeps 50 pages, dialogs, downloads and warnings, and the last step has a warning with
+// the number of the others. Long texts are cut, but not the saved values.
+type Result struct {
+	Name       string           `json:"name,omitempty"`
+	Status     Status           `json:"status"`
+	DurationMS int64            `json:"duration_ms"`
+	Steps      []StepResult     `json:"steps"`
+	Values     map[string]Value `json:"values,omitempty"` // saved by read, by save_as name
+
+	Screenshots []Picture    `json:"screenshots,omitempty"`
+	Pages       []OpenedPage `json:"pages,omitempty"`   // pages that opened during the run
+	Dialogs     []Dialog     `json:"dialogs,omitempty"` // dialogs that no step declared
+	Downloads   []Download   `json:"downloads,omitempty"`
+}
+
+// StepResult is the outcome of one step.
+type StepResult struct {
+	Index      int      `json:"index"` // from 0
+	Name       string   `json:"name,omitempty"`
+	Verb       Verb     `json:"verb"`
+	Target     string   `json:"target,omitempty"`
+	Secret     bool     `json:"secret,omitempty"` // the step typed a secret
+	Status     Status   `json:"status"`
+	DurationMS int64    `json:"duration_ms"`
+	Error      string   `json:"error,omitempty"`
+	Warnings   []string `json:"warnings,omitempty"`
+}
+
+// Value is a text that a read step saved. A secret prints as *** everywhere;
+// only Reveal returns it.
+type Value struct {
+	text   string
+	secret bool
+}
+
+// Reveal returns the text, also when it is a secret.
+func (v Value) Reveal() string { return v.text }
+
+// Secret reports whether the value must stay out of reports.
+func (v Value) Secret() bool { return v.secret }
+
+// String returns the text, or *** for a secret.
+func (v Value) String() string {
+	if v.secret {
+		return redact.Mark
+	}
+	return v.text
+}
+
+// Format keeps every verb of package fmt, such as %#v, from printing a secret.
+func (v Value) Format(f fmt.State, verb rune) {
+	_, _ = fmt.Fprintf(f, fmt.FormatString(f, verb), v.String())
+}
+
+// LogValue implements slog.LogValuer.
+func (v Value) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+// MarshalJSON writes the text and whether it is a secret.
+func (v Value) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Text   string `json:"text"`
+		Secret bool   `json:"secret,omitempty"`
+	}{v.String(), v.secret})
+}
+
+// Picture is a screenshot.
+type Picture struct {
+	Step      int    `json:"step"`
+	Name      string `json:"name"` // "failure" for the picture taken when a step fails
+	MediaType string `json:"media_type"`
+	Bytes     []byte `json:"bytes"`
+}
+
+// OpenedPage is a tab or popup that opened during the run.
+type OpenedPage struct {
+	Step int                `json:"step"`
+	Name string             `json:"name,omitempty"` // empty when no step declared it with opens
+	URL  string             `json:"url"`
+	Page *saltimbanque.Page `json:"-"`
+}
+
+// Dialog is a dialog that no step declared.
+type Dialog struct {
+	Step    int    `json:"step"`
+	Type    string `json:"type"` // alert, confirm, prompt or beforeunload
+	Message string `json:"message"`
+	Answer  string `json:"answer"` // accepted or dismissed
+}
+
+// Download is a file that a click downloaded.
+type Download struct {
+	Step  int    `json:"step"`
+	Name  string `json:"name"` // the name given by downloads
+	File  string `json:"file"` // the name that the page proposed
+	URL   string `json:"url"`
+	Bytes int64  `json:"bytes"`
+}

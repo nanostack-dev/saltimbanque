@@ -1,0 +1,146 @@
+=== SCR-01 P0 Page scroll-behavior: smooth does not make the click miss
+# playwright tests/page/page-click.spec.ts:315 CL-027 (Apache-2.0)
+goto /input/scrollable.html
+eval document.head.appendChild(document.createElement('style')).textContent = 'html { scroll-behavior: smooth; }'
+repeat 5 <<
+  click #button-80
+  want "clicked" document.querySelector('#button-80').textContent
+  click #button-20
+  want "clicked" document.querySelector('#button-20').textContent
+>>
+
+=== SCR-02 P0 Target under a fixed header: change the scroll alignment on retry
+# playwright tests/page/page-click.spec.ts:427 CL-036 (Apache-2.0)
+options viewport=500x240
+content <<
+  <style>
+    * { padding: 0; margin: 0; }
+    li { height: 80px; border: 1px solid black; }
+    ol { padding-top: 160px; }
+    div.fixed { position: fixed; z-index: 1001; width: 100%; background: red; height: 160px; }
+  </style>
+  <div class=fixed></div>
+  <ol>
+    <li>hi1</li><li>hi2</li><li>hi3</li><li>hi4</li><li>hi5</li><li>hi6</li><li>hi7</li><li>hi8</li>
+    <li id=target onclick="window.__clicked = true">hi9</li>
+    <li>hi10</li><li>hi11</li><li>hi12</li><li>hi13</li><li id=li14>hi14</li>
+  </ol>
+>>
+eval document.querySelector('#li14').scrollIntoView()
+click #target
+want true window.__clicked
+
+=== SCR-03 P0 Absolute header over an inner scroller
+# playwright tests/page/page-click.spec.ts:464 CL-037 (Apache-2.0)
+options viewport=500x240
+content <<
+  <style>
+    * { padding: 0; margin: 0; }
+    li { height: 80px; border: 1px solid black; }
+    ol { height: 100vh; overflow: scroll; padding-top: 160px; }
+    body { position: relative; }
+    div.fixed { position: absolute; top: 0; z-index: 1001; width: 100%; background: red; height: 160px; }
+  </style>
+  <ol>
+    <li>hi1</li><li>hi2</li><li>hi3</li><li>hi4</li><li>hi5</li><li>hi6</li><li>hi7</li><li>hi8</li>
+    <li id=target onclick="window.__clicked = true">hi9</li>
+    <li>hi10</li><li>hi11</li><li>hi12</li><li>hi13</li><li id=li14>hi14</li>
+  </ol>
+  <div class=fixed>Overlay</div>
+>>
+eval document.querySelector('ol').scrollTo({ top: document.querySelector('#target').offsetTop, behavior: 'instant' })
+click #target
+want true window.__clicked
+
+=== SCR-04 P0 Impossible target: at least 3 scroll positions are tried before the timeout
+# playwright tests/page/page-click-timeout-4.spec.ts:52 CL-122 (Apache-2.0)
+options viewport=500x240
+content <<
+  <style>
+    * { padding: 0; margin: 0; }
+    li { height: 80px; border: 1px solid black; }
+    ol { padding-top: 160px; }
+    div.fixed { position: fixed; z-index: 1001; width: 100%; background: rgba(255, 0, 0, 0.2); height: 2000px; }
+  </style>
+  <div class=fixed></div>
+  <ol>
+    <li>hi1</li><li>hi2</li><li>hi3</li><li>hi4</li><li>hi5</li><li>hi6</li><li>hi7</li><li>hi8</li>
+    <li id=target onclick="window.__clicked = true">hi9</li>
+    <li>hi10</li><li>hi11</li><li>hi12</li><li>hi13</li><li id=li14>hi14</li>
+  </ol>
+  <script>
+    window.scrollTops = [];
+    window.addEventListener('scroll', () => window.scrollTops.push(window.scrollY));
+  </script>
+>>
+eval document.querySelector('#li14').scrollIntoView()
+fails covered,timeout text='<div class="fixed">' click #target timeout=3500ms
+want null window.__clicked
+want true new Set(scrollTops).size > 2
+
+=== SCR-05 P1 Retry scrolls are instant even on a smooth page
+# playwright tests/page/page-click-scroll.spec.ts:160 CL-105 (Apache-2.0)
+content <<
+  <style>
+    html { scroll-behavior: smooth; }
+    body { margin: 0; }
+    .spacer { height: 2000px; }
+    #header { position: fixed; top: 0; left: 0; right: 0; bottom: 50px; background: rgba(0, 0, 0, 0.1); }
+    button { height: 30px; }
+  </style>
+  <div id="header"></div>
+  <div class="spacer"></div>
+  <button onclick="window.clicked = true">Target</button>
+  <div class="spacer"></div>
+  <script>
+    window.scrolls = [];
+    addEventListener('scroll', () => window.scrolls.push(window.scrollY));
+  </script>
+>>
+click button
+want true window.clicked
+want true scrolls.length <= 2
+
+=== SCR-06 P1 Inline <span> target far below
+# playwright tests/page/page-click-scroll.spec.ts:86 CL-099 (Apache-2.0)
+content <div id=big style="height: 10000px;"></div> <span id=small>foo</span>
+scroll #small
+want true scrollY > 9000
+
+=== SCR-07 P0 Cross-origin iframe far below: scroll the parent page too
+# playwright tests/page/page-click-scroll.spec.ts:97 CL-100 (Apache-2.0)
+goto /empty.html
+content <div id=big style="height: 10000px;"></div> <iframe src='{CROSS}/input/button.html'></iframe>
+click frameLocator("iframe").getByRole("button") timeout=5s
+want-on frameLocator("iframe").getByRole("button") "Clicked" () => result
+
+=== SCR-08 P1 Sticky header, small viewport
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1143 (MIT)
+options viewport=400x400
+goto /cypress/sticky-header.html
+click p
+fill 'input[type="text"]' "typed"
+value 'input[type="text"]' "typed"
+check #vehicle1
+checked #vehicle1 true
+
+=== SCR-09 P1 Table cell under fixed and sticky headers
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1606 (MIT)
+options viewport=400x400
+goto /cypress/issue-565.html
+eval <<
+  () => {
+    scrollTo(0, document.documentElement.scrollHeight);
+    document.addEventListener('click', e => window.hit = e.target === document.querySelector('td'), true);
+  }
+>>
+click locator("td").first()
+want true window.hit
+
+=== SCR-10 P0 Focusable ancestor (form tabindex=0) scrolls on focus between mousedown and click
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1613 (MIT)
+goto /cypress/issue-8279.html
+eval document.getElementById('clickme').addEventListener('click', () => window.done = scrollY)
+click #clickme
+want true window.done > 0
+page-errors []

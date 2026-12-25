@@ -1,0 +1,184 @@
+=== DLG-01 P0 Alert event
+# playwright tests/page/page-dialog.spec.ts:22 DI-001 (Apache-2.0)
+goto /empty.html
+dialog accept
+eval alert('yo')
+dialogs ["alert: yo"]
+
+=== DLG-02 P0 Prompt accepted with text
+# playwright tests/page/page-dialog.spec.ts:65 DI-005 (Apache-2.0)
+goto /empty.html
+dialog accept "answer!"
+want "answer!" prompt('question?', 'yes.')
+dialog dismiss
+want null prompt('question?', 'yes.')
+want false confirm('sure?')
+dialog accept
+want true confirm('sure?')
+dialogs ["prompt: question? [yes.]", "prompt: question? [yes.]", "confirm: sure?", "confirm: sure?"]
+
+=== DLG-03 P0 No listener: dismiss the dialog, and the click ends
+# playwright tests/page/page-dialog.spec.ts:147 DI-013 (Apache-2.0)
+content <div onclick="window.alert(123); window._clicked=true">Click me</div>
+click div
+want true window._clicked
+content <div onclick="window._answer=window.prompt('name?'); window._clicked=2">Click me</div>
+click div
+want [2, null] [window._clicked, window._answer]
+
+=== DLG-04 P0 Listener that does not answer: the click times out, no deadlock
+# playwright tests/page/page-click-react.spec.ts:24 CL-106 (Apache-2.0)
+dialog hold
+content <div onclick='window.alert(123)'>Click me</div>
+fails timeout click div timeout=1500ms
+dialogs ["alert: 123"]
+dialog release
+want 1 1
+
+=== DLG-05 P0 Close of the browser ignores beforeunload
+# playwright tests/library/beforeunload.spec.ts:20 BU-001 (Apache-2.0)
+options own
+goto /beforeunload.html
+click body
+dialog accept
+close browser
+dialogs []
+
+=== DLG-06 P1 Dismissed beforeunload does not block the next steps
+# playwright tests/library/beforeunload.spec.ts:92 BU-007 (Apache-2.0)
+goto /beforeunload.html
+click body
+dialog dismiss
+eval () => location.reload()
+soon-dialogs ["beforeunload: "]
+want 2 1 + 1
+click body timeout=5s
+
+=== POP-01 P0 Click on target=_blank
+# playwright tests/page/page-event-popup.spec.ts:115 PO-010 (Apache-2.0)
+goto /empty.html
+content <a target=_blank rel="opener" href="/one-style.html">yo</a>
+popup click a
+wait-load load
+url {PREFIX}/one-style.html
+want true !!window.opener
+tab 0
+want false !!window.opener
+
+=== POP-02 P0 Alert from a new popup
+# playwright tests/page/page-event-popup.spec.ts:61 PO-005 (Apache-2.0)
+goto /empty.html
+listen context dialog
+popup eval () => { window.open('').alert('hello'); }
+soon-events ["other dialog alert hello"]
+want true !!window.opener
+tab 0
+want 1 1
+
+=== UPL-01 P0 File from disk
+# playwright tests/page/page-set-input-files.spec.ts:24 IF-001 (Apache-2.0)
+goto /input/fileupload.html
+upload input[type=file] path=file-to-upload.txt
+want-on input[type=file] "file-to-upload.txt" e => e.files[0].name
+want-on input[type=file] "contents of the file" e => e.files[0].text()
+
+=== UPL-02 P0 input then change fire
+# playwright tests/page/page-set-input-files.spec.ts:368 IF-018 (Apache-2.0)
+content <<
+  <input id=input type=file>
+  <script>
+    window.events = [];
+    for (const type of ['input', 'change'])
+      input.addEventListener(type, e => events.push(e.type));
+  </script>
+>>
+upload input path=file-to-upload.txt
+want ["input", "change"] events
+upload input path=pptr.png
+want ["input", "change", "input", "change"] events
+
+=== UPL-03 P0 File from memory
+# playwright tests/page/page-set-input-files.spec.ts:289 IF-014 (Apache-2.0)
+content <input type=file>
+upload input name=test.txt mime=text/plain body="this is a test"
+want-on input 1 e => e.files.length
+want-on input ["test.txt", "text/plain", "this is a test"] async e => [e.files[0].name, e.files[0].type, await e.files[0].text()]
+upload input
+want-on input 0 e => e.files.length
+
+=== UPL-04 P1 lastModified
+# playwright tests/page/page-set-input-files.spec.ts:441 IF-021 (Apache-2.0)
+# The runner sets the time of files from disk to 2020-01-02T03:04:05Z.
+content <input type=file multiple>
+upload input path=file-to-upload.txt path=file-to-upload-2.txt
+want-on input ["file-to-upload.txt", "file-to-upload-2.txt"] e => [...e.files].map(f => f.name)
+want-on input [true, true] e => [...e.files].map(f => Math.abs(f.lastModified - 1577934245000) <= 1000)
+
+=== DWL-01 P0 Goto that becomes a download
+# playwright tests/library/download.spec.ts:54 DO-001 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world"
+download fails navigation goto /download
+downloaded url={PREFIX}/download body="Hello world"
+url about:blank
+
+=== DWL-02 P0 Click on <a download> uses its name
+# playwright tests/library/download.spec.ts:136 DO-006 (Apache-2.0)
+goto /empty.html
+content <a href="{PREFIX}/digits/0.png" download="foo.zip">download</a>
+download click a
+downloaded name=foo.zip
+
+=== DWL-03 P0 Download in a target=_blank tab
+# playwright tests/library/download.spec.ts:316 DO-017 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world"
+content <a target=_blank href="{PREFIX}/download">download</a>
+download click a
+downloaded body="Hello world"
+
+=== DWL-04 P0 Close during a stalled download
+# playwright tests/library/download.spec.ts:438 DO-024 (Apache-2.0)
+route /stalled "Content-Type: application/octet-stream" "Content-Disposition: attachment; filename=file.txt" body="Hello world" endless
+goto /empty.html
+content <a href="{PREFIX}/stalled" download="file.txt">click me</a>
+download click a
+start fails closed downloaded body="Hello world"
+pending
+close context
+finish 5s
+
+=== NET-05 P1 Unhandled rejection is a page error
+# playwright tests/page/page-event-pageerror.spec.ts:196 ER-010 (Apache-2.0)
+content <script>Promise.reject(new Error('sad :('));</script>
+soon-page-errors "sad :("
+
+=== NET-06 P1 Service worker origin: back after a cross-process goto
+# playwright tests/page/page-goto.spec.ts:789 NA-051 (Apache-2.0)
+goto /serviceworkers/fetch/sw.html
+eval () => window.activationPromise.then(() => undefined)
+goto /serviceworkers/fetch/sw.html
+soon true !!navigator.serviceWorker.controller
+eval <<
+  () => new Promise((resolve, reject) => {
+    const open = indexedDB.open('roundtrip', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('items');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('items', 'readwrite');
+      tx.objectStore('items').put('value', 'name');
+      tx.oncomplete = () => resolve();
+    };
+  })
+>>
+goto {CROSS}/empty.html
+back
+soon true !!navigator.serviceWorker.controller
+want "value" <<
+  () => new Promise((resolve, reject) => {
+    const open = indexedDB.open('roundtrip', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction('items').objectStore('items').get('name');
+      get.onsuccess = () => resolve(get.result);
+    };
+  })
+>>

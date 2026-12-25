@@ -1,0 +1,66 @@
+=== VIS-01 P0 Base cases; page shadows a DOM API (<input name="checkVisibility"> in a form)
+# playwright tests/page/locator-is-visible.spec.ts:20 LO-115 (Apache-2.0)
+content <div>Hi</div><span></span><form><input name="checkVisibility"></form>
+visible div true
+hidden div false
+visible span false
+hidden span true
+visible no-such-element false
+hidden no-such-element true
+visible form true
+
+=== VIS-02 P0 opacity:0 is visible
+# playwright tests/page/locator-is-visible.spec.ts:41 LO-116 (Apache-2.0)
+content <div style="opacity:0">Hi</div>
+expect div visible
+visible div true
+content <div style="position:absolute; left:-1000px">Hi</div>
+visible div true
+
+=== VIS-03 P0 Content of a closed <details>
+# playwright tests/page/locator-is-visible.spec.ts:51 LO-118 (Apache-2.0)
+content <<
+  <details>
+    <summary>click to open</summary>
+    <ul><li>hidden item 1</li><li>hidden item 2</li><li>hidden item 3</li></ul>
+  </details>
+>>
+expect ul hidden
+visible ul false
+
+=== VIS-04 P0 Light child without a slot
+# playwright tests/page/locator-is-visible.spec.ts:80 LO-120 (Apache-2.0)
+content <<
+  <div id=unslotted><span>hidden 1</span><div><span>hidden 2</span></div></div>
+  <div id=slotted><span>visible</span></div>
+  <script>
+    unslotted.attachShadow({ mode: 'open' }).innerHTML = 'nothing to see here';
+    slotted.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+  </script>
+>>
+expect locator("span", {hasText: "hidden 1"}) hidden
+expect locator("span", {hasText: "hidden 2"}) hidden
+expect locator("span", {hasText: "visible"}) visible
+
+=== VIS-05 P1 display:contents: visible when a text node or a child has a box
+# playwright tests/page/selectors-misc.spec.ts:353 SE-147 (Apache-2.0)
+content <div><p style="display:contents">DISPLAY CONTENTS</p></div>
+waitfor getByText("DISPLAY CONTENTS", {exact: true}) visible
+content <div><article style="display:contents"><div>DISPLAY CONTENTS</div></article></div>
+waitfor article visible
+content <div><article style="display:contents"><div style="display:contents">DISPLAY CONTENTS</div></article></div>
+waitfor article visible
+content <div><article style="display:contents"><div></div>DISPLAY CONTENTS<span></span></article></div>
+waitfor article visible
+content <div><article style="display:contents"><div></div></article></div>
+waitfor article hidden
+
+=== VIS-06 P1 Table of 254 labelled elements in 5 files, cy-expect or cy-modern-expect on each
+# cypress packages/driver/cypress/e2e/dom/visibility.cy.ts:322 (MIT)
+# Expected values are cy-expect or cy-modern-expect of each element. The
+# exceptions are the elements for which Playwright and Cypress disagree.
+visibility-table /cypress/visibility/basic-css-properties.html ["Hidden by opacity: 0", "Parent hidden by opacity: 0", "Child of opacity: 0 parent"]
+visibility-table /cypress/visibility/form-elements.html []
+visibility-table /cypress/visibility/overflow.html ["Position fixed element outside of viewport"]
+visibility-table /cypress/visibility/positioning.html ["Fixed positioned element off screen", "Parent with pointer-events none containing fixed child", "Fixed child under pointer-events none parent covered by another"]
+visibility-table /cypress/visibility/transforms.html ["Child with width 0 + transform + overflow hidden", "Child with width 0 + transform + overflow-x hidden", "Child with width 0 + transform + overflow-y hidden"]

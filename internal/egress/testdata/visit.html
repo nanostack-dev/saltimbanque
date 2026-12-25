@@ -1,0 +1,56 @@
+<!doctype html>
+<title>visit</title>
+<body>
+<script>
+const get = async (url, init) => {
+  try {
+    const r = await fetch(url, init);
+    return r.type === 'opaque' ? 'opaque' : r.status + ' ' + await r.text();
+  } catch { return 'failed'; }
+};
+const socket = url => new Promise(done => {
+  const ws = new WebSocket(url);
+  ws.onopen = () => ws.send('ping');
+  ws.onmessage = e => { done(e.data); ws.close(); };
+  ws.onerror = () => done('failed');
+});
+const frame = url => new Promise(done => {
+  const f = document.createElement('iframe');
+  f.onload = () => done(f.contentDocument ? f.contentDocument.body.innerText : 'no access');
+  f.src = url;
+  document.body.append(f);
+});
+const stream = async () => {
+  const reader = (await fetch('/stream')).body.getReader(), parts = [];
+  for (let r; !(r = await reader.read()).done;) parts.push(new TextDecoder().decode(r.value));
+  return parts.join('|');
+};
+const worker = () => new Promise(done => { new Worker('/worker.js').onmessage = e => done(e.data); });
+const checks = {
+  'fetch': get('/hello'),
+  'fetch https': get('https://a.test/hello'),
+  'fetch other site': get('http://b.test/hello'),
+  'fetch loopback': get('http://127.0.0.1:7777/hello'),
+  'fetch localhost': get('http://localhost:7777/hello'),
+  'fetch blocked': get('http://blocked.fetch/'),
+  'fetch blocked https': get('https://blocked.fetch/'),
+  'fetch redirect to blocked': get('/to/blocked.redirect'),
+  'fetch down': get('http://down.test/', {mode: 'no-cors'}),
+  'fetch opaque blocked': get('http://blocked.fetch/', {mode: 'no-cors'}),
+  'upload': get('/upload', {method: 'POST', body: new Uint8Array(6e6)}),
+  'stream': stream(),
+  'websocket': socket('ws://a.test/ws'),
+  'websocket secure': socket('wss://a.test/ws'),
+  'websocket blocked': socket('ws://blocked.ws/'),
+  'iframe': frame('/hello'),
+  'iframe redirect to blocked': frame('/to/blocked.frame'),
+  'worker': worker(),
+};
+(async () => {
+  const saw = {};
+  for (const name in checks) {
+    saw[name] = await Promise.race([checks[name], new Promise(done => setTimeout(done, 15000, 'too late'))]);
+  }
+  await fetch('/report', {method: 'POST', body: JSON.stringify(saw)});
+})();
+</script>

@@ -1,0 +1,616 @@
+=== BTP-01 P0 The page re-renders the pressed node on mousedown: Chromium sends no click because the pressed node is gone
+# saltimbanque, measured on Playwright 1.66.1
+# One press. Chromium sends no click, because the pressed node is gone.
+content <<
+  <button id=b><span id=s1>foo</span></button>
+  <script>
+    window.events = [];
+    for (const type of ['mousedown', 'mouseup', 'click'])
+      b.addEventListener(type, () => events.push(type));
+    b.addEventListener('mousedown', () => { b.innerHTML = '<span id=s2>foo</span>'; });
+  </script>
+>>
+click #b
+want ["mousedown", "mouseup"] events
+
+=== BTP-02 P0 The whole button is replaced on mousedown
+# saltimbanque, measured on Playwright 1.66.1
+content <<
+  <div id=r><button id=b>go</button></div>
+  <script>
+    window.presses = 0;
+    r.onmousedown = () => { presses++; r.innerHTML = '<button id=b2>go</button>'; };
+  </script>
+>>
+click button
+want 1 presses
+
+=== BTP-03 P0 Button disables itself on hover
+# saltimbanque, measured on Playwright 1.66.1
+# The page may see one press at most, and a success must not be claimed twice.
+content <<
+  <button id=b>x</button>
+  <script>
+    window.presses = 0;
+    b.onpointerover = () => { b.disabled = true; };
+    b.onpointerdown = () => presses++;
+  </script>
+>>
+maybe notready,timeout click #b timeout=1500ms
+want true presses <= 1
+
+=== BTP-04 P0 Layout shift on blur: validation text pushes the button away between mousedown and mouseup
+# saltimbanque, measured on Playwright 1.66.1
+content <<
+  <input id=i onblur="r.style.marginTop='80px'"><div id=r><button id=b>go</button></div>
+  <script>
+    window.presses = 0;
+    window.clicks = 0;
+    b.onmousedown = () => presses++;
+    b.onclick = () => clicks++;
+    i.focus();
+  </script>
+>>
+click button
+want 1 presses
+playwright want 0 clicks
+saltimbanque want 1 clicks
+
+=== BTP-05 P0 Element that moves away on mouseenter and back on mouseleave
+# saltimbanque, measured on Playwright 1.66.1
+# The square jumps away when the pointer enters and back when it leaves. On a busy
+# machine it can still be away when the next try comes, and then the press lands on it.
+goto /cypress/issue-2956.html
+eval () => { window.stray = []; for (const type of ['pointerdown', 'mousedown', 'click']) document.addEventListener(type, e => stray.push(type + ' ' + (e.target.id || e.target.localName))); }
+playwright click #sq6 timeout=2s
+playwright want ["pointerdown body", "mousedown body", "click body"] stray
+saltimbanque maybe timeout click #sq6 timeout=2s
+saltimbanque want true () => ['', 'pointerdown sq6,mousedown sq6,click sq6'].includes(String(stray))
+
+=== BTP-06 P0 Value that the browser rejects
+# saltimbanque, measured on Playwright 1.66.1
+repeat field=datetime-local/1959-09-13,date/2020-13-40 <<
+  content <input type={field.0}>
+  playwright maybe invalid fill input "{field.1}" timeout=2s
+  saltimbanque fails notapplied|invalid fill input "{field.1}" timeout=2s
+  value input ""
+>>
+
+=== EXT-01 P0 A menu that opens on pointerdown is not pressed twice
+# saltimbanque, no upstream test. Radix menus work like this.
+content <<
+  <button id=b>menu</button><div id=m hidden>items</div>
+  <script>
+    window.toggles = 0;
+    b.addEventListener('pointerdown', e => {
+      toggles++;
+      m.hidden = !m.hidden;
+      document.body.style.pointerEvents = m.hidden ? '' : 'none';
+      if (!m.hidden)
+        e.preventDefault();
+    });
+  </script>
+>>
+click #b
+want [1, false] [toggles, m.hidden]
+
+=== EXT-02 P0 A trigger that moves when it toggles on mousedown is not pressed twice
+# saltimbanque, no upstream test
+content <<
+  <button id=b>menu</button>
+  <script>
+    window.toggles = 0;
+    b.addEventListener('mousedown', () => { toggles++; b.style.marginLeft = '300px'; });
+  </script>
+>>
+click #b
+want 1 toggles
+
+=== EXT-03 P0 Click inside a scaled cross-site iframe
+# saltimbanque, no upstream test. Playwright 1.66.1 clicks the parent page and reports success.
+options args=--site-per-process
+route /inner.html body="<body style='margin:0'><button id=s style='position:absolute;left:300px;top:200px;width:20px;height:20px;padding:0;border:0' onclick='window.c=[event.clientX,event.clientY]'></button>"
+route /outer.html body="<body style='margin:0' onclick='window.stray=true'><div style='height:600px'><iframe style='border:0;width:400px;height:300px;transform:scale(.5);transform-origin:0 0' src='{CROSS}/inner.html'></iframe></div>"
+goto /outer.html
+click frameLocator("iframe").locator("#s")
+playwright want true window.stray
+playwright want-on frameLocator("iframe").locator("#s") null () => window.c
+saltimbanque want null window.stray
+saltimbanque want-on frameLocator("iframe").locator("#s") [310, 210] () => window.c
+
+=== EXT-04 P0 Click a small target in a cross-site iframe with border and padding
+# saltimbanque, no upstream test. Playwright 1.66.1 misses it and times out.
+options args=--site-per-process
+route /inner.html body="<body style='margin:0'><button id=s style='position:absolute;left:100px;top:50px;width:10px;height:10px;padding:0;border:0' onclick='window.c=[event.clientX,event.clientY]'></button>"
+repeat padding=0,30 <<
+  route /outer.html body="<body style='margin:0'><iframe style='border:20px solid red;padding:{padding}px;width:300px;height:200px;margin:50px' src='{CROSS}/inner.html'></iframe>"
+  goto /outer.html
+  playwright fails covered,timeout click frameLocator("iframe").locator("#s") timeout=1s
+  saltimbanque click frameLocator("iframe").locator("#s")
+  saltimbanque want-on frameLocator("iframe").locator("#s") [105, 55] () => window.c
+>>
+
+=== EXT-05 P0 Click inside a scaled same-site iframe
+# saltimbanque, no upstream test
+route /inner.html body="<body style='margin:0'><button id=s style='position:absolute;left:300px;top:200px;width:20px;height:20px;padding:0;border:0' onclick='window.c=[event.clientX,event.clientY]'></button>"
+route /outer.html body="<body style='margin:0'><iframe style='border:0;width:400px;height:300px;transform:scale(.5);transform-origin:0 0' src='/inner.html'></iframe>"
+goto /outer.html
+click frameLocator("iframe").locator("#s")
+want-on frameLocator("iframe").locator("#s") [310, 210] () => window.c
+
+=== EXT-06 P0 Fill behind a modal dialog types nothing anywhere
+# saltimbanque, no upstream test. Playwright 1.66.1 types the text into the dialog.
+content <input id=bg><dialog id=d><input id=inn></dialog><script>d.showModal(); inn.focus();</script>
+playwright fill #bg "secret"
+playwright want ["", "secret"] [bg.value, inn.value]
+saltimbanque fails notready,timeout fill #bg "secret" timeout=1s
+saltimbanque want ["", ""] [bg.value, inn.value]
+saltimbanque eval d.close()
+saltimbanque fill #bg "secret"
+saltimbanque want ["secret", ""] [bg.value, inn.value]
+
+=== EXT-07 P0 Fill an input that is slotted into an inert wrapper
+# saltimbanque, no upstream test. Playwright 1.66.1 types the text into the focused field.
+content <<
+  <div id=h><input id=bg></div><input id=out>
+  <script>
+    h.attachShadow({ mode: 'open' }).innerHTML = '<div inert><slot></slot></div>';
+    out.focus();
+  </script>
+>>
+playwright fill #bg "secret"
+playwright want ["", "secret"] [bg.value, out.value]
+saltimbanque fails notready,timeout fill #bg "secret" timeout=1s
+saltimbanque want ["", ""] [bg.value, out.value]
+
+=== EXT-08 P0 Press and type behind a modal dialog
+# saltimbanque, no upstream test. Playwright 1.66.1 sends the key to the dialog.
+content <input id=bg><dialog id=d><input id=inn></dialog><script>d.showModal(); inn.focus();</script>
+playwright press #bg x
+playwright want ["", "x"] [bg.value, inn.value]
+saltimbanque fails notready,timeout press #bg x timeout=1s
+saltimbanque fails notready,timeout type #bg "xyz" timeout=1s
+saltimbanque want ["", ""] [bg.value, inn.value]
+
+=== EXT-09 P0 Upload to an input that is not a file input
+# saltimbanque, no upstream test. Playwright 1.66.1 reports success.
+content <input id=i type=text>
+playwright upload #i name=a.txt mime=text/plain body=hi timeout=1s
+saltimbanque fails invalid upload #i name=a.txt mime=text/plain body=hi timeout=1s
+want null i.files
+
+=== EXT-10 P1 Upload to a disabled file input
+# saltimbanque, no upstream test. Playwright 1.66.1 sets the files.
+content <input id=i type=file disabled>
+playwright upload #i name=a.txt mime=text/plain body=hi timeout=1s
+saltimbanque fails notready upload #i name=a.txt mime=text/plain body=hi timeout=1s
+saltimbanque want 0 i.files.length
+
+=== EXT-11 P0 Goto works right after a refused goto
+# saltimbanque, no upstream test. The late error page breaks the next goto of Playwright 1.66.1.
+repeat 3 <<
+  fails navigation goto http://localhost:{CLOSED}/
+  playwright maybe navigation goto /title.html
+  saltimbanque goto /title.html status=200
+>>
+saltimbanque title "Woof-Woof"
+
+=== EXT-12 P0 The frame of the target changes process while the click waits
+# saltimbanque, no upstream test
+options args=--site-per-process
+route /local.html body="<button id=b disabled>local</button>"
+route /remote.html body="<button id=b onclick='window.hit = true'>remote</button>"
+goto /empty.html
+content <iframe src="/local.html"></iframe>
+start click frameLocator("iframe").locator("#b")
+pending
+eval document.querySelector('iframe').src = '{CROSS}/remote.html'
+finish
+want-on frameLocator("iframe").locator("#b") true () => window.hit
+
+=== EXT-13 P1 Two views overlap for a moment
+# saltimbanque, no upstream test. Playwright 1.66.1 fails at once.
+content <button onclick="window.hit = 'old'">Go</button><button onclick="window.hit = 'new'">Go</button>
+eval () => { setTimeout(() => document.querySelector('button').remove(), 100); }
+playwright fails ambiguous click getByRole("button", {name: "Go"})
+saltimbanque click getByRole("button", {name: "Go"})
+saltimbanque want "new" window.hit
+
+=== EXT-14 P0 Empty and zero expectations are really compared
+# saltimbanque, no upstream test
+content <p id=empty></p><p id=full>x</p><input id=i>
+expect #empty text ""
+fails expectation expect #empty not text "" timeout=500ms
+fails expectation expect #full text "" timeout=500ms
+expect #i value ""
+expect .none count 0
+fails expectation expect p count 0 timeout=500ms
+fails expectation expect .none not count 0 timeout=500ms
+
+=== EXT-15 P1 A cancelled call leaves no key and no button down
+# saltimbanque, no upstream test
+goto /input/button.html
+eval () => { document.addEventListener('mousedown', () => { const end = performance.now() + 700; while (performance.now() < end); }, { once: true }); }
+maybe timeout click button modifiers=Shift timeout=300ms
+sleep 1s
+eval () => { window.moves = []; document.addEventListener('mousemove', e => moves.push([e.buttons, e.shiftKey])); }
+playwright want 1 1
+saltimbanque mouse move 5 5
+saltimbanque want [[0, false]] moves
+
+=== EXT-16 P0 A row that is added above the link while the button is down
+# saltimbanque, no upstream test. github.com does this in its file list. Playwright 1.66.1
+# releases on the next row and reports success.
+content <<
+  <style>a { display: block; height: 30px }</style>
+  <div id=list><a id=one href="#one">one</a><a id=two href="#two">two</a></div>
+  <script>
+    window.clicked = [];
+    list.addEventListener('click', e => clicked.push(e.target.id));
+    list.addEventListener('mousedown', () => {
+      const row = document.createElement('a');
+      row.id = 'zero';
+      list.prepend(row);
+    }, { once: true });
+  </script>
+>>
+click #two
+playwright want ["list"] clicked
+saltimbanque want ["two"] clicked
+
+=== EXT-17 P0 A menu that opens on mousedown over its trigger keeps the release
+# saltimbanque, no upstream test. The release must not look for the trigger elsewhere.
+content <<
+  <button id=b style="width:200px;height:40px">menu</button>
+  <div id=menu hidden style="position:fixed;inset:0;background:#eee"></div>
+  <script>
+    window.ups = [];
+    b.addEventListener('mousedown', () => menu.hidden = false);
+    addEventListener('mouseup', e => ups.push(e.target.id));
+  </script>
+>>
+click #b
+want ["menu"] ups
+want true () => !menu.hidden
+
+=== EXT-18 P0 A click on a label ticks its box and does not follow the link in it
+# saltimbanque, no upstream test. The middle of the line is on the link.
+repeat act=click,check <<
+  content <<<
+    <label><input type=checkbox id=c> I agree to the <a href="#terms" onclick="window.link = true">Terms of Service and Privacy Policy</a></label>
+    <span onclick="window.row = event.target.localName">Colour <button onclick="window.removed = true">Remove this filter</button></span>
+  >>>
+  {act} getByText("I agree to the")
+  want [true, false] [c.checked, !!window.link]
+  click getByText("Colour")
+  want ["span", false] [window.row, !!window.removed]
+>>
+
+=== EXT-19 P0 A click on a block does not press the link in its middle
+# saltimbanque, no upstream test. Playwright 1.66.1 aims at the middle of a block.
+content <<
+  <label style="display: block; width: 400px"><input type=checkbox id=c> I agree to the <a href="#terms" onclick="window.link = true">Terms of Service and Privacy Policy</a></label>
+  <p style="width: 300px; text-align: center"><a href="#only" onclick="window.only = true">Only a link</a></p>
+  <section style="width: 300px">Size <div role=combobox onclick="window.opened = true" style="margin: auto; width: 200px; height: 60px">M</div></section>
+>>
+click section
+playwright want true window.opened
+saltimbanque want false !!window.opened
+click label
+playwright want [false, true] [c.checked, !!window.link]
+saltimbanque want [true, false] [c.checked, !!window.link]
+# There is no other place, so the link is what the step wants.
+click p
+want true window.only
+
+=== EXT-20 P0 A dialog that takes the focus back in a microtask gets no text
+# saltimbanque, no upstream test. React and Vue keep the focus in a dialog like this.
+repeat late=queueMicrotask,queueMicrotask(()=>setTimeout <<
+  content <<<
+    <input id=pw type=password><div id=m role=dialog><input id=q onkeydown="window.key = event.key"></div>
+    <script>
+      var back = () => q.focus();
+      document.addEventListener('focusin', e => { if (!m.contains(e.target)) queueMicrotask('{late}' === 'queueMicrotask' ? back : () => setTimeout(back)); });
+      q.focus();
+    </script>
+  >>>
+  playwright maybe timeout type #pw "hunter2"
+  # With a timer, Playwright can be faster than the page.
+  playwright want true () => '{late}' !== 'queueMicrotask' || pw.value !== 'hunter2'
+  saltimbanque fails notready,timeout type #pw "hunter2" timeout=1s
+  saltimbanque fails notready,timeout press #pw Enter timeout=1s
+  saltimbanque fails notready,timeout fill #pw "hunter2" timeout=1s
+  saltimbanque want ["", "", null] [pw.value, q.value, window.key]
+>>
+
+=== EXT-21 P0 A dialog that opens in the middle of the text gets none of it
+# saltimbanque, no upstream test. Playwright 1.66.1 types the rest into the dialog.
+content <input id=pw type=password><dialog id=d><input id=q></dialog><script>pw.oninput = () => { if (pw.value.length === 3) d.showModal(); };</script>
+playwright type #pw "hunter2"
+playwright want ["hun", "ter2"] [pw.value, q.value]
+saltimbanque fails notapplied text="after 3 of 7 characters" type #pw "hunter2"
+saltimbanque want ["hun", ""] [pw.value, q.value]
+
+=== EXT-22 P0 The fields of a code hand the focus on
+# saltimbanque, no upstream test
+repeat move=next.focus(),queueMicrotask(()=>next.focus()) <<
+  content <<<
+    <div id=code><input maxlength=1><input maxlength=1><input maxlength=1><input maxlength=1></div>
+    <script>code.oninput = e => { const next = e.target.nextElementSibling; if (next) {move}; };</script>
+  >>>
+  type "#code input >> nth=0" "1234"
+  want "1234" [...code.children].map(i => i.value).join('')
+>>
+
+=== EXT-23 P0 A field that the page draws again when it gets the focus
+# saltimbanque, no upstream test. A React component that is made during a render does this.
+# Playwright 1.66.1 sends the text to nothing and reports success.
+repeat act=fill,type,press <<
+  content <<<
+    <div id=r></div>
+    <script>
+      var value = '', drawn = 0;
+      var draw = () => {
+        r.innerHTML = '<input id=a>';
+        r.firstChild.value = value;
+        r.firstChild.oninput = e => { value = e.target.value; };
+        r.firstChild.onfocus = () => { if (++drawn === 1) queueMicrotask(draw); };
+      };
+      draw();
+    </script>
+  >>>
+  {act} #a "x"
+  playwright want "" document.getElementById('a').value
+  saltimbanque want "x" document.getElementById('a').value
+>>
+
+=== EXT-24 P0 A field that does not take the text
+# saltimbanque, no upstream test. Playwright 1.66.1 reports success each time.
+repeat field=oninput="this.value='old'",onbeforeinput="event.preventDefault()" <<
+  content <input id=a value=old {field}>
+  playwright fill #a "new"
+  saltimbanque fails notapplied text="still has its old text" fill #a "new"
+  value #a "old"
+>>
+# The digits of both texts are the same, and the second one is another number.
+repeat text=ada1@example.com/bob1@example.com,-5/5 <<
+  content <input id=a value="{text.0}" oninput="this.value='{text.0}'">
+  playwright fill #a "{text.1}"
+  saltimbanque fails notapplied text="still has its old text" fill #a "{text.1}"
+  value #a "{text.0}"
+>>
+content <input id=a value="1,000" onkeydown="event.preventDefault(); this.value = '100'">
+playwright clear #a
+saltimbanque fails notapplied text="a part of it" clear #a
+value #a "100"
+content <input id=a value=old onkeydown="event.preventDefault()">
+playwright clear #a
+saltimbanque fails notapplied text="still has its old text" clear #a
+value #a "old"
+content <div id=a contenteditable onbeforeinput="event.preventDefault()">old text</div>
+playwright fill #a "new"
+saltimbanque fails notapplied text="still has its old text" fill #a "new"
+text #a "old text"
+
+=== EXT-25 P0 A text that the page writes in its own form, filled twice
+# saltimbanque, no upstream test. The second time the field has the right text already.
+content <<
+  <input id=phone oninput="const d = this.value.replace(/\D/g, ''); this.value = `(${d.slice(0, 3)}) ${d.slice(3)}`">
+  <input id=upper oninput="this.value = this.value.toUpperCase()">
+  <input id=short maxlength=3>
+  <input id=money onchange="this.value = Number(this.value.replace(/[$,]/g, '')).toFixed(2)">
+>>
+repeat 2 <<
+  fill #phone "415 5550100"
+  value #phone "(415) 5550100"
+  fill #upper "de-ch"
+  value #upper "DE-CH"
+  fill #short "hello"
+  value #short "hel"
+  fill #money "1234.5"
+  press #money Enter
+  value #money "1234.50"
+>>
+
+=== EXT-36 P0 A field that puts something of its own around the text
+# saltimbanque, no upstream test. The old text was replaced, although it is there again. The
+# second time the field has the right text already.
+content <<
+  <input id=phone value="+1" oninput="this.value = '+1' + this.value.replace(/^[+]1/, '')">
+  <input id=price value="$" oninput="this.value = '$' + this.value.replace(/[$]/, '')">
+  <input id=site value="https://" oninput="if (!this.value.startsWith('https://')) this.value = 'https://' + this.value">
+  <input id=share value="0" oninput="this.value = Number(this.value)">
+  <input id=hour value="0" oninput="this.value = this.value.padStart(2, '0')">
+  <input id=count value="10" oninput="this.value = this.value || '1'">
+>>
+repeat 2 <<
+  fill #phone "4155550100"
+  value #phone "+14155550100"
+  fill #price "7"
+  value #price "$7"
+  fill #site "example.com"
+  value #site "https://example.com"
+  fill #share ".5"
+  value #share "0.5"
+  fill #hour "5"
+  value #hour "05"
+>>
+clear #count
+value #count "1"
+
+=== EXT-37 P0 A code that is longer than its fields does not run into the next field
+# saltimbanque, no upstream test. Playwright 1.66.1 types the rest into the next field.
+content <<
+  <div id=code><input maxlength=1><input maxlength=1><input id=mail></div>
+  <script>code.oninput = e => { const next = e.target.nextElementSibling; if (next) next.focus(); };</script>
+>>
+playwright type "#code input >> nth=0" "123456"
+playwright value #mail "3456"
+saltimbanque fails notapplied text="after 2 of 6 characters" type "#code input >> nth=0" "123456"
+saltimbanque value #mail ""
+
+=== EXT-26 P0 An iframe that opens under the mouse gets the press
+# saltimbanque, no upstream test. Playwright 1.66.1 reports success.
+content <<
+  <style>body { margin: 0 } iframe { position: absolute; left: 0; top: 0; width: 300px; height: 200px; border: 0; display: none }</style>
+  <button id=b onclick="window.bought = true" style="margin: 40px">Buy</button>
+  <iframe id=offer srcdoc="<body style='margin:0'><button style='width:300px;height:200px' onclick='parent.accepted = true'>Accept</button>"></iframe>
+  <script>document.addEventListener('mousemove', () => offer.style.display = 'block');</script>
+>>
+soon true () => !!offer.contentDocument.querySelector('button')
+playwright click #b
+saltimbanque fails covered text="another frame" click #b
+want [false, true] [!!window.bought, !!window.accepted]
+
+=== EXT-27 P0 A layer that comes over the iframe when the mouse enters it
+# saltimbanque, no upstream test. "Click to use the map" works like this. Playwright 1.66.1
+# reports success.
+content <<
+  <style>#c { position: absolute; inset: 0; display: none } #x { position: relative; width: 300px; height: 200px }</style>
+  <div id=x><iframe style="border:0" srcdoc="<button onclick='parent.hit = true' style='margin:40px'>Buy</button>"></iframe><div id=c onclick="window.stray = true"></div></div>
+  <script>x.addEventListener('pointerenter', () => c.style.display = 'block');</script>
+>>
+playwright click frameLocator("iframe").locator("button")
+saltimbanque fails covered text="another frame" click frameLocator("iframe").locator("button")
+want [false, true] [!!window.hit, !!window.stray]
+
+=== EXT-28 P0 A click on an iframe element, or on what is around it
+# saltimbanque, no upstream test. No event comes to the page, and that is right.
+content <div id=card style="width:300px"><iframe srcdoc="<body onclick='parent.hits = (parent.hits || 0) + 1' style='height:100px'>"></iframe></div>
+soon true () => !!document.querySelector('iframe').contentDocument.querySelector('body[onclick]')
+click iframe
+click #card
+want 2 window.hits
+
+=== EXT-29 P0 A list of suggestions that closes when its input loses the focus
+# saltimbanque, no upstream test. The press works, and no user can choose from this list
+# either, so it is not an error.
+content <<
+  <input id=i><div id=list hidden><div id=paris onclick="window.chosen = true">Paris</div></div>
+  <script>i.onfocus = () => list.hidden = false; i.onblur = () => list.hidden = true; paris.onmousedown = () => window.pressed = true;</script>
+>>
+click #i
+click #paris
+want [true, false] [!!window.pressed, !!window.chosen]
+
+=== EXT-30 P0 A message that stays while the mouse is on it
+# saltimbanque, no upstream test. The libraries sonner and react-toastify work like this.
+content <<
+  <button id=b onclick="window.hit = true" style="margin: 100px">Next</button>
+  <div id=toast style="position: absolute; left: 90px; top: 90px; width: 200px; height: 60px; background: #ccc">Saved</div>
+  <script>
+    let timer;
+    const start = () => { timer = setTimeout(() => toast.remove(), 1000); };
+    toast.onmouseenter = () => clearTimeout(timer);
+    toast.onmouseleave = start;
+    start();
+  </script>
+>>
+click #b timeout=5s
+want true window.hit
+
+=== EXT-31 P0 Keys on an element that cannot have the focus
+# saltimbanque, no upstream test. The page listens on the document, and no field has the focus.
+content <div role=dialog>Hello</div><ul><li role=option>one</ul><script>window.keys = ''; document.onkeydown = e => { keys += e.key + ' '; };</script>
+press getByRole("dialog") Escape
+press getByRole("option") ArrowDown
+type getByRole("dialog") "12"
+want "Escape ArrowDown 1 2 " keys
+
+=== EXT-32 P0 A list that uses its rows again shows other data under the mouse
+# saltimbanque, no upstream test. React without keys does this. Playwright 1.66.1 deletes the
+# wrong row and reports success.
+content <<
+  <ul id=u></ul>
+  <script>
+    let names = ['ada', 'bob', 'cid', 'dan'], moves = 0;
+    window.deleted = [];
+    u.innerHTML = names.map(() => '<li><span></span> <button>delete</button>').join('');
+    for (const li of u.children)
+      li.lastChild.onclick = () => deleted.push(li.firstChild.textContent);
+    const draw = () => [...u.children].forEach((li, i) => { li.firstChild.textContent = names[i]; });
+    draw();
+    document.addEventListener('mousemove', () => { if (++moves === 1) { names.push(names.shift()); draw(); } });
+  </script>
+>>
+click locator("li", {hasText: "cid"}).getByRole("button")
+playwright want ["dan"] deleted
+saltimbanque want ["cid"] deleted
+
+=== EXT-33 P0 A button whose name changes under the mouse
+# saltimbanque, no upstream test
+content <<
+  <style>#css i, #css:hover b { display: none } #css:hover i { display: inline }</style>
+  <button onpointerenter="this.textContent = 'Unfollow'" onpointerleave="this.textContent = 'Following'" onclick="window.script = true">Following</button>
+  <button id=css onclick="window.style = true"><b>Watching</b><i>Unwatch</i></button>
+>>
+hover getByRole("button", {name: "Following"})
+want "Unfollow" () => document.querySelector('button').textContent
+mouse move 300 300
+click getByRole("button", {name: "Following"})
+click getByRole("button", {name: "Watching"})
+want [true, true] [window.script, window.style]
+
+=== EXT-34 P0 Nothing in an iframe can be changed behind a modal dialog
+# saltimbanque, no upstream test. Playwright 1.66.1 changes the fields.
+repeat page=<dialog><script>document.querySelector('dialog').showModal()</script>,<script>document.body.inert=true</script> <<
+  content <iframe srcdoc="<input id=a><select id=s><option>one<option>two</select>"></iframe>{page}
+  playwright fill frameLocator("iframe").locator("#a") "secret"
+  playwright select frameLocator("iframe").locator("#s") label=two
+  playwright value frameLocator("iframe").locator("#a") "secret"
+  saltimbanque fails timeout fill frameLocator("iframe").locator("#a") "secret" timeout=1s
+  saltimbanque fails timeout type frameLocator("iframe").locator("#a") "secret" timeout=1s
+  saltimbanque fails timeout select frameLocator("iframe").locator("#s") label=two timeout=1s
+  saltimbanque fails timeout click frameLocator("iframe").locator("#a") timeout=1s
+  saltimbanque value frameLocator("iframe").locator("#a") ""
+  saltimbanque value frameLocator("iframe").locator("#s") "one"
+>>
+
+=== EXT-38 P0 A dialog in front of an iframe that closes
+# saltimbanque, no upstream test
+content <iframe srcdoc="<input id=a>"></iframe><dialog>wait</dialog><script>const d = document.querySelector('dialog'); d.showModal(); setTimeout(() => d.close(), 300)</script>
+fill frameLocator("iframe").locator("#a") "x" timeout=1300ms
+value frameLocator("iframe").locator("#a") "x"
+
+=== EXT-39 P0 An element that the locator does not find any more once the mouse was on it
+# saltimbanque, no upstream test. A list that uses its rows again looks the same from outside,
+# so saltimbanque does not press.
+content <li class=unread onmouseenter="this.className = ''" onclick="window.hit = true">New message</li>
+playwright click .unread
+playwright want true window.hit
+saltimbanque fails timeout text="the mouse came onto the element" click .unread timeout=1s
+saltimbanque want false !!window.hit
+
+=== EXT-35 P0 Uncheck a box in the mixed state
+# saltimbanque, no upstream test. Playwright 1.66.1 does nothing and reports success.
+content <<
+  <div role=checkbox tabindex=0 id=c aria-checked=mixed onclick="window.n = (window.n || 0) + 1; this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'mixed' ? 'false' : 'true')">all</div>
+  <input type=checkbox id=native onclick="window.m = (window.m || 0) + 1"><script>native.indeterminate = true;</script>
+>>
+uncheck #c
+playwright want "mixed" c.getAttribute('aria-checked')
+saltimbanque want ["false", 1] [c.getAttribute('aria-checked'), window.n]
+# The browser ticks this one. A second click would clear it, and may do more than that.
+playwright uncheck #native
+saltimbanque fails notapplied text="it is checked" uncheck #native
+saltimbanque want [true, 1] [native.checked, window.m]
+
+=== EXT-40 P0 A dialog or a navigation does not prove a click
+# saltimbanque, no upstream test. The cover comes under the mouse, before the press.
+repeat js=alert(1),location.href='mailto:a@b.c' <<
+  content <button id=b onclick="window.hit = true">Pay</button><script>onmousemove = () => { onmousemove = null; document.body.insertAdjacentHTML('beforeend', '<div id=cover style="position:fixed;inset:0"></div>'); {js}; }</script>
+  playwright maybe timeout click #b timeout=1s
+  saltimbanque fails covered text="covered by <div id=" click #b timeout=1s
+  want false !!window.hit
+>>
+
+=== EXT-41 P0 A form that locks its fields while it saves the field before
+# saltimbanque, no upstream test. Playwright 1.66.1 sends the text to a locked field and
+# reports success.
+repeat lock=disabled,readOnly <<
+  content <input id=a onblur="b.{lock} = true; setTimeout(() => b.{lock} = false, 200)"><input id=b>
+  fill #a "one"
+  fill #b "two"
+  playwright value #b ""
+  saltimbanque value #b "two"
+>>

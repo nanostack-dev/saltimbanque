@@ -1,0 +1,157 @@
+=== NAV-01 P0 Goto returns after load
+# playwright tests/page/page-goto.spec.ts:23 NA-001 (Apache-2.0)
+goto /empty.html status=200
+url {PREFIX}/empty.html
+
+=== NAV-02 P0 Cross-process goto
+# playwright tests/page/page-goto.spec.ts:64 NA-006 (Apache-2.0)
+goto /empty.html
+url {PREFIX}/empty.html
+goto {CROSS}/empty.html status=200 at={CROSS}/empty.html
+url {CROSS}/empty.html
+
+=== NAV-03 P0 Server answers 204
+# playwright tests/page/page-goto.spec.ts:400 NA-020 (Apache-2.0)
+route /empty.html status=204
+fails navigation text="ERR_ABORTED" goto /empty.html
+goto /title.html status=200
+
+=== NAV-04 P0 Connection refused
+# playwright tests/page/page-goto.spec.ts:481 NA-029 (Apache-2.0)
+fails navigation text="ERR_CONNECTION_REFUSED" goto http://localhost:{CLOSED}/non-existing-url
+
+=== NAV-05 P0 Timeout names the URL
+# playwright tests/page/page-goto.spec.ts:495 NA-030 (Apache-2.0)
+route /empty.html stall
+fails navigation,timeout text="{PREFIX}/empty.html" goto /empty.html timeout=1ms
+
+=== NAV-06 P0 Same-document hash navigation
+# playwright tests/page/page-goto.spec.ts:357 NA-014 (Apache-2.0)
+goto /empty.html
+goto /empty.html#foo status=none
+url {PREFIX}/empty.html#foo
+goto /empty.html#bar status=none
+url {PREFIX}/empty.html#bar
+
+=== NAV-07 P0 Replaced by a second goto
+# playwright tests/page/page-goto.spec.ts:584 NA-037 (Apache-2.0)
+route /empty.html stall
+start fails navigation text="ERR_ABORTED" goto /empty.html
+requested /empty.html
+goto /one-style.html status=200
+finish
+url {PREFIX}/one-style.html
+
+=== NAV-08 P0 Form target=_blank
+# playwright tests/page/page-navigation.spec.ts:36 NA-069 (Apache-2.0)
+route /done.html? body=Done
+route /done.html body=Done
+goto /empty.html
+content <form target="_blank" action="done.html"><input type="submit" value="Click me"></form>
+popup click getByText("Click me", {exact: true})
+expect body text "Done"
+tab 0
+content <form target="_blank" action="done.html" method="post"><input type="submit" value="Click me"></form>
+popup click getByText("Click me", {exact: true})
+expect body text "Done"
+
+=== NAV-09 P0 Back and forward over pushState
+# playwright tests/page/page-history.spec.ts:39 NA-072 (Apache-2.0)
+goto /empty.html
+eval () => { history.pushState({}, '', '/first.html'); history.pushState({}, '', '/second.html'); }
+url {PREFIX}/second.html
+back
+url {PREFIX}/first.html
+back
+url {PREFIX}/empty.html
+forward
+url {PREFIX}/first.html
+
+=== NAV-10 P0 BFCache off
+# playwright tests/page/page-history.spec.ts:94 NA-074 (Apache-2.0)
+goto /cached/bfcached.html
+content <a href="{PREFIX}/cached/bfcached.html?foo">click me</a>
+click a
+back at={PREFIX}/cached/bfcached.html
+want {"persisted": false} window.didShow
+forward at={PREFIX}/cached/bfcached.html?foo
+
+=== WAI-01 P0 Click waits for the navigation commit
+# playwright tests/page/page-autowaiting-basic.spec.ts:32 AW-001 (Apache-2.0)
+# The old page is still there when the click is sent. The answer comes late, so
+# a click that does not wait for the commit would see the old address.
+route /empty.html delay=300ms
+content <a id="anchor" href="{PREFIX}/empty.html">empty.html</a>
+click a
+url {PREFIX}/empty.html
+requests /empty.html 1
+
+=== WAI-02 P0 Goto right after a submit click
+# playwright tests/page/page-autowaiting-basic.spec.ts:116 AW-009 (Apache-2.0)
+route /login.html? body="You are logged in"
+content <form action="{PREFIX}/login.html" method="get"><input type="text"><input type="submit" value="Submit"></form>
+fill input[type=text] "admin"
+click input[type=submit]
+goto /empty.html
+url {PREFIX}/empty.html
+
+=== WAI-03 P0 Link to a page with a certificate error
+# playwright tests/page/page-autowaiting-no-hang.spec.ts:20 AW-013 (Apache-2.0)
+goto /empty.html
+content <a href='{HTTPS}/empty.html'>foobar</a>
+click a timeout=5s
+
+=== WAI-04 P0 Click while a navigation is stalled before commit
+# playwright tests/page/page-autowaiting-no-hang.spec.ts:93 AW-021 (Apache-2.0)
+route /stall.html stall body="hello world"
+goto /one-style.html
+start goto /stall.html
+requested /stall.html
+start click body
+sleep 500ms
+release /stall.html
+finish
+expect body contains "hello world"
+
+=== WAI-05 P1 Navigation API intercept()
+# playwright tests/page/page-autowaiting-no-hang.spec.ts:119 AW-022 (Apache-2.0)
+route /intercept.html <<
+  <a id="go" href="/other">go</a>
+  <p id="status">initial</p>
+  <script>
+    navigation.addEventListener('navigate', event => {
+      if (!event.canIntercept)
+        return;
+      event.intercept({
+        handler: async () => {
+          document.getElementById('status').textContent = 'intercepted:' + new URL(event.destination.url).pathname;
+        },
+      });
+    });
+  </script>
+>>
+goto /intercept.html
+expect #status text "initial"
+click #go timeout=5s
+expect #status text "intercepted:/other"
+url {PREFIX}/other
+
+=== WAI-06 P0 Wait for a selector over reload and a cross-process goto
+# playwright tests/page/page-wait-for-selector-2.spec.ts:23 WA-044 (Apache-2.0)
+start waitfor locator(".box").first() visible
+goto /empty.html
+pending
+reload
+pending
+goto {CROSS}/grid.html
+finish
+
+=== WAI-07 P0 Wait for URL after pushState
+# playwright tests/page/page-wait-for-url.spec.ts:74 WA-116 (Apache-2.0)
+goto /empty.html
+content <a onclick='pushIt()'>SPA</a><script>function pushIt() { history.pushState({}, '', 'wow.html'); }</script>
+click a
+wait-url **/wow.html
+url {PREFIX}/wow.html
+eval location.hash = 'there'
+wait-url **/wow.html#there

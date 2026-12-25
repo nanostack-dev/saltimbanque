@@ -1,0 +1,82 @@
+=== COO-01 P0 Cookies of the server and of a script
+# playwright tests/library/browsercontext-cookies.spec.ts:20 CO-001, CO-002, CO-003, CO-005, CO-008, CO-012 (Apache-2.0)
+cookies []
+route /login "Set-Cookie: session=abc; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600" body=hello
+goto /login
+eval document.cookie = 'username=John Doe'
+eval document.cookie = 'marker='
+cookies [{"name":"marker","value":"","domain":"localhost","path":"/","expires":"session","httpOnly":false,"secure":false,"sameSite":"Lax"},{"name":"session","value":"abc","domain":"localhost","path":"/","expires":"later","httpOnly":true,"secure":false,"sameSite":"Strict"},{"name":"username","value":"John Doe","domain":"localhost","path":"/","expires":"session","httpOnly":false,"secure":false,"sameSite":"Lax"}]
+
+=== COO-02 P0 Cookies of some addresses
+# playwright tests/library/browsercontext-cookies.spec.ts:173 CO-009, CO-010, CO-011, CO-013, CO-014 (Apache-2.0)
+add-cookies [{"url":"https://foo.com","name":"doggo","value":"woofs","sameSite":"None"},{"url":"https://bar.com","name":"catto","value":"purrs","sameSite":"Lax"},{"url":"https://baz.com","name":"birdo","value":"tweets"}]
+cookies [{"name":"birdo","domain":"baz.com","secure":true,"sameSite":"Lax"},{"name":"doggo","domain":"foo.com","secure":true,"sameSite":"None"}] https://foo.com https://baz.com
+cookies [] http://foo.com
+clear-cookies
+add-cookies [{"name":"hostonly","value":"v","domain":"foo.com","path":"/api"},{"name":"subdomains","value":"v","domain":".foo.com","path":"/api"},{"name":"slash","value":"v","domain":"foo.com","path":"/foo/"}]
+cookies [{"name":"hostonly"},{"name":"subdomains"}] http://foo.com/api
+cookies [{"name":"hostonly"},{"name":"subdomains"}] http://foo.com/api/x
+cookies [] http://foo.com/apiv2
+cookies [{"name":"subdomains"}] http://sub.foo.com/api
+cookies [] http://notfoo.com/api
+cookies [] http://foo.com/foo
+cookies [{"name":"slash"}] http://foo.com/foo/
+cookies [{"name":"slash"}] http://foo.com/foo/bar
+repeat host=127.0.0.1,[::1] <<
+  clear-cookies
+  add-cookies [{"name":"a","value":"v","domain":"{host}","path":"/","secure":true}]
+  cookies [{"name":"a","domain":"{host}"}] http://{host}/
+>>
+
+=== COO-03 P0 Add cookies
+# playwright tests/library/browsercontext-add-cookies.spec.ts:22 CO-019, CO-023, CO-024, CO-030, CO-031, CO-032, CO-033, CO-037 (Apache-2.0)
+add-cookies [{"url":"{PREFIX}/foo/bar","name":"deep","value":"test"},{"url":"{PREFIX}","name":"flat","value":"123456"},{"domain":"localhost","path":"/grid.html","name":"grid","value":"GRID","expires":4102444800,"httpOnly":true}]
+cookies [{"name":"deep","value":"test","domain":"localhost","path":"/foo","expires":"session","httpOnly":false,"secure":false,"sameSite":"Lax"},{"name":"flat","value":"123456","domain":"localhost","path":"/","expires":"session","httpOnly":false,"secure":false,"sameSite":"Lax"},{"name":"grid","value":"GRID","domain":"localhost","path":"/grid.html","expires":"later","httpOnly":true,"secure":false,"sameSite":"Lax"}]
+listen page request
+goto /grid.html
+request /grid.html {"allHeaders":{"cookie":"grid=GRID; flat=123456"}}
+want "flat=123456" document.cookie
+add-cookies [{"url":"{PREFIX}","name":"flat","value":"new"}]
+want "flat=new" document.cookie
+
+=== COO-04 P1 Cookies that cannot be
+# playwright tests/library/browsercontext-add-cookies.spec.ts:360 CO-034, CO-035 (Apache-2.0)
+fails any text="about:blank|Blank page" add-cookies [{"url":"about:blank","name":"x","value":"1"}]
+fails any text="data:|Data URL" add-cookies [{"url":"data:,Hello","name":"x","value":"1"}]
+fails any text="URL|url" add-cookies [{"name":"x","value":"1"}]
+fails any text="URL|url" add-cookies [{"name":"x","value":"1","domain":"foo.com"}]
+fails any text="not both|either url or" add-cookies [{"name":"x","value":"1","url":"https://foo.com","domain":"foo.com"}]
+fails any text="expir" add-cookies [{"name":"x","value":"1","url":"https://foo.com","expires":-2}]
+fails any text="expir" add-cookies [{"name":"x","value":"1","url":"https://foo.com","expires":253402300800}]
+cookies []
+
+=== COO-05 P0 Clear some cookies, and tell of no others
+# playwright tests/library/browsercontext-clearcookies.spec.ts:20 CO-042, CO-044, CO-045, CO-046, CO-047, CO-048, CO-049 (Apache-2.0)
+goto /empty.html
+repeat filter=name=delete_me,name=/^delete/,name=/^DELETE/i,path="/here",path=/her/ <<
+  add-cookies [{"name":"delete_me","value":"1","domain":"localhost","path":"/here"},{"name":"keep_me","value":"2","domain":"localhost","path":"/"},{"name":"keep_me_too","value":"3","domain":"127.0.0.1","path":"/"}]
+  clear-cookies {filter}
+  cookies [{"name":"keep_me","value":"2"},{"name":"keep_me_too","value":"3"}]
+>>
+add-cookies [{"name":"delete_me","value":"1","domain":"localhost","path":"/"}]
+eval () => { window.heard = []; cookieStore.addEventListener('change', e => { for (const k of e.changed) heard.push('changed ' + k.name); for (const k of e.deleted) heard.push('deleted ' + k.name); }); }
+clear-cookies name=delete_me
+soon "deleted delete_me" heard.join()
+want "keep_me=2" document.cookie
+clear-cookies name=/keep/ domain=127.0.0.1
+cookies [{"name":"keep_me"}]
+clear-cookies name=nobody
+clear-cookies
+cookies []
+want "" document.cookie
+
+=== COO-06 P1 Cookies of a partition
+# playwright tests/library/browsercontext-clearcookies.spec.ts:205 CO-050, CO-051 (Apache-2.0)
+add-cookies [{"name":"delete_me","value":"1","domain":"foo.com","path":"/","secure":true,"sameSite":"None","partitionKey":"https://foo.com"},{"name":"keep_me","value":"2","domain":"foo.com","path":"/","secure":true,"sameSite":"None","partitionKey":"https://bar.com","_crHasCrossSiteAncestor":false}]
+cookies [{"name":"delete_me","partitionKey":"https://foo.com","_crHasCrossSiteAncestor":true},{"name":"keep_me","partitionKey":"https://bar.com","_crHasCrossSiteAncestor":false}]
+clear-cookies name=delete_me
+cookies [{"name":"keep_me","partitionKey":"https://bar.com"}]
+clear-cookies name=/./
+add-cookies [{"name":"","value":"unnamed","domain":"foo.com","path":"/"},{"name":"named","value":"1","domain":"foo.com","path":"/"}]
+clear-cookies name=""
+cookies [{"name":"named"}]

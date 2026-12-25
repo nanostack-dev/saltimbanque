@@ -1,0 +1,21 @@
+<!doctype html>
+<title>A list that the server renders and React takes over</title>
+<div id="root"><main><form><input value=""/><button>Add</button></form><ul></ul></main></div>
+<script src="/react18/react.production.min.js"></script>
+<script src="/react18/react-dom.production.min.js"></script>
+<script>
+	const e = React.createElement;
+	function List() {
+		const [text, setText] = React.useState('');
+		const [items, setItems] = React.useState([]);
+		const add = event => {
+			event.preventDefault();
+			setItems([...items, text]);
+			setText('');
+		};
+		return e('main', null,
+			e('form', { onSubmit: add }, e('input', { value: text, onChange: event => setText(event.target.value) }), e('button', null, 'Add')),
+			e('ul', null, items.map((item, i) => e('li', { key: i }, item))));
+	}
+	ReactDOM.hydrateRoot(document.getElementById('root'), e(List));
+</script>

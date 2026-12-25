@@ -1,0 +1,1718 @@
+[
+ {
+  "id": "ACT-01",
+  "priority": "P0",
+  "title": "Plain trusted click",
+  "upstream": "playwright tests/page/page-click.spec.ts:24 CL-001"
+ },
+ {
+  "id": "ACT-02",
+  "priority": "P0",
+  "title": "Inline element whose only box is a pseudo-element or that wraps is clicked on a real quad, not on the bounding-box centre",
+  "upstream": "playwright tests/page/page-click.spec.ts:75 CL-006"
+ },
+ {
+  "id": "ACT-03",
+  "priority": "P0",
+  "title": "Half-pixel geometry on a 1x1 target: round the point so that it stays inside",
+  "upstream": "playwright tests/page/page-click.spec.ts:94 CL-008"
+ },
+ {
+  "id": "ACT-04",
+  "priority": "P0",
+  "title": "First child is visually hidden (1x1, clip-path): quads must come from a clickable area",
+  "upstream": "playwright tests/page/page-click.spec.ts:154 CL-123"
+ },
+ {
+  "id": "ACT-05",
+  "priority": "P0",
+  "title": "Auto-wait for display:none",
+  "upstream": "playwright tests/page/page-click.spec.ts:224 CL-020"
+ },
+ {
+  "id": "ACT-06",
+  "priority": "P0",
+  "title": "Auto-wait for a stable box: CSS margin transition 500 ms",
+  "upstream": "playwright tests/page/page-click.spec.ts:570 CL-042"
+ },
+ {
+  "id": "ACT-07",
+  "priority": "P0",
+  "title": "Click on a child of a disabled button waits for the button",
+  "upstream": "playwright tests/page/page-click.spec.ts:702 CL-049"
+ },
+ {
+  "id": "ACT-08",
+  "priority": "P0",
+  "title": "inert ancestor blocks the action",
+  "upstream": "playwright tests/page/page-click.spec.ts:714 CL-050"
+ },
+ {
+  "id": "ACT-09",
+  "priority": "P0",
+  "title": "pointer-events:none on the target waits",
+  "upstream": "playwright tests/page/page-click.spec.ts:764 CL-055"
+ },
+ {
+  "id": "ACT-10",
+  "priority": "P0",
+  "title": "Checkbox click event order",
+  "upstream": "playwright tests/page/page-click.spec.ts:271 CL-024"
+ },
+ {
+  "id": "ACT-11",
+  "priority": "P0",
+  "title": "Navigation answered 204 does not hang the click",
+  "upstream": "playwright tests/page/page-click.spec.ts:388 CL-033"
+ },
+ {
+  "id": "ACT-12",
+  "priority": "P0",
+  "title": "3D or rotated element whose bounding-box centre is off the element or off screen",
+  "upstream": "playwright tests/page/page-click.spec.ts:353 CL-030"
+ },
+ {
+  "id": "ACT-13",
+  "priority": "P0",
+  "title": "force skips the hit test and sends the events where the element is",
+  "upstream": "playwright tests/page/page-click.spec.ts:685 CL-048"
+ },
+ {
+  "id": "ACT-14",
+  "priority": "P0",
+  "title": "An opened <select> popup overlaps the next target",
+  "upstream": "playwright tests/page/page-click.spec.ts:1260 CL-082"
+ },
+ {
+  "id": "ACT-15",
+  "priority": "P0",
+  "title": "Trusted input keeps the real task model: microtasks run between listeners",
+  "upstream": "playwright tests/page/page-click.spec.ts:1218 CL-081"
+ },
+ {
+  "id": "ACT-16",
+  "priority": "P1",
+  "title": "First client rect of an inline link has zero width",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1097"
+ },
+ {
+  "id": "ACT-17",
+  "priority": "P1",
+  "title": "pointerdown.preventDefault() suppresses the compatibility mouse events",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:238"
+ },
+ {
+  "id": "HIT-01",
+  "priority": "P0",
+  "title": "Overlay leaves later: wait, then click",
+  "upstream": "playwright tests/page/page-click.spec.ts:591 CL-043"
+ },
+ {
+  "id": "HIT-02",
+  "priority": "P0",
+  "title": "A covered target gets no event at all, and neither does the cover",
+  "upstream": "playwright tests/library/hit-target.spec.ts:24 HT-001"
+ },
+ {
+  "id": "HIT-03",
+  "priority": "P0",
+  "title": "Target moves on mousemove: the events of the first attempt are swallowed, the retry hits",
+  "upstream": "playwright tests/library/hit-target.spec.ts:52 HT-002"
+ },
+ {
+  "id": "HIT-04",
+  "priority": "P0",
+  "title": "Element detaches itself in mousedown: success, no retry",
+  "upstream": "playwright tests/library/hit-target.spec.ts:76 HT-003"
+ },
+ {
+  "id": "HIT-05",
+  "priority": "P0",
+  "title": "Material UI select opens on mousedown: its backdrop gets mouseup, the select never gets click (measured)",
+  "upstream": "playwright tests/library/hit-target.spec.ts:158 HT-007"
+ },
+ {
+  "id": "HIT-06",
+  "priority": "P0",
+  "title": "Iframe covers a main-frame target: name the iframe",
+  "upstream": "playwright tests/library/hit-target.spec.ts:244 HT-012"
+ },
+ {
+  "id": "HIT-07",
+  "priority": "P0",
+  "title": "Main-frame overlay covers a target in a nested iframe: the check must climb the frame tree",
+  "upstream": "playwright tests/library/hit-target.spec.ts:259 HT-013"
+ },
+ {
+  "id": "HIT-08",
+  "priority": "P0",
+  "title": "Overlay is content of another shadow root: report its host",
+  "upstream": "playwright tests/library/hit-target.spec.ts:319 HT-016"
+ },
+ {
+  "id": "HIT-09",
+  "priority": "P0",
+  "title": "Iframe with padding-top:100px: translate the point by border and padding",
+  "upstream": "playwright tests/library/hit-target.spec.ts:422 HT-019"
+ },
+ {
+  "id": "HIT-10",
+  "priority": "P0",
+  "title": "Nested custom elements, each only a host for the next: elementsFromPoint returns odd lists",
+  "upstream": "playwright tests/library/hit-target.spec.ts:468 HT-021"
+ },
+ {
+  "id": "HIT-11",
+  "priority": "P0",
+  "title": "Interception message names the element and the retry back-off",
+  "upstream": "playwright tests/page/page-click-timeout-3.spec.ts:39 CL-117"
+ },
+ {
+  "id": "HIT-12",
+  "priority": "P1",
+  "title": "Shadow button that its own host covers",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:3212"
+ },
+ {
+  "id": "HIT-13",
+  "priority": "P1",
+  "title": "Shadow host that is its own element at point (elementFromPoint recursion never ends)",
+  "upstream": "cypress packages/driver/cypress/e2e/dom/elements.cy.ts:502"
+ },
+ {
+  "id": "SCR-01",
+  "priority": "P0",
+  "title": "Page scroll-behavior: smooth does not make the click miss",
+  "upstream": "playwright tests/page/page-click.spec.ts:315 CL-027"
+ },
+ {
+  "id": "SCR-02",
+  "priority": "P0",
+  "title": "Target under a fixed header: change the scroll alignment on retry",
+  "upstream": "playwright tests/page/page-click.spec.ts:427 CL-036"
+ },
+ {
+  "id": "SCR-03",
+  "priority": "P0",
+  "title": "Absolute header over an inner scroller",
+  "upstream": "playwright tests/page/page-click.spec.ts:464 CL-037"
+ },
+ {
+  "id": "SCR-04",
+  "priority": "P0",
+  "title": "Impossible target: at least 3 scroll positions are tried before the timeout",
+  "upstream": "playwright tests/page/page-click-timeout-4.spec.ts:52 CL-122"
+ },
+ {
+  "id": "SCR-05",
+  "priority": "P1",
+  "title": "Retry scrolls are instant even on a smooth page",
+  "upstream": "playwright tests/page/page-click-scroll.spec.ts:160 CL-105"
+ },
+ {
+  "id": "SCR-06",
+  "priority": "P1",
+  "title": "Inline <span> target far below",
+  "upstream": "playwright tests/page/page-click-scroll.spec.ts:86 CL-099"
+ },
+ {
+  "id": "SCR-07",
+  "priority": "P0",
+  "title": "Cross-origin iframe far below: scroll the parent page too",
+  "upstream": "playwright tests/page/page-click-scroll.spec.ts:97 CL-100"
+ },
+ {
+  "id": "SCR-08",
+  "priority": "P1",
+  "title": "Sticky header, small viewport",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1143"
+ },
+ {
+  "id": "SCR-09",
+  "priority": "P1",
+  "title": "Table cell under fixed and sticky headers",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1606"
+ },
+ {
+  "id": "SCR-10",
+  "priority": "P0",
+  "title": "Focusable ancestor (form tabindex=0) scrolls on focus between mousedown and click",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:1613"
+ },
+ {
+  "id": "DET-01",
+  "priority": "P0",
+  "title": "Element removed and re-added 3 times: re-resolve the locator and retry",
+  "upstream": "playwright tests/page/page-click.spec.ts:837 CL-061"
+ },
+ {
+  "id": "DET-02",
+  "priority": "P0",
+  "title": "The button is gone after a navigation in the stable wait: retry and log the reason",
+  "upstream": "playwright tests/page/page-click.spec.ts:971 CL-068"
+ },
+ {
+  "id": "DET-03",
+  "priority": "P0",
+  "title": "Navigation during the stable wait: continue on the new document",
+  "upstream": "playwright tests/page/page-click.spec.ts:956 CL-067"
+ },
+ {
+  "id": "DET-04",
+  "priority": "P0",
+  "title": "Navigation between the stable check and the click",
+  "upstream": "playwright tests/page/page-click-during-navigation.spec.ts:20 CL-109"
+ },
+ {
+  "id": "DET-05",
+  "priority": "P0",
+  "title": "Frame detached during the action: fail at once, never hang",
+  "upstream": "playwright tests/page/page-click.spec.ts:987 CL-069"
+ },
+ {
+  "id": "DET-06",
+  "priority": "P0",
+  "title": "Removed in pointerup: the click is done, no retry, no error",
+  "upstream": "playwright tests/page/locator-click.spec.ts:50 LO-055"
+ },
+ {
+  "id": "DET-07",
+  "priority": "P0",
+  "title": "DOM re-rendered (outerHTML replaced) between retries: query again",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:760"
+ },
+ {
+  "id": "DET-08",
+  "priority": "P0",
+  "title": "Button text node replaced by a <span> on mousedown",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:450"
+ },
+ {
+  "id": "DET-09",
+  "priority": "P1",
+  "title": "Stable means the same box on 2 consecutive animation frames",
+  "upstream": "playwright tests/page/elementhandle-wait-for-element-state.spec.ts:115 EH-122"
+ },
+ {
+  "id": "TMO-01",
+  "priority": "P0",
+  "title": "No late click after a timeout",
+  "upstream": "playwright tests/page/page-click-timeout-1.spec.ts:20 CL-110"
+ },
+ {
+  "id": "TMO-02",
+  "priority": "P0",
+  "title": "Next click works after a timed-out click",
+  "upstream": "playwright tests/page/page-click-timeout-4.spec.ts:36 CL-121"
+ },
+ {
+  "id": "TMO-03",
+  "priority": "P0",
+  "title": "Disabled reason",
+  "upstream": "playwright tests/page/page-click-timeout-1.spec.ts:30 CL-111"
+ },
+ {
+  "id": "TMO-04",
+  "priority": "P0",
+  "title": "Not visible reason",
+  "upstream": "playwright tests/page/page-click-timeout-2.spec.ts:20 CL-114"
+ },
+ {
+  "id": "TMO-05",
+  "priority": "P1",
+  "title": "Cancel from the caller (Go: context cancel) keeps the reason and the call log",
+  "upstream": "playwright tests/page/page-click.spec.ts:1432 CL-091"
+ },
+ {
+  "id": "MOU-01",
+  "priority": "P0",
+  "title": "Hover sets :hover",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:219 MO-008"
+ },
+ {
+  "id": "FIL-01",
+  "priority": "P0",
+  "title": "Fill textarea and input",
+  "upstream": "playwright tests/page/page-fill.spec.ts:23 FI-001"
+ },
+ {
+  "id": "FIL-02",
+  "priority": "P0",
+  "title": "Input types that cannot be filled",
+  "upstream": "playwright tests/page/page-fill.spec.ts:35 FI-003"
+ },
+ {
+  "id": "FIL-03",
+  "priority": "P0",
+  "title": "Date after a click (picker open); FI-010 time, FI-011 month, FI-012 week",
+  "upstream": "playwright tests/page/page-fill.spec.ts:82 FI-008"
+ },
+ {
+  "id": "FIL-04",
+  "priority": "P0",
+  "title": "datetime-local value is normalised by the browser",
+  "upstream": "playwright tests/page/page-fill.spec.ts:151 FI-013"
+ },
+ {
+  "id": "FIL-05",
+  "priority": "P1",
+  "title": "Range input; the browser normalises and clamps",
+  "upstream": "playwright tests/page/page-fill.spec.ts:54 FI-005"
+ },
+ {
+  "id": "FIL-06",
+  "priority": "P1",
+  "title": "Synthetic input is composed and leaves the shadow root; change is not",
+  "upstream": "playwright tests/page/page-fill.spec.ts:98 FI-009"
+ },
+ {
+  "id": "FIL-07",
+  "priority": "P0",
+  "title": "contenteditable",
+  "upstream": "playwright tests/page/page-fill.spec.ts:165 FI-014"
+ },
+ {
+  "id": "FIL-08",
+  "priority": "P1",
+  "title": "Editor that cancels beforeinput and writes the text itself: no double text",
+  "upstream": "playwright tests/page/page-fill.spec.ts:180 FI-016"
+ },
+ {
+  "id": "FIL-09",
+  "priority": "P0",
+  "title": "Fill replaces the old value, whatever the selection",
+  "upstream": "playwright tests/page/page-fill.spec.ts:205 FI-017"
+ },
+ {
+  "id": "FIL-10",
+  "priority": "P0",
+  "title": "Not fillable",
+  "upstream": "playwright tests/page/page-fill.spec.ts:231 FI-018"
+ },
+ {
+  "id": "FIL-11",
+  "priority": "P0",
+  "title": "Wait for enabled",
+  "upstream": "playwright tests/page/page-fill.spec.ts:246 FI-020"
+ },
+ {
+  "id": "FIL-12",
+  "priority": "P0",
+  "title": "Wait for editable (readonly)",
+  "upstream": "playwright tests/page/page-fill.spec.ts:261 FI-021"
+ },
+ {
+  "id": "FIL-13",
+  "priority": "P0",
+  "title": "Text goes to the target frame even when an iframe has focus",
+  "upstream": "playwright tests/page/page-fill.spec.ts:303 FI-025"
+ },
+ {
+  "id": "FIL-14",
+  "priority": "P0",
+  "title": "Target in an inert container: never type into the previously focused field",
+  "upstream": "playwright tests/page/page-fill.spec.ts:393 FI-034"
+ },
+ {
+  "id": "FIL-15",
+  "priority": "P0",
+  "title": "Number input rejects text",
+  "upstream": "playwright tests/page/page-fill.spec.ts:336 FI-029"
+ },
+ {
+  "id": "FIL-16",
+  "priority": "P0",
+  "title": "Fill with an empty string clears",
+  "upstream": "playwright tests/page/page-fill.spec.ts:343 FI-030"
+ },
+ {
+  "id": "FIL-17",
+  "priority": "P0",
+  "title": "Fill whose input handler navigates",
+  "upstream": "playwright tests/page/page-fill.spec.ts:351 FI-031"
+ },
+ {
+  "id": "FIL-18",
+  "priority": "P0",
+  "title": "Two fills back to back",
+  "upstream": "playwright tests/page/page-fill.spec.ts:362 FI-032"
+ },
+ {
+  "id": "FIL-19",
+  "priority": "P1",
+  "title": "Focus handler collapses the selection",
+  "upstream": "playwright tests/page/page-fill.spec.ts:371 FI-033"
+ },
+ {
+  "id": "FIL-20",
+  "priority": "P0",
+  "title": "Fill and read value through a label",
+  "upstream": "playwright tests/page/retarget.spec.ts:214 RE-010"
+ },
+ {
+  "id": "FIL-21",
+  "priority": "P1",
+  "title": "Page overrides window.Event with a throwing constructor",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:193"
+ },
+ {
+  "id": "FIL-22",
+  "priority": "P1",
+  "title": "Focus on a non-focusable element does not blur the current one",
+  "upstream": "playwright tests/page/page-focus.spec.ts:183 FO-010"
+ },
+ {
+  "id": "FIL-23",
+  "priority": "P1",
+  "title": "Script focus from the page into an iframe",
+  "upstream": "playwright tests/page/page-focus.spec.ts:240 FO-013"
+ },
+ {
+  "id": "KEY-01",
+  "priority": "P0",
+  "title": "Type into the focused textarea",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:23 KB-001"
+ },
+ {
+  "id": "KEY-02",
+  "priority": "P0",
+  "title": "Only the cancelled keys are lost",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:201 KB-013"
+ },
+ {
+  "id": "KEY-03",
+  "priority": "P0",
+  "title": "Event order of a printable key",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:106 KB-007"
+ },
+ {
+  "id": "KEY-04",
+  "priority": "P0",
+  "title": "New line, and characters without a key",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:291 KB-020"
+ },
+ {
+  "id": "KEY-05",
+  "priority": "P0",
+  "title": "Enter, NumpadEnter, \\n, \\r",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:355 KB-025"
+ },
+ {
+  "id": "KEY-06",
+  "priority": "P0",
+  "title": "Unknown key",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:396 KB-027"
+ },
+ {
+  "id": "KEY-07",
+  "priority": "P0",
+  "title": "ControlOrMeta+a then Backspace",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:422 KB-030"
+ },
+ {
+  "id": "KEY-08",
+  "priority": "P1",
+  "title": "Alt combinations insert no text",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:72 KB-005"
+ },
+ {
+  "id": "KEY-09",
+  "priority": "P0",
+  "title": "Space activates a button",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:551 KB-041"
+ },
+ {
+  "id": "KEY-10",
+  "priority": "P0",
+  "title": "Type in 2 contenteditables in one shadow root",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:608 KB-046"
+ },
+ {
+  "id": "KEY-11",
+  "priority": "P0",
+  "title": "Press on an unfocused input puts the caret at the start",
+  "upstream": "playwright tests/page/elementhandle-press.spec.ts:26 EH-063"
+ },
+ {
+  "id": "KEY-12",
+  "priority": "P0",
+  "title": "Press on the focused input keeps the user selection",
+  "upstream": "playwright tests/page/elementhandle-press.spec.ts:43 EH-065"
+ },
+ {
+  "id": "KEY-13",
+  "priority": "P1",
+  "title": "Tab moves focus out of an iframe",
+  "upstream": "playwright tests/page/page-focus.spec.ts:226 FO-012"
+ },
+ {
+  "id": "KEY-14",
+  "priority": "P0",
+  "title": "Typing follows the focus that the page moves (OTP fields), cypress issue 2240",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:2179"
+ },
+ {
+  "id": "KEY-15",
+  "priority": "P1",
+  "title": "Focus lost in the middle, no new target",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:2192"
+ },
+ {
+  "id": "KEY-16",
+  "priority": "P1",
+  "title": "Focus handler sets the selection",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:932"
+ },
+ {
+  "id": "KEY-17",
+  "priority": "P1",
+  "title": "Focus handler selects all",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:978"
+ },
+ {
+  "id": "KEY-18",
+  "priority": "P1",
+  "title": "Number input drops invalid characters",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:1261"
+ },
+ {
+  "id": "KEY-19",
+  "priority": "P1",
+  "title": "keyup comes after the microtasks of input",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:3231"
+ },
+ {
+  "id": "KEY-20",
+  "priority": "P1",
+  "title": "Key events leave the shadow root",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type.cy.ts:3270"
+ },
+ {
+  "id": "KEY-21",
+  "priority": "P1",
+  "title": "Enter on a button in a shadow root",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/type_events.cy.ts:661"
+ },
+ {
+  "id": "SEL-01",
+  "priority": "P0",
+  "title": "Select by value",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:23 SO-001"
+ },
+ {
+  "id": "SEL-02",
+  "priority": "P0",
+  "title": "Text falls back to the label",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:37 SO-003"
+ },
+ {
+  "id": "SEL-03",
+  "priority": "P0",
+  "title": "Not a select",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:130 SO-015"
+ },
+ {
+  "id": "SEL-04",
+  "priority": "P0",
+  "title": "Wait until the option exists",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:243 SO-026"
+ },
+ {
+  "id": "SEL-05",
+  "priority": "P0",
+  "title": "Wait until the option is enabled",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:356 SO-031"
+ },
+ {
+  "id": "SEL-06",
+  "priority": "P0",
+  "title": "The select is swapped during the wait",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:418 SO-033"
+ },
+ {
+  "id": "SEL-07",
+  "priority": "P1",
+  "title": "Select the option that is already selected",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/select.cy.ts:390"
+ },
+ {
+  "id": "SEL-08",
+  "priority": "P0",
+  "title": "Check, and no-op when already checked",
+  "upstream": "playwright tests/page/page-check.spec.ts:20 CH-001"
+ },
+ {
+  "id": "SEL-09",
+  "priority": "P0",
+  "title": "Uncheck a radio",
+  "upstream": "playwright tests/page/page-check.spec.ts:149 CH-017"
+ },
+ {
+  "id": "SEL-10",
+  "priority": "P1",
+  "title": "Indeterminate checkbox",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/actions/check.cy.ts:76"
+ },
+ {
+  "id": "VIS-01",
+  "priority": "P0",
+  "title": "Base cases; page shadows a DOM API (<input name=\"checkVisibility\"> in a form)",
+  "upstream": "playwright tests/page/locator-is-visible.spec.ts:20 LO-115"
+ },
+ {
+  "id": "VIS-02",
+  "priority": "P0",
+  "title": "opacity:0 is visible",
+  "upstream": "playwright tests/page/locator-is-visible.spec.ts:41 LO-116"
+ },
+ {
+  "id": "VIS-03",
+  "priority": "P0",
+  "title": "Content of a closed <details>",
+  "upstream": "playwright tests/page/locator-is-visible.spec.ts:51 LO-118"
+ },
+ {
+  "id": "VIS-04",
+  "priority": "P0",
+  "title": "Light child without a slot",
+  "upstream": "playwright tests/page/locator-is-visible.spec.ts:80 LO-120"
+ },
+ {
+  "id": "VIS-05",
+  "priority": "P1",
+  "title": "display:contents: visible when a text node or a child has a box",
+  "upstream": "playwright tests/page/selectors-misc.spec.ts:353 SE-147"
+ },
+ {
+  "id": "VIS-06",
+  "priority": "P1",
+  "title": "Table of 254 labelled elements in 5 files, cy-expect or cy-modern-expect on each",
+  "upstream": "cypress packages/driver/cypress/e2e/dom/visibility.cy.ts:322"
+ },
+ {
+  "id": "NAV-01",
+  "priority": "P0",
+  "title": "Goto returns after load",
+  "upstream": "playwright tests/page/page-goto.spec.ts:23 NA-001"
+ },
+ {
+  "id": "NAV-02",
+  "priority": "P0",
+  "title": "Cross-process goto",
+  "upstream": "playwright tests/page/page-goto.spec.ts:64 NA-006"
+ },
+ {
+  "id": "NAV-03",
+  "priority": "P0",
+  "title": "Server answers 204",
+  "upstream": "playwright tests/page/page-goto.spec.ts:400 NA-020"
+ },
+ {
+  "id": "NAV-04",
+  "priority": "P0",
+  "title": "Connection refused",
+  "upstream": "playwright tests/page/page-goto.spec.ts:481 NA-029"
+ },
+ {
+  "id": "NAV-05",
+  "priority": "P0",
+  "title": "Timeout names the URL",
+  "upstream": "playwright tests/page/page-goto.spec.ts:495 NA-030"
+ },
+ {
+  "id": "NAV-06",
+  "priority": "P0",
+  "title": "Same-document hash navigation",
+  "upstream": "playwright tests/page/page-goto.spec.ts:357 NA-014"
+ },
+ {
+  "id": "NAV-07",
+  "priority": "P0",
+  "title": "Replaced by a second goto",
+  "upstream": "playwright tests/page/page-goto.spec.ts:584 NA-037"
+ },
+ {
+  "id": "NAV-08",
+  "priority": "P0",
+  "title": "Form target=_blank",
+  "upstream": "playwright tests/page/page-navigation.spec.ts:36 NA-069"
+ },
+ {
+  "id": "NAV-09",
+  "priority": "P0",
+  "title": "Back and forward over pushState",
+  "upstream": "playwright tests/page/page-history.spec.ts:39 NA-072"
+ },
+ {
+  "id": "NAV-10",
+  "priority": "P0",
+  "title": "BFCache off",
+  "upstream": "playwright tests/page/page-history.spec.ts:94 NA-074"
+ },
+ {
+  "id": "WAI-01",
+  "priority": "P0",
+  "title": "Click waits for the navigation commit",
+  "upstream": "playwright tests/page/page-autowaiting-basic.spec.ts:32 AW-001"
+ },
+ {
+  "id": "WAI-02",
+  "priority": "P0",
+  "title": "Goto right after a submit click",
+  "upstream": "playwright tests/page/page-autowaiting-basic.spec.ts:116 AW-009"
+ },
+ {
+  "id": "WAI-03",
+  "priority": "P0",
+  "title": "Link to a page with a certificate error",
+  "upstream": "playwright tests/page/page-autowaiting-no-hang.spec.ts:20 AW-013"
+ },
+ {
+  "id": "WAI-04",
+  "priority": "P0",
+  "title": "Click while a navigation is stalled before commit",
+  "upstream": "playwright tests/page/page-autowaiting-no-hang.spec.ts:93 AW-021"
+ },
+ {
+  "id": "WAI-05",
+  "priority": "P1",
+  "title": "Navigation API intercept()",
+  "upstream": "playwright tests/page/page-autowaiting-no-hang.spec.ts:119 AW-022"
+ },
+ {
+  "id": "WAI-06",
+  "priority": "P0",
+  "title": "Wait for a selector over reload and a cross-process goto",
+  "upstream": "playwright tests/page/page-wait-for-selector-2.spec.ts:23 WA-044"
+ },
+ {
+  "id": "WAI-07",
+  "priority": "P0",
+  "title": "Wait for URL after pushState",
+  "upstream": "playwright tests/page/page-wait-for-url.spec.ts:74 WA-116"
+ },
+ {
+  "id": "WAI-08",
+  "priority": "P0",
+  "title": "Network idle = 500 ms without a request",
+  "upstream": "playwright tests/page/page-network-idle.spec.ts:84 NE-071"
+ },
+ {
+  "id": "WAI-09",
+  "priority": "P1",
+  "title": "EventSource does not block network idle",
+  "upstream": "playwright tests/page/page-network-idle.spec.ts:211 NE-082"
+ },
+ {
+  "id": "FRM-01",
+  "priority": "P0",
+  "title": "Locator in an iframe",
+  "upstream": "playwright tests/page/locator-frame.spec.ts:69 LO-089"
+ },
+ {
+  "id": "FRM-02",
+  "priority": "P0",
+  "title": "Iframe with a 4px border and margins, 2x2 target",
+  "upstream": "playwright tests/page/page-click.spec.ts:1047 CL-074"
+ },
+ {
+  "id": "FRM-03",
+  "priority": "P0",
+  "title": "Iframe added late, then navigated",
+  "upstream": "playwright tests/page/locator-frame.spec.ts:134 LO-098"
+ },
+ {
+  "id": "FRM-04",
+  "priority": "P0",
+  "title": "Frame navigates while the click waits",
+  "upstream": "playwright tests/page/locator-frame.spec.ts:195 LO-101"
+ },
+ {
+  "id": "FRM-05",
+  "priority": "P0",
+  "title": "Missing iframe: error names the frame step",
+  "upstream": "playwright tests/page/locator-frame.spec.ts:98 LO-092"
+ },
+ {
+  "id": "FRM-06",
+  "priority": "P0",
+  "title": "Missing frame counts as hidden and detached",
+  "upstream": "playwright tests/page/locator-frame.spec.ts:261 LO-107"
+ },
+ {
+  "id": "FRM-07",
+  "priority": "P1",
+  "title": "Click in a hidden iframe waits and says why",
+  "upstream": "playwright tests/page/locator-frame.spec.ts:351 LO-112"
+ },
+ {
+  "id": "FRM-08",
+  "priority": "P0",
+  "title": "A stalled sibling iframe does not block the page",
+  "upstream": "playwright tests/page/locator-any-frame.spec.ts:521 LO-050"
+ },
+ {
+  "id": "OOP-01",
+  "priority": "P0",
+  "title": "Detect the OOPIF",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:27 OO-001"
+ },
+ {
+  "id": "OOP-02",
+  "priority": "P0",
+  "title": "Click inside an OOPIF with an offset",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:313 OO-020"
+ },
+ {
+  "id": "OOP-03",
+  "priority": "P0",
+  "title": "Remote, local, remote",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:75 OO-005"
+ },
+ {
+  "id": "OOP-04",
+  "priority": "P0",
+  "title": "Frame goto from local to cross-origin",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:403 OO-027"
+ },
+ {
+  "id": "OOP-05",
+  "priority": "P0",
+  "title": "Iframe removed right after it goes cross-process: no ghost frame",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:502 OO-030"
+ },
+ {
+  "id": "LOC-01",
+  "priority": "P0",
+  "title": "CSS pierces open shadow roots",
+  "upstream": "playwright tests/page/selectors-css.spec.ts:77 SE-002"
+ },
+ {
+  "id": "LOC-02",
+  "priority": "P0",
+  "title": "Text match picks the smallest element",
+  "upstream": "playwright tests/page/selectors-text.spec.ts:153 SE-031"
+ },
+ {
+  "id": "LOC-03",
+  "priority": "P0",
+  "title": "Exact text over nested nodes",
+  "upstream": "playwright tests/page/selectors-text.spec.ts:481 SE-049"
+ },
+ {
+  "id": "LOC-04",
+  "priority": "P1",
+  "title": "HTML comments and new lines in text",
+  "upstream": "playwright tests/page/selectors-text.spec.ts:186 SE-032"
+ },
+ {
+  "id": "LOC-05",
+  "priority": "P0",
+  "title": "Skip head, script, style text",
+  "upstream": "playwright tests/page/selectors-text.spec.ts:339 SE-039"
+ },
+ {
+  "id": "LOC-06",
+  "priority": "P0",
+  "title": "Buttons by value",
+  "upstream": "playwright tests/page/selectors-text.spec.ts:365 SE-040"
+ },
+ {
+  "id": "LOC-07",
+  "priority": "P1",
+  "title": "Text with every special character",
+  "upstream": "cypress packages/driver/cypress/e2e/commands/querying/querying.cy.ts:1762"
+ },
+ {
+  "id": "LOC-08",
+  "priority": "P0",
+  "title": "Implicit roles",
+  "upstream": "playwright tests/page/selectors-role.spec.ts:19 SE-050"
+ },
+ {
+  "id": "LOC-09",
+  "priority": "P0",
+  "title": "Role query hides inaccessible elements",
+  "upstream": "playwright tests/page/selectors-role.spec.ts:376 SE-059"
+ },
+ {
+  "id": "LOC-10",
+  "priority": "P0",
+  "title": "Accessible name: exact, substring, regex, spaces",
+  "upstream": "playwright tests/page/selectors-role.spec.ts:464 SE-060"
+ },
+ {
+  "id": "LOC-11",
+  "priority": "P0",
+  "title": "Get by label: for, wrapping label, form-associated custom element",
+  "upstream": "playwright tests/page/selectors-get-by.spec.ts:74 SE-077"
+ },
+ {
+  "id": "LOC-12",
+  "priority": "P0",
+  "title": "Test id",
+  "upstream": "playwright tests/page/selectors-get-by.spec.ts:19 SE-071"
+ },
+ {
+  "id": "LOC-13",
+  "priority": "P0",
+  "title": "Chained locators, first, last, nth",
+  "upstream": "playwright tests/page/locator-query.spec.ts:20 LO-157"
+ },
+ {
+  "id": "LOC-14",
+  "priority": "P0",
+  "title": "A locator built on the page is re-rooted in a frame",
+  "upstream": "playwright tests/page/locator-misc-2.spec.ts:187 LO-154"
+ },
+ {
+  "id": "LOC-15",
+  "priority": "P1",
+  "title": "Page overwrote Map",
+  "upstream": "playwright tests/page/locator-misc-2.spec.ts:180 LO-153"
+ },
+ {
+  "id": "STR-01",
+  "priority": "P0",
+  "title": "More than one match is an error that lists candidates",
+  "upstream": "playwright tests/page/page-strict.spec.ts:19 SM-001"
+ },
+ {
+  "id": "STR-02",
+  "priority": "P0",
+  "title": "Strictness violation in an assertion",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:640 EX-240"
+ },
+ {
+  "id": "AST-01",
+  "priority": "P0",
+  "title": "Failure message has locator, expected, received, timeout and log",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:54 EX-006"
+ },
+ {
+  "id": "AST-02",
+  "priority": "P0",
+  "title": "A negative assertion on a missing element FAILS",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:120 EX-012"
+ },
+ {
+  "id": "AST-03",
+  "priority": "P0",
+  "title": "Hidden passes on a missing element (not visible too)",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:422 EX-053"
+ },
+ {
+  "id": "AST-04",
+  "priority": "P0",
+  "title": "Timeout 1 ms still makes one real check",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:157 EX-015"
+ },
+ {
+  "id": "AST-05",
+  "priority": "P0",
+  "title": "Element shows up between two retries, just before the deadline",
+  "upstream": "playwright tests/page/expect-timeout.spec.ts:114 EX-252"
+ },
+ {
+  "id": "AST-06",
+  "priority": "P0",
+  "title": "Assertion survives a navigation",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:403 EX-051"
+ },
+ {
+  "id": "AST-07",
+  "priority": "P0",
+  "title": "Text with a string: normalise spaces, nbsp, zero-width space, soft hyphen",
+  "upstream": "playwright tests/page/expect-to-have-text.spec.ts:93 EX-280"
+ },
+ {
+  "id": "AST-08",
+  "priority": "P0",
+  "title": "not text on a missing element fails",
+  "upstream": "playwright tests/page/expect-to-have-text.spec.ts:217 EX-290"
+ },
+ {
+  "id": "AST-09",
+  "priority": "P0",
+  "title": "Focused in a shadow root",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:500 EX-063"
+ },
+ {
+  "id": "AST-10",
+  "priority": "P0",
+  "title": "Page closes during an assertion",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:668 EX-242"
+ },
+ {
+  "id": "AST-11",
+  "priority": "P0",
+  "title": "Navigation during a one-shot check is retried",
+  "upstream": "playwright tests/page/expect-timeout.spec.ts:80 EX-249"
+ },
+ {
+  "id": "DLG-01",
+  "priority": "P0",
+  "title": "Alert event",
+  "upstream": "playwright tests/page/page-dialog.spec.ts:22 DI-001"
+ },
+ {
+  "id": "DLG-02",
+  "priority": "P0",
+  "title": "Prompt accepted with text",
+  "upstream": "playwright tests/page/page-dialog.spec.ts:65 DI-005"
+ },
+ {
+  "id": "DLG-03",
+  "priority": "P0",
+  "title": "No listener: dismiss the dialog, and the click ends",
+  "upstream": "playwright tests/page/page-dialog.spec.ts:147 DI-013"
+ },
+ {
+  "id": "DLG-04",
+  "priority": "P0",
+  "title": "Listener that does not answer: the click times out, no deadlock",
+  "upstream": "playwright tests/page/page-click-react.spec.ts:24 CL-106"
+ },
+ {
+  "id": "DLG-05",
+  "priority": "P0",
+  "title": "Close of the browser ignores beforeunload",
+  "upstream": "playwright tests/library/beforeunload.spec.ts:20 BU-001"
+ },
+ {
+  "id": "DLG-06",
+  "priority": "P1",
+  "title": "Dismissed beforeunload does not block the next steps",
+  "upstream": "playwright tests/library/beforeunload.spec.ts:92 BU-007"
+ },
+ {
+  "id": "POP-01",
+  "priority": "P0",
+  "title": "Click on target=_blank",
+  "upstream": "playwright tests/page/page-event-popup.spec.ts:115 PO-010"
+ },
+ {
+  "id": "POP-02",
+  "priority": "P0",
+  "title": "Alert from a new popup",
+  "upstream": "playwright tests/page/page-event-popup.spec.ts:61 PO-005"
+ },
+ {
+  "id": "POP-03",
+  "priority": "P0",
+  "title": "Init script runs in the popup and after its reload",
+  "upstream": "playwright tests/library/popup.spec.ts:209 PO-024"
+ },
+ {
+  "id": "UPL-01",
+  "priority": "P0",
+  "title": "File from disk",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:24 IF-001"
+ },
+ {
+  "id": "UPL-02",
+  "priority": "P0",
+  "title": "input then change fire",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:368 IF-018"
+ },
+ {
+  "id": "UPL-03",
+  "priority": "P0",
+  "title": "File from memory",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:289 IF-014"
+ },
+ {
+  "id": "UPL-04",
+  "priority": "P1",
+  "title": "lastModified",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:441 IF-021"
+ },
+ {
+  "id": "UPL-05",
+  "priority": "P0",
+  "title": "Chooser from a detached input (input.click())",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:129 FC-008"
+ },
+ {
+  "id": "DWL-01",
+  "priority": "P0",
+  "title": "Goto that becomes a download",
+  "upstream": "playwright tests/library/download.spec.ts:54 DO-001"
+ },
+ {
+  "id": "DWL-02",
+  "priority": "P0",
+  "title": "Click on <a download> uses its name",
+  "upstream": "playwright tests/library/download.spec.ts:136 DO-006"
+ },
+ {
+  "id": "DWL-03",
+  "priority": "P0",
+  "title": "Download in a target=_blank tab",
+  "upstream": "playwright tests/library/download.spec.ts:316 DO-017"
+ },
+ {
+  "id": "DWL-04",
+  "priority": "P0",
+  "title": "Close during a stalled download",
+  "upstream": "playwright tests/library/download.spec.ts:438 DO-024"
+ },
+ {
+  "id": "SHT-01",
+  "priority": "P0",
+  "title": "Viewport image",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:32 SS-001"
+ },
+ {
+  "id": "SHT-02",
+  "priority": "P0",
+  "title": "Full page",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:231 SS-011"
+ },
+ {
+  "id": "SHT-03",
+  "priority": "P0",
+  "title": "Element larger than the viewport",
+  "upstream": "playwright tests/page/elementhandle-screenshot.spec.ts:108 EH-079"
+ },
+ {
+  "id": "SHT-04",
+  "priority": "P0",
+  "title": "Zero-height element",
+  "upstream": "playwright tests/page/elementhandle-screenshot.spec.ts:205 EH-084"
+ },
+ {
+  "id": "SHT-05",
+  "priority": "P0",
+  "title": "Web font never loads: honour the timeout and say why",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:1033 SS-064"
+ },
+ {
+  "id": "SHT-06",
+  "priority": "P0",
+  "title": "Screenshot in a redirect loop",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:452 SS-027"
+ },
+ {
+  "id": "SHT-07",
+  "priority": "P0",
+  "title": "Stalled subframe",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:668 SS-047"
+ },
+ {
+  "id": "NET-01",
+  "priority": "P0",
+  "title": "Failed request",
+  "upstream": "playwright tests/page/page-event-network.spec.ts:45 NE-086"
+ },
+ {
+  "id": "NET-02",
+  "priority": "P0",
+  "title": "Redirect events",
+  "upstream": "playwright tests/page/page-event-network.spec.ts:95 NE-089"
+ },
+ {
+  "id": "NET-03",
+  "priority": "P1",
+  "title": "Request cancelled by a navigation",
+  "upstream": "playwright tests/page/page-event-network.spec.ts:119 NE-090, NE-143"
+ },
+ {
+  "id": "NET-04",
+  "priority": "P0",
+  "title": "Wait for a response with a predicate",
+  "upstream": "playwright tests/page/page-wait-for-response.spec.ts:20 WA-129, WA-133, WA-134"
+ },
+ {
+  "id": "NET-05",
+  "priority": "P1",
+  "title": "Unhandled rejection is a page error",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:196 ER-010"
+ },
+ {
+  "id": "NET-06",
+  "priority": "P1",
+  "title": "Service worker origin: back after a cross-process goto",
+  "upstream": "playwright tests/page/page-goto.spec.ts:789 NA-051"
+ },
+ {
+  "id": "LIF-01",
+  "priority": "P0",
+  "title": "Renderer crash event",
+  "upstream": "playwright tests/library/page-event-crash.spec.ts:42 ER-014"
+ },
+ {
+  "id": "LIF-02",
+  "priority": "P0",
+  "title": "Actions after a crash fail at once",
+  "upstream": "playwright tests/library/page-event-crash.spec.ts:51 ER-015"
+ },
+ {
+  "id": "LIF-03",
+  "priority": "P1",
+  "title": "A crashed page is not closed and can be closed",
+  "upstream": "playwright tests/library/page-event-crash.spec.ts:103 ER-020"
+ },
+ {
+  "id": "LIF-04",
+  "priority": "P0",
+  "title": "Close ends every pending evaluate, also in a stalled frame",
+  "upstream": "playwright tests/library/page-close.spec.ts:56 PA-042"
+ },
+ {
+  "id": "LIF-05",
+  "priority": "P0",
+  "title": "Close ends a pending assertion",
+  "upstream": "playwright tests/library/page-close.spec.ts:30 PA-040"
+ },
+ {
+  "id": "LIF-06",
+  "priority": "P0",
+  "title": "Browser goes away when the parent is killed",
+  "upstream": "playwright tests/library/signals.spec.ts:25 SI-001"
+ },
+ {
+  "id": "LIF-07",
+  "priority": "P0",
+  "title": "Temp profile removed on exit",
+  "upstream": "playwright tests/library/signals.spec.ts:45 SI-002"
+ },
+ {
+  "id": "LIF-08",
+  "priority": "P0",
+  "title": "Clicked nodes are not kept alive",
+  "upstream": "playwright tests/page/page-leaks.spec.ts:85 LE-001"
+ },
+ {
+  "id": "BTP-01",
+  "priority": "P0",
+  "title": "The page re-renders the pressed node on mousedown: Chromium sends no click because the pressed node is gone",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "BTP-02",
+  "priority": "P0",
+  "title": "The whole button is replaced on mousedown",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "BTP-03",
+  "priority": "P0",
+  "title": "Button disables itself on hover",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "BTP-04",
+  "priority": "P0",
+  "title": "Layout shift on blur: validation text pushes the button away between mousedown and mouseup",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "BTP-05",
+  "priority": "P0",
+  "title": "Element that moves away on mouseenter and back on mouseleave",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "BTP-06",
+  "priority": "P0",
+  "title": "Value that the browser rejects",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "EVT-01",
+  "priority": "P0",
+  "title": "Console event, with the text of all values",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:21 CM-001"
+ },
+ {
+  "id": "EVT-02",
+  "priority": "P0",
+  "title": "Type and text of each function of the console",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:58 CM-004"
+ },
+ {
+  "id": "EVT-03",
+  "priority": "P1",
+  "title": "Console with a window, and with what has no text",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:120 CM-006, CM-007, CM-011"
+ },
+ {
+  "id": "EVT-04",
+  "priority": "P1",
+  "title": "What the browser writes to the console itself",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:146 CM-008"
+ },
+ {
+  "id": "EVT-05",
+  "priority": "P0",
+  "title": "Place of a console message",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:157 CM-009"
+ },
+ {
+  "id": "EVT-06",
+  "priority": "P1",
+  "title": "A rejection that is caught later counts for nothing",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:224 CM-013"
+ },
+ {
+  "id": "EVT-07",
+  "priority": "P0",
+  "title": "The last messages of the console",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:286 CM-017, CM-018"
+ },
+ {
+  "id": "EVT-08",
+  "priority": "P1",
+  "title": "The messages since the last navigation",
+  "upstream": "playwright tests/page/page-event-console.spec.ts:324 CM-019"
+ },
+ {
+  "id": "EVT-09",
+  "priority": "P0",
+  "title": "Exception with its name, message and stack",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:21 ER-001, ER-003"
+ },
+ {
+  "id": "EVT-10",
+  "priority": "P1",
+  "title": "Exception of a script of another site",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:21 ER-001"
+ },
+ {
+  "id": "EVT-11",
+  "priority": "P1",
+  "title": "Exceptions with a name of their own, or none",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:124 ER-004, ER-005"
+ },
+ {
+  "id": "EVT-12",
+  "priority": "P1",
+  "title": "What a script throws that is no Error",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:154 ER-006, ER-007, ER-008"
+ },
+ {
+  "id": "EVT-13",
+  "priority": "P0",
+  "title": "The last exceptions",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:227 ER-012"
+ },
+ {
+  "id": "EVT-14",
+  "priority": "P1",
+  "title": "Script that cannot be read",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:253 ER-013"
+ },
+ {
+  "id": "EVT-15",
+  "priority": "P0",
+  "title": "One load event for one document, whatever an iframe does",
+  "upstream": "playwright tests/page/page-event-load.spec.ts:20 NA-087, NA-088"
+ },
+ {
+  "id": "EVT-16",
+  "priority": "P0",
+  "title": "A closed dialog is told once",
+  "upstream": "playwright tests/page/page-dialog.spec.ts:32 DI-002, DI-003, DI-004"
+ },
+ {
+  "id": "EVT-17",
+  "priority": "P1",
+  "title": "Several dialogs of one document",
+  "upstream": "playwright tests/page/page-dialog.spec.ts:110 DI-010, DI-011"
+ },
+ {
+  "id": "EVT-18",
+  "priority": "P0",
+  "title": "Dialog of the first script of a popup",
+  "upstream": "playwright tests/page/page-event-popup.spec.ts:61 PO-005, tests/library/browsercontext-events.spec.ts:116 BC-039, BC-041"
+ },
+ {
+  "id": "EVT-19",
+  "priority": "P0",
+  "title": "Dialog of an inline script of a popup",
+  "upstream": "playwright tests/library/browsercontext-events.spec.ts:167 BC-042"
+ },
+ {
+  "id": "EVT-20",
+  "priority": "P0",
+  "title": "The context hears its pages",
+  "upstream": "playwright tests/library/browsercontext-events.spec.ts:20 BC-032, BC-034, BC-037, BC-038, BC-043"
+ },
+ {
+  "id": "EVT-21",
+  "priority": "P0",
+  "title": "A popup that is closed at once is still told",
+  "upstream": "playwright tests/page/page-event-popup.spec.ts:38 PO-003, PO-004, tests/library/browsercontext-events.spec.ts:72 BC-036"
+ },
+ {
+  "id": "EVT-22",
+  "priority": "P0",
+  "title": "A new page and its opener",
+  "upstream": "playwright tests/library/browsercontext-page-event.spec.ts:129 BC-069, BC-071, BC-072"
+ },
+ {
+  "id": "EVT-23",
+  "priority": "P0",
+  "title": "A function that a new page gets hears everything of it",
+  "upstream": "playwright tests/library/browsercontext-page-event.spec.ts:143 BC-070"
+ },
+ {
+  "id": "EVT-24",
+  "priority": "P1",
+  "title": "A function that is removed hears nothing more",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:192 ER-009, tests/page/page-listeners.spec.ts:25 EE-001"
+ },
+ {
+  "id": "EVT-25",
+  "priority": "P1",
+  "title": "A caught fetch that a navigation ends is no page error",
+  "upstream": "playwright tests/page/page-event-pageerror.spec.ts:289 ER-022"
+ },
+ {
+  "id": "EVT-26",
+  "priority": "P0",
+  "title": "Popup from an iframe",
+  "upstream": "playwright tests/page/page-event-popup.spec.ts:149 PO-013"
+ },
+ {
+  "id": "EVT-27",
+  "priority": "P1",
+  "title": "Popups without a way back to the opener",
+  "upstream": "playwright tests/page/page-event-popup.spec.ts:96 PO-008, PO-009, PO-011, PO-012"
+ },
+ {
+  "id": "DNL-01",
+  "priority": "P0",
+  "title": "A download by a navigation, and the page stays",
+  "upstream": "playwright tests/library/download.spec.ts:75 DO-002"
+ },
+ {
+  "id": "DNL-02",
+  "priority": "P0",
+  "title": "Name and address of the download attribute",
+  "upstream": "playwright tests/library/download.spec.ts:124 DO-005, DO-006, DO-013"
+ },
+ {
+  "id": "DNL-03",
+  "priority": "P0",
+  "title": "Save to a path whose directories do not exist, and over a file",
+  "upstream": "playwright tests/library/download.spec.ts:150 DO-007, DO-008, DO-009, DO-010"
+ },
+ {
+  "id": "DNL-04",
+  "priority": "P0",
+  "title": "The event tells of every download",
+  "upstream": "playwright tests/library/download.spec.ts:267 DO-014, DO-015"
+ },
+ {
+  "id": "DNL-05",
+  "priority": "P0",
+  "title": "Download in a new window",
+  "upstream": "playwright tests/library/download.spec.ts:316 DO-017"
+ },
+ {
+  "id": "DNL-06",
+  "priority": "P0",
+  "title": "Delete a file",
+  "upstream": "playwright tests/library/download.spec.ts:232 DO-012, DO-018"
+ },
+ {
+  "id": "DNL-07",
+  "priority": "P0",
+  "title": "Cancel a download",
+  "upstream": "playwright tests/library/download.spec.ts:524 DO-027"
+ },
+ {
+  "id": "NET-07",
+  "priority": "P0",
+  "title": "Request and response of a document",
+  "upstream": "playwright tests/page/page-event-network.spec.ts:21 NE-084, NE-085, NE-087, NE-088"
+ },
+ {
+  "id": "NET-08",
+  "priority": "P0",
+  "title": "Requests of iframes and scripts",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:28 NE-092, NE-093, NE-094"
+ },
+ {
+  "id": "NET-09",
+  "priority": "P1",
+  "title": "Types of requests, and which ask for a document",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:343 NE-021, NE-022, NE-023"
+ },
+ {
+  "id": "NET-10",
+  "priority": "P1",
+  "title": "A request of a script for the address of the page",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:247 NE-101"
+ },
+ {
+  "id": "NET-11",
+  "priority": "P0",
+  "title": "An answer without content",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:262 NE-102, NE-103"
+ },
+ {
+  "id": "NET-12",
+  "priority": "P1",
+  "title": "The question before a request to another site is not told of",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:316 NE-105"
+ },
+ {
+  "id": "NET-13",
+  "priority": "P1",
+  "title": "The last hundred requests",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:403 NE-107"
+ },
+ {
+  "id": "NET-14",
+  "priority": "P0",
+  "title": "Headers of a request, with cookies",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:81 NE-006, NE-024, NE-026"
+ },
+ {
+  "id": "NET-15",
+  "priority": "P1",
+  "title": "Headers of each answer in a chain of redirects",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:433 NE-025"
+ },
+ {
+  "id": "NET-16",
+  "priority": "P0",
+  "title": "Body of a request",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:210 NE-011, NE-012, NE-015, NE-016"
+ },
+ {
+  "id": "NET-17",
+  "priority": "P1",
+  "title": "Bodies of other methods, and text that is not ASCII",
+  "upstream": "playwright tests/page/network-post-data.spec.ts:19 NE-108, NE-109, NE-110, NE-111"
+ },
+ {
+  "id": "NET-18",
+  "priority": "P1",
+  "title": "Data of a form",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:288 NE-017"
+ },
+ {
+  "id": "NET-19",
+  "priority": "P0",
+  "title": "Status and headers of a response",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:23 NE-030, NE-042, NE-055"
+ },
+ {
+  "id": "NET-20",
+  "priority": "P0",
+  "title": "Content of a document",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:55 NE-032, NE-038"
+ },
+ {
+  "id": "NET-21",
+  "priority": "P1",
+  "title": "A redirect has no content",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:102 NE-036"
+ },
+ {
+  "id": "NET-22",
+  "priority": "P0",
+  "title": "Content of a response that takes its time",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:114 NE-037"
+ },
+ {
+  "id": "NET-23",
+  "priority": "P1",
+  "title": "Content of an image, and of a script from the cache of the page",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:153 NE-039, NE-051, NE-145"
+ },
+ {
+  "id": "NET-24",
+  "priority": "P0",
+  "title": "Content after the page has left",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:541 NE-057"
+ },
+ {
+  "id": "NET-25",
+  "priority": "P1",
+  "title": "Answers of a service worker",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:347 NE-049, tests/page/page-event-request.spec.ts:57 NE-095"
+ },
+ {
+  "id": "NET-26",
+  "priority": "P1",
+  "title": "Requests of a service worker itself",
+  "upstream": "playwright tests/library/browsercontext-network-event.spec.ts:21 NE-121"
+ },
+ {
+  "id": "NET-27",
+  "priority": "P0",
+  "title": "Requests of all pages of a context",
+  "upstream": "playwright tests/library/browsercontext-network-event.spec.ts:21 NE-121, NE-122, NE-123, NE-124, NE-125"
+ },
+ {
+  "id": "NET-28",
+  "priority": "P1",
+  "title": "The first request of a popup",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:494 NE-027"
+ },
+ {
+  "id": "NET-29",
+  "priority": "P1",
+  "title": "A page that has not changed",
+  "upstream": "playwright tests/page/page-network-request.spec.ts:517 NE-028"
+ },
+ {
+  "id": "NET-30",
+  "priority": "P1",
+  "title": "Sizes",
+  "upstream": "playwright tests/page/page-network-sizes.spec.ts:25 NE-058, NE-059, NE-060, NE-061, NE-065, NE-067"
+ },
+ {
+  "id": "NET-31",
+  "priority": "P1",
+  "title": "A failed request has no sizes",
+  "upstream": "playwright tests/page/page-network-sizes.spec.ts:138 NE-066"
+ },
+ {
+  "id": "NET-32",
+  "priority": "P1",
+  "title": "Times",
+  "upstream": "playwright tests/library/resource-timing.spec.ts:20 NE-131, NE-132, NE-134"
+ },
+ {
+  "id": "NET-33",
+  "priority": "P1",
+  "title": "Address patterns",
+  "upstream": "playwright tests/page/page-wait-for-request.spec.ts:21 WA-121, WA-127"
+ },
+ {
+  "id": "NET-34",
+  "priority": "P1",
+  "title": "A page that closes ends what waits for a response",
+  "upstream": "playwright tests/library/browsercontext-network-event.spec.ts:148 NE-127"
+ },
+ {
+  "id": "NET-35",
+  "priority": "P1",
+  "title": "Content of a document that gets a new process",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:181 NE-099"
+ },
+ {
+  "id": "NET-36",
+  "priority": "P1",
+  "title": "A request that has no answer yet",
+  "upstream": "playwright tests/page/page-network-response.spec.ts:469 NE-053, NE-054"
+ },
+ {
+  "id": "NET-37",
+  "priority": "P1",
+  "title": "A service worker that answers for documents",
+  "upstream": "playwright tests/page/page-event-request.spec.ts:122 NE-097"
+ },
+ {
+  "id": "NET-38",
+  "priority": "P0",
+  "title": "Content of a request of an iframe in its own process",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:394 OO-026"
+ }
+]

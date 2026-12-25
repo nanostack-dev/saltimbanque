@@ -1,0 +1,10 @@
+<!doctype html><title>Dashboards</title>
+<input placeholder="Search for dashboards"><ul></ul>
+<script>
+const names = Array.from({ length: 300 }, (_, i) => `Board ${i}`).concat('Time series graphs');
+const list = document.querySelector('ul');
+const draw = q => { list.innerHTML = names.filter(n => n.includes(q)).map(n => `<li><a href="board.html">${n}</a></li>`).join(''); };
+let timer;
+document.querySelector('input').oninput = e => { clearTimeout(timer); timer = setTimeout(draw, 150, e.target.value); };
+draw('');
+</script>

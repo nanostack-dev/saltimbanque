@@ -1,0 +1,94 @@
+package chromium
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"testing"
+	"time"
+
+	"github.com/nanostack-dev/saltimbanque/internal/chromium/cdp"
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
+)
+
+// answeringBrowser returns a page of a browser that is only an echo: each command gets the
+// answer true, and no event ever comes.
+func answeringBrowser(t *testing.T) *Page {
+	t.Helper()
+	messages, theirs := io.Pipe()
+	commands, ours := io.Pipe()
+	go func() {
+		defer theirs.Close()
+		for in := bufio.NewReader(commands); ; {
+			raw, err := in.ReadBytes(0)
+			if err != nil {
+				return
+			}
+			var c struct {
+				ID        int64  `json:"id"`
+				SessionID string `json:"sessionId"`
+			}
+			if err := json.Unmarshal(raw[:len(raw)-1], &c); err != nil {
+				t.Error(err)
+				return
+			}
+			fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"result":{"result":{"type":"boolean","value":true}}}`+"\x00", c.ID, c.SessionID)
+		}
+	}()
+	conn := cdp.NewConn(messages, ours, nil)
+	b := &Browser{conn: conn, root: conn.Root(), options: driver.Connection{Commands: ours, Sink: func(driver.PageID, ...driver.Event) {}}}
+	t.Cleanup(func() {
+		commands.Close()
+		<-b.conn.Done()
+	})
+	p := newPage(&Context{browser: b, files: map[driver.DownloadID]bool{}}, b.conn.Session("page"), "1")
+	p.main.worlds[driver.Utility] = &World{session: p.top.cdp, ended: make(chan struct{}), frame: p.main}
+	return p
+}
+
+// The process of an iframe can end between the start of a drag and its data. The session of
+// the page goes on then.
+func TestCrashOfAnIframeDuringDrag(t *testing.T) {
+	p := answeringBrowser(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	time.AfterFunc(50*time.Millisecond, func() {
+		p.browser.conn.Post(func() { p.change(func() { p.crashed("") }) })
+	})
+	err := p.Dispatch(ctx, "", driver.InputEvent{Kind: driver.MouseMove, Buttons: driver.Left})
+	if !errors.Is(err, driver.ErrCrashed) {
+		t.Errorf("got %v", err)
+	}
+}
+
+// Nothing tells that a page has closed when its browser ends in that moment.
+func TestCloseWhileTheBrowserEnds(t *testing.T) {
+	p := answeringBrowser(t)
+	closed := make(chan error, 1)
+	go func() { closed <- p.Close(t.Context()) }()
+	time.Sleep(50 * time.Millisecond) // the browser has answered
+	start := time.Now()
+	p.browser.options.Commands.Close()
+	if err := <-closed; err != nil {
+		t.Error(err)
+	}
+	if d := time.Since(start); d > closeAgain/2 {
+		t.Errorf("the close took %s longer", d)
+	}
+}
+
+// Nobody can cancel a download of a page that was refused, so its file must be one that the
+// sweep removes.
+func TestDownloadOfADiscardedPage(t *testing.T) {
+	p := answeringBrowser(t)
+	p.browser.pages = map[driver.PageID]*Page{p.id: p}
+	p.browser.onDownloadBegin(downloadBeginEvent{FrameID: p.main.id, GUID: "a"})
+	p.Discard()
+	p.browser.onDownloadBegin(downloadBeginEvent{FrameID: p.main.id, GUID: "b"})
+	if files := p.context.files; len(files) != 1 || !files["a"] {
+		t.Errorf("files that stay: %v", files)
+	}
+}

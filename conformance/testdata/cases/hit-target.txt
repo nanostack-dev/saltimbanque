@@ -1,0 +1,257 @@
+=== HIT-01 P0 Overlay leaves later: wait, then click
+# playwright tests/page/page-click.spec.ts:591 CL-043 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    const button = document.querySelector('button');
+    button.style.borderWidth = '0';
+    button.style.width = '200px';
+    button.style.height = '20px';
+    document.body.style.margin = '0';
+    document.body.style.position = 'relative';
+    const flyOver = document.createElement('div');
+    flyOver.className = 'flyover';
+    flyOver.style.position = 'absolute';
+    flyOver.style.width = '400px';
+    flyOver.style.height = '20px';
+    flyOver.style.left = '-200px';
+    flyOver.style.top = '0';
+    flyOver.style.background = 'red';
+    document.body.appendChild(flyOver);
+  }
+>>
+start click button
+eval document.querySelector('.flyover').style.left = '0'
+pending
+eval document.querySelector('.flyover').style.left = '200px'
+finish
+want "Clicked" result
+
+=== HIT-02 P0 A covered target gets no event at all, and neither does the cover
+# playwright tests/library/hit-target.spec.ts:24 HT-001 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    const blocker = document.createElement('div');
+    blocker.style.position = 'absolute';
+    blocker.style.width = '400px';
+    blocker.style.height = '400px';
+    blocker.style.left = '0';
+    blocker.style.top = '0';
+    document.body.appendChild(blocker);
+    window.allEvents = [];
+    for (const name of ['mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup']) {
+      window.addEventListener(name, e => allEvents.push(e.type));
+      blocker.addEventListener(name, e => allEvents.push(e.type));
+    }
+  }
+>>
+fails covered,timeout click button timeout=1500ms
+sleep 1s
+want [] allEvents
+
+=== HIT-03 P0 Target moves on mousemove: the events of the first attempt are swallowed, the retry hits
+# playwright tests/library/hit-target.spec.ts:52 HT-002 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    const button = document.querySelector('button');
+    button.addEventListener('mousemove', () => { button.style.marginLeft = '100px'; });
+    window.allEvents = [];
+    for (const name of ['mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup'])
+      button.addEventListener(name, e => allEvents.push(e.type));
+  }
+>>
+click button
+want "Clicked" result
+want ["mousemove", "mousemove", "pointerdown", "mousedown", "pointerup", "mouseup", "click"] allEvents
+
+=== HIT-04 P0 Element detaches itself in mousedown: success, no retry
+# playwright tests/library/hit-target.spec.ts:76 HT-003 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    const button = document.querySelector('button');
+    button.addEventListener('mousedown', () => {
+      window.result = 'Mousedown';
+      button.remove();
+    });
+  }
+>>
+click button timeout=10s
+want "Mousedown" result
+
+=== HIT-05 P0 Material UI select opens on mousedown: its backdrop gets mouseup, the select never gets click (measured)
+# playwright tests/library/hit-target.spec.ts:158 HT-007 (Apache-2.0)
+goto /mui.html
+eval <<
+  () => {
+    renderComponent(e(MaterialUI.FormControl, { fullWidth: true }, [
+      e(MaterialUI.InputLabel, { id: 'demo-simple-select-label' }, ['Age']),
+      e(MaterialUI.Select, {
+        labelId: 'demo-simple-select-label',
+        id: 'demo-simple-select',
+        value: 10,
+        label: 'Age',
+      }, [
+        e(MaterialUI.MenuItem, { value: 10 }, ['Ten']),
+        e(MaterialUI.MenuItem, { value: 20 }, ['Twenty']),
+        e(MaterialUI.MenuItem, { value: 30 }, ['Thirty']),
+      ]),
+    ]));
+  }
+>>
+click 'div.MuiFormControl-root:has-text("Age")'
+expect getByText("Thirty") visible
+
+=== HIT-06 P0 Iframe covers a main-frame target: name the iframe
+# playwright tests/library/hit-target.spec.ts:244 HT-012 (Apache-2.0)
+goto /empty.html
+content <<
+  <button style="position: absolute; left: 250px;bottom: 0;height: 40px;width: 200px;" onclick="window._clicked=1">
+    click-me
+  </button>
+  <div style="background: transparent; bottom: 0px; left: 0px; margin: 0px; padding: 0px; position: fixed; z-index: 2147483647;">
+    <iframe srcdoc="<body onclick='window.top._clicked=2' style='background-color:red;height:40px;'></body>" style="display: block; border: 0px; width: 100vw; height: 48px;"></iframe>
+  </div>
+>>
+fails covered,timeout text="<iframe" click getByText("click-me") timeout=1500ms
+want null window._clicked
+
+=== HIT-07 P0 Main-frame overlay covers a target in a nested iframe: the check must climb the frame tree
+# playwright tests/library/hit-target.spec.ts:259 HT-013 (Apache-2.0)
+goto /empty.html
+content <<
+  <div onclick='window.top._clicked=1'>padding</div>
+  <iframe width=600 height=600 srcdoc="<iframe srcdoc='<div onclick=&quot;window.top._clicked=2&quot;>padding</div><div onclick=&quot;window.top._clicked=3&quot;>inner</div>'></iframe><div onclick='window.top._clicked=4'>outer</div>"></iframe>
+  <div onclick='window.top._clicked=5' style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(255, 0, 0, 0.1); padding: 200px;">PINK OVERLAY</div>
+>>
+fails covered,timeout text="PINK OVERLAY" click frameLocator("iframe").frameLocator("iframe").getByText("inner") timeout=1500ms
+want null window._clicked
+eval-on getByText("overlay") e => e.style.display = 'none'
+click frameLocator("iframe").frameLocator("iframe").getByText("inner")
+want 3 window._clicked
+
+=== HIT-08 P0 Overlay is content of another shadow root: report its host
+# playwright tests/library/hit-target.spec.ts:319 HT-016 (Apache-2.0)
+goto /empty.html
+content <<
+  <style>
+    div > div { position: absolute; top: 0; left: 0; width: 10px; height: 10px; }
+    span { display: block; position: absolute; left: 0; top: 0; width: 300px; height: 300px; }
+  </style>
+  <div style="position:relative; width:300px; height:300px">
+    <div id=container1></div>
+    <div id=container2></div>
+  </div>
+  <script>
+    for (const id of ['container1', 'container2']) {
+      const span = document.createElement('span');
+      span.id = id + '-span';
+      span.textContent = 'click me';
+      span.style.display = 'block';
+      span.style.position = 'absolute';
+      span.style.left = '20px';
+      span.style.top = '20px';
+      span.style.width = '300px';
+      span.style.height = '300px';
+      span.addEventListener('click', () => window.__clicked = id);
+      const div = document.getElementById(id);
+      const host = div.attachShadow({ mode: 'open' });
+      host.appendChild(span);
+    }
+  </script>
+>>
+fails covered,timeout text='<div id="container2">' click '#container1 >> text=click me' timeout=1500ms
+want null window.__clicked
+
+=== HIT-09 P0 Iframe with padding-top:100px: translate the point by border and padding
+# playwright tests/library/hit-target.spec.ts:422 HT-019 (Apache-2.0)
+content <<
+  <style>
+    body, html, iframe { margin: 0; padding: 0; border: none; box-sizing: content-box; }
+    iframe { background: gray; width: 200px; height: 200px; padding-top: 100px; }
+  </style>
+  <iframe srcdoc="
+    <style>
+      body, html { margin: 0; padding: 0; }
+      div { height: 100px; }
+    </style>
+    <div>Non-target</div>
+    <div id=target>Target</div>
+    <div>Non-target</div>
+    <script>
+      document.querySelector('#target').addEventListener('click', () => window.top._clicked = true);
+    </script>
+  "></iframe>
+>>
+click frameLocator("iframe").locator("#target")
+want true window._clicked
+
+=== HIT-10 P0 Nested custom elements, each only a host for the next: elementsFromPoint returns odd lists
+# playwright tests/library/hit-target.spec.ts:468 HT-021 (Apache-2.0)
+content <<
+  <outer-host></outer-host>
+  <script>
+    const hosts = { 'inner-host': '<inner-most></inner-most>', 'inner-most': '<input>', 'outer-host': '<inner-host></inner-host>' };
+    for (const [name, html] of Object.entries(hosts)) {
+      customElements.define(name, class extends HTMLElement {
+        connectedCallback() {
+          const root = this.attachShadow({ mode: 'open' });
+          root.innerHTML = html;
+          root.querySelector('input')?.addEventListener('click', () => window.__clicked = true);
+        }
+      });
+    }
+  </script>
+>>
+click input
+want true window.__clicked
+# HT-022 has closed roots, which no locator enters. The host stands for them.
+content <<
+  <div id=container style="display: inline-block"></div>
+  <script>
+    window.__closed = 0;
+    const input = document.createElement('input');
+    input.addEventListener('click', () => window.__closed++);
+    const outer = document.getElementById('container').attachShadow({ mode: 'closed' });
+    const inner = document.createElement('div');
+    outer.appendChild(inner);
+    inner.attachShadow({ mode: 'closed' }).appendChild(input);
+  </script>
+>>
+click #container
+want 1 window.__closed
+
+=== HIT-11 P0 Interception message names the element and the retry back-off
+# playwright tests/page/page-click-timeout-3.spec.ts:39 CL-117 (Apache-2.0)
+goto /input/button.html
+eval <<
+  () => {
+    document.body.style.position = 'relative';
+    const blocker = document.createElement('div');
+    blocker.id = 'blocker';
+    blocker.style.position = 'absolute';
+    blocker.style.width = '400px';
+    blocker.style.height = '20px';
+    blocker.style.left = '0';
+    blocker.style.top = '0';
+    document.body.appendChild(blocker);
+  }
+>>
+fails covered,timeout text='<div id="blocker">' click button timeout=1500ms
+want "Was not clicked" result
+
+=== HIT-12 P1 Shadow button that its own host covers
+# cypress packages/driver/cypress/e2e/commands/actions/click.cy.ts:3212 (MIT)
+goto /cypress/shadow-dom-button.html
+click "[data-test-id=my-button]"
+click cy-test-element
+click getByRole("button", {name: "Click me!"})
+want 3 document.querySelector('cy-test-element').shadowRoot.querySelectorAll('div').length
+
+=== HIT-13 P1 Shadow host that is its own element at point (elementFromPoint recursion never ends)
+# cypress packages/driver/cypress/e2e/dom/elements.cy.ts:502 (MIT)
+goto /cypress/issue-7794.html
+click .host
+click .container-2

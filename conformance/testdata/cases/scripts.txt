@@ -1,0 +1,277 @@
+=== ISC-01 P0 An init script runs before the scripts of the document
+# playwright tests/page/page-add-init-script.spec.ts:20 IS-001, IS-003, IS-005, IS-006 (Apache-2.0)
+route /early.html <<
+  <script>window.result = window.injected + ' ' + window.second;</script>
+>>
+init-script page window['injected'] = 123
+init-script page // comment
+init-script page () => { window.second = typeof document; }
+goto /early.html
+want "123 object" result
+reload
+want "123 object" result
+
+=== ISC-02 P0 An init script gets arguments
+# playwright tests/page/page-add-init-script.spec.ts:20 IS-001 (Apache-2.0)
+init-script page args=[1,{"b":[null,"</script>"]}] (a, o) => { window.got = [a, o]; }
+goto /empty.html
+want [1,{"b":[null,"</script>"]}] got
+
+=== ISC-03 P0 Init scripts do not care about the policy of the document
+# playwright tests/page/page-add-init-script.spec.ts:65 IS-007 (Apache-2.0)
+route /policy.html "Content-Security-Policy: script-src {PREFIX}" <<
+  <script>window.e = 10;</script>
+>>
+init-script page () => { window.injected = 123; }
+goto /policy.html
+want [123,"undefined"] [injected, typeof e]
+
+=== ISC-04 P0 Init scripts after a navigation to another site
+# playwright tests/page/page-add-init-script.spec.ts:78 IS-008 (Apache-2.0)
+goto {CROSS}/empty.html
+init-script page () => { window.injected = 123; }
+want "undefined" typeof injected
+goto /empty.html
+want 123 injected
+goto {CROSS}/empty.html
+want 123 injected
+
+=== ISC-05 P0 An init script that is taken away
+# playwright tests/page/page-add-init-script.spec.ts:87 IS-009, IS-010 (Apache-2.0)
+init-script page () => { window.one = 1; }
+init-script page () => { window.two = 2; }
+goto /empty.html
+want [1,2] [window.one, window.two]
+remove 0
+goto /empty.html
+want ["undefined",2] [typeof one, two]
+goto {CROSS}/empty.html
+want ["undefined",2] [typeof one, two]
+
+=== ISC-06 P0 An init script runs once in an iframe
+# playwright tests/page/page-add-init-script.spec.ts:116 IS-011 (Apache-2.0)
+route /outer.html body="<iframe src='/inner.html'></iframe>"
+route /inner.html body=hi
+init-script page () => console.log('init script:', location.pathname || 'no url yet')
+goto /outer.html
+console ["init script: /outer.html","init script: /inner.html"]
+
+=== ISC-07 P0 Init scripts of the context run before those of the page
+# playwright tests/library/browsercontext-add-init-script.spec.ts:20 IS-024, IS-028 (Apache-2.0)
+route /early.html <<
+  <script>window.result = window.injected;</script>
+>>
+init-script context () => { window.temp = 123; }
+init-script page () => { window.injected = window.temp; }
+goto /early.html
+want 123 result
+new-page
+init-script page () => { window.injected = window.temp + 1; }
+goto /early.html
+want 124 result
+
+=== ISC-08 P0 Init scripts of the context run in the empty document of a new page
+# playwright tests/library/browsercontext-add-init-script.spec.ts:28 IS-025 (Apache-2.0)
+expose context woof note
+init-script context () => { window.woof('hey'); window.temp = 123; }
+new-page
+want 123 temp
+soon-events ["woof [\"hey\"]"]
+
+=== ISC-09 P0 Init scripts run once in an empty popup
+# playwright tests/library/browsercontext-add-init-script.spec.ts:45 IS-026, IS-035 (Apache-2.0)
+init-script context () => { window.count = (window.count || 0) + 1; }
+popup eval () => { window.win = window.open(); }
+want 1 count
+tab 0
+popup eval () => { window.win = window.open('about:blank'); }
+want 1 count
+
+=== ISC-10 P0 An init script of the context that is taken away
+# playwright tests/library/browsercontext-add-init-script.spec.ts:70 IS-029, IS-030 (Apache-2.0)
+init-script context () => { window.temp = 123; }
+goto /empty.html
+want 123 temp
+remove 0
+goto /empty.html
+want "undefined" typeof temp
+new-page
+goto /empty.html
+want "undefined" typeof temp
+
+=== ISC-11 P0 An empty popup has run the init script when window.open returns
+# playwright tests/library/popup.spec.ts:195 PO-023 (Apache-2.0)
+init-script context () => { window.injected = 123; }
+goto /empty.html
+want 123 () => window.open('about:blank').injected
+
+=== POP-03 P0 Init script runs in the popup and after its reload
+# playwright tests/library/popup.spec.ts:209 PO-024 (Apache-2.0)
+init-script context () => { window.injected = 123; }
+goto /empty.html
+popup eval () => { window.open('{CROSS}/title.html'); }
+wait-load load
+want 123 injected
+reload
+want 123 injected
+
+=== ISC-12 P0 Init scripts and functions in an iframe with a process of its own
+# playwright tests/library/chromium/oopif.spec.ts:233 OO-015, OO-016 (Apache-2.0)
+options args=--site-per-process
+route /inside.html <<
+  <script>
+    Promise.all([bar + foo, dec(3), inc(3)]).then(all => parent.postMessage(all, '*'));
+  </script>
+>>
+route /outside.html <<
+  <script>window.addEventListener('message', e => { window.got = e.data; });</script>
+  <iframe src="{CROSS}/inside.html"></iframe>
+>>
+expose context dec sum
+expose page inc sum
+init-script context () => { window.bar = 17; }
+init-script page () => { window.foo = 42; }
+goto /outside.html
+soon [59,3,3] window.got
+
+=== EXT-42 P1 An init script that throws
+# saltimbanque, no upstream test.
+init-script page throw new Error('init went wrong')
+init-script page window.after = 1
+goto /empty.html
+soon-page-errors "init went wrong"
+want 1 after
+
+=== EXP-01 P0 A page calls a function of the program
+# playwright tests/page/page-expose-function.spec.ts:21 EF-001, EF-002, EF-008 (Apache-2.0)
+expose page add sum
+want 11 () => window.add(5, 6)
+want 0 () => add()
+goto /empty.html
+want 13 async () => await window['add'](9, 4)
+goto {CROSS}/empty.html
+want 13 add(9, 4)
+
+=== EXP-02 P0 A function that is taken away
+# playwright tests/page/page-expose-function.spec.ts:46 EF-003 (Apache-2.0)
+expose page add sum
+expose page more sum
+want 11 add(5, 6)
+remove 0
+want ["undefined",3] async () => [typeof add, await more(1, 2)]
+fails any text="is not a function" want 11 window.add(5, 6)
+goto /empty.html
+want ["undefined",3] async () => [typeof add, await more(1, 2)]
+expose page add sum
+want 11 add(5, 6)
+
+=== EXP-03 P0 The error of a function is an exception in the page
+# playwright tests/page/page-expose-function.spec.ts:78 EF-005 (Apache-2.0)
+expose page woof fail WOOF WOOF
+want [true,"WOOF WOOF"] woof().catch(e => [e instanceof Error, e.message])
+
+=== EXP-04 P0 An init script calls a function
+# playwright tests/page/page-expose-function.spec.ts:107 EF-007 (Apache-2.0)
+expose page woof note
+init-script page () => { woof(1, 'a'); }
+reload
+soon-events ["woof [1,\"a\"]"]
+
+=== EXP-05 P0 Functions in iframes, new and open ones
+# playwright tests/page/page-expose-function.spec.ts:140 EF-010, EF-011 (Apache-2.0)
+expose page early sum
+goto /frames/nested-frames.html
+expose page late sum
+want [8,8] () => Promise.all([frames[0].frames[0].early(3, 5), frames[1].late(3, 5)])
+
+=== EXP-06 P0 A function gets and returns objects
+# playwright tests/page/page-expose-function.spec.ts:179 EF-013 (Apache-2.0)
+expose page tell note
+expose page make eval ({ x: [1, { y: 'ü' }], none: null })
+eval tell({ x: 5 }, [undefined, 'ü"\\'], null, undefined)
+events ["tell [{\"x\":5},[null,\"ü\\\"\\\\\"],null,null]"]
+want {"x":[1,{"y":"ü"}],"none":null} make()
+
+=== EXP-07 P0 Two functions cannot have one name
+# playwright tests/page/page-expose-function.spec.ts:187 EF-014 (Apache-2.0)
+# playwright tests/library/browsercontext-expose-function.spec.ts:64 EF-025 (Apache-2.0)
+expose context foo sum
+expose page baz sum
+fails any text="already" expose page baz sum
+fails any text="already" text="context" expose page foo sum
+fails any text="already" expose context foo sum
+fails any text="already" text="page" expose context baz sum
+want [3,4] Promise.all([foo(1, 2), baz(1, 3)])
+
+=== EXP-08 P0 A function in new content
+# playwright tests/page/page-expose-function.spec.ts:193 EF-015 (Apache-2.0)
+expose page add sum
+content <script>window.result = add(3, 2)</script>
+want 5 window.result
+
+=== EXP-09 P0 Functions work in a page that broke its globals
+# playwright tests/page/page-expose-function.spec.ts:217 EF-018, EF-019 (Apache-2.0)
+route /broken.html <<
+  <script>
+    window.console = null;
+    Array.prototype.map = null;
+    Array.prototype.push = null;
+  </script>
+>>
+goto /broken.html
+expose page add sum
+want 11 add(5, 6)
+reload
+want 11 add(5, 6)
+
+=== EXP-10 P0 Functions that are exposed at the same time
+# playwright tests/page/page-expose-function.spec.ts:248 EF-021 (Apache-2.0)
+start expose page foo sum
+start expose page bar sum
+finish
+want [3,7] Promise.all([foo(1, 2), bar(3, 4)])
+
+=== EXP-11 P0 Functions of the context and of a page
+# playwright tests/library/browsercontext-expose-function.spec.ts:34 EF-022, EF-023, EF-024 (Apache-2.0)
+expose context add sum
+new-page
+expose page own sum
+expose context late sum
+expose context title eval document.title + location.pathname
+goto /title.html
+want [13,14,15,"Woof-Woof/title.html"] () => Promise.all([add(9, 4), own(9, 5), late(9, 6), title()])
+tab 0
+want ["function","undefined"] [typeof late, typeof own]
+remove 0
+want ["undefined","function"] [typeof add, typeof late]
+tab 1
+want ["undefined","function"] [typeof add, typeof late]
+
+=== EXP-12 P0 Init scripts of the context and of a page call a function
+# playwright tests/library/browsercontext-expose-function.spec.ts:77 EF-026 (Apache-2.0)
+expose context woof note
+init-script context window["woof"]("context")
+new-page
+soon-events ["woof [\"context\"]"]
+forget
+remove 1
+init-script page window["woof"]("page")
+reload
+soon-events ["woof [\"page\"]"]
+
+=== EXP-13 P0 Functions do not care about the policy of the document
+# playwright tests/library/browsercontext-expose-function.spec.ts:92 EF-027 (Apache-2.0)
+route /policy.html "Content-Security-Policy: default-src 'self'" body=hi
+goto /policy.html
+expose context hi note
+eval hi()
+events ["hi []"]
+reload
+eval hi()
+events ["hi []","hi []"]
+
+=== EXP-14 P0 A popup calls a function of the context
+# playwright tests/library/popup.spec.ts:229 PO-025 (Apache-2.0)
+expose context add sum
+goto /empty.html
+want 13 () => window.open('about:blank').add(9, 4)

@@ -1,0 +1,22 @@
+version: "2"
+linters:
+  # contextcheck is off on purpose: closing a browser must work after the caller's context has ended.
+  enable: [bodyclose, copyloopvar, errorlint, gocritic, misspell, nilerr, nolintlint, revive, unconvert, unparam, usestdlibvars, wastedassign]
+  settings:
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: error-return
+        - name: error-strings
+        - name: unused-parameter
+        - name: var-naming
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      # The world of a script is always written at the call: it is the first thing to check in a review.
+      - linters: [unparam]
+        text: always receives (utility|main)World
+      - path: _test\.go
+        linters: [errcheck, bodyclose]
+formatters:
+  enable: [gofmt, goimports]

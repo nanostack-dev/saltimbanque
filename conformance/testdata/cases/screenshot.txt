@@ -1,0 +1,61 @@
+=== SHT-01 P0 Viewport image
+# playwright tests/page/page-screenshot.spec.ts:32 SS-001 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+screenshot size=500x500 pixel=0,0,#a9a9a9 pixel=5,5,#ffcccc pixel=455,455,#ffcccf
+
+=== SHT-02 P0 Full page
+# playwright tests/page/page-screenshot.spec.ts:231 SS-011 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+screenshot full size=500x1000 pixel=0,0,#a9a9a9 pixel=5,5,#ffcccc pixel=5,505,#ffcccc
+want [500, 500] [innerWidth, innerHeight]
+
+=== SHT-03 P0 Element larger than the viewport
+# playwright tests/page/elementhandle-screenshot.spec.ts:108 EH-079 (Apache-2.0)
+options viewport=500x500
+content <<
+  <div style="height: 14px">oooo</div>
+  <style>
+    div.to-screenshot { border: 1px solid blue; width: 600px; height: 600px; margin-left: 50px; }
+    ::-webkit-scrollbar{ display: none; }
+  </style>
+  <div class="to-screenshot"></div>
+  <div class="to-screenshot"></div>
+  <div class="to-screenshot"></div>
+>>
+screenshot on=locator("div.to-screenshot").first() size=602x602 pixel=0,0,#0000ff pixel=601,601,#0000ff pixel=300,300,#ffffff
+want [500, 500] [innerWidth, innerHeight]
+
+=== SHT-04 P0 Zero-height element
+# playwright tests/page/elementhandle-screenshot.spec.ts:205 EH-084 (Apache-2.0)
+content <div style="width: 50px; height: 0"></div>
+fails notready,timeout text="not visible|hidden" screenshot on=div timeout=1s
+
+=== SHT-05 P0 Web font never loads: honour the timeout and say why
+# playwright tests/page/page-screenshot.spec.ts:1033 SS-064 (Apache-2.0)
+options viewport=500x500
+route /webfont/iconfont.woff2 stall asset=webfont/iconfont.woff2
+goto /webfont/webfont.html until=domcontentloaded
+requested /webfont/iconfont.woff2
+fails timeout text="font" screenshot timeout=300ms
+release /webfont/iconfont.woff2
+screenshot size=500x500
+
+=== SHT-06 P0 Screenshot in a redirect loop
+# playwright tests/page/page-screenshot.spec.ts:452 SS-027 (Apache-2.0)
+options viewport=500x500
+goto /redirectloop1.html
+repeat 10 <<
+  maybe navigation screenshot full
+>>
+
+=== SHT-07 P0 Stalled subframe
+# playwright tests/page/page-screenshot.spec.ts:668 SS-047 (Apache-2.0)
+route /subframe.html stall
+goto /empty.html
+start content <iframe src='/subframe.html'></iframe>
+requested /subframe.html
+screenshot mask=non-existent size=1280x720
+release /subframe.html
+finish
