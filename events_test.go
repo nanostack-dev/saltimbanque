@@ -24,6 +24,8 @@ type notes struct {
 
 func (n *notes) add(s string) { n.mu.Lock(); defer n.mu.Unlock(); n.list = append(n.list, s) }
 
+func (n *notes) clear() { n.mu.Lock(); defer n.mu.Unlock(); n.list = nil }
+
 func (n *notes) all() []string { n.mu.Lock(); defer n.mu.Unlock(); return slices.Clone(n.list) }
 
 func (n *notes) text() string { return strings.Join(n.all(), " ") }
@@ -102,13 +104,13 @@ func TestFirstEventsOfANewObject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var opener *Page
+	opener, err := c.NewPage(testContext(t))
+	if err != nil {
+		t.Fatal(err)
+	}
 	var heard notes
 	watch := func(who string) func(*Page) {
 		return func(p *Page) {
-			if p == opener || opener == nil {
-				return
-			}
 			heard.add(who)
 			p.OnConsole(func(m ConsoleMessage) { heard.add(who + ":" + m.Text) })
 			p.OnPageError(func(e PageError) { heard.add(who + ":" + e.Message) })
@@ -120,13 +122,10 @@ func TestFirstEventsOfANewObject(t *testing.T) {
 		}
 	}
 	c.OnPage(watch("page"))
-	if opener, err = c.NewPage(testContext(t)); err != nil {
-		t.Fatal(err)
-	}
 	opener.OnPopup(watch("popup"))
 	openAt(t, opener, s.Prefix+"/empty.html")
 	for range 5 {
-		heard = notes{}
+		heard.clear()
 		script[any](t, opener, "() => { window.child = window.open('/early.html') }")
 		eventually(t, "all events", func() bool { return slices.Contains(heard.all(), "page:bye") })
 		script[any](t, opener, "() => { child.close() }")
@@ -145,7 +144,7 @@ func TestFirstEventsOfANewObject(t *testing.T) {
 			}
 		}
 	}
-	heard = notes{}
+	heard.clear()
 	script[any](t, opener, "() => { window.open('about:blank').close() }") // PO-003
 	eventually(t, "closed at once", func() bool { return slices.Contains(heard.all(), "page:close") })
 	got := strings.Join(slices.DeleteFunc(heard.all(), func(s string) bool { return strings.HasSuffix(s, ":load") }), " ")
