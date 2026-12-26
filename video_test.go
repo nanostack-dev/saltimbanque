@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
+	"github.com/nanostack-dev/saltimbanque/internal/mp4"
 	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 )
 
@@ -51,11 +52,11 @@ func apart(t *testing.T, path string) {
 	defer f.Close()
 	_, err = f.Write(data)
 	do(t, err)
-	file, err := finishVideo(f, 25)
+	file, err := mp4.Finish(f, 25)
 	do(t, err)
 	now, err := os.ReadFile(f.Name())
 	do(t, err)
-	if file.parts > 0 && string(now) != string(data) {
+	if file.Parts > 0 && string(now) != string(data) {
 		t.Error("the video has pictures that are too close to each other")
 	}
 }
@@ -185,7 +186,7 @@ func hasPart(path string) bool {
 	}
 	name := ""
 	for at := int64(0); name != "mdat"; {
-		if name, _, at = boxAt(f, at, info.Size()); at == 0 {
+		if name, _, at = mp4.BoxAt(f, at, info.Size()); at == 0 {
 			return false
 		}
 	}
@@ -378,12 +379,12 @@ func TestFinishVideo(t *testing.T) {
 		do(t, err)
 		_, err = f.WriteString(c.text)
 		do(t, err)
-		file, err := finishVideo(f, 25)
+		file, err := mp4.Finish(f, 25)
 		do(t, errors.Join(err, f.Close()))
 		got, err := os.ReadFile(f.Name())
 		do(t, err)
-		if string(got) != c.want || file.parts != c.parts {
-			t.Errorf("%s: %d parts and %q, want %d and %q", name, file.parts, got, c.parts, c.want)
+		if string(got) != c.want || file.Parts != c.parts {
+			t.Errorf("%s: %d parts and %q, want %d and %q", name, file.Parts, got, c.parts, c.want)
 		}
 	}
 	// How long the last picture was there when the browser ended the video.
@@ -401,10 +402,10 @@ func TestFinishVideo(t *testing.T) {
 		do(t, err)
 		_, err = f.WriteString(text)
 		do(t, err)
-		file, err := finishVideo(f, 25)
+		file, err := mp4.Finish(f, 25)
 		do(t, errors.Join(err, f.Close()))
-		if file.still != want {
-			t.Errorf("%q: got %v, want %v", text[:min(len(text), 200)], file.still, want)
+		if file.Still != want {
+			t.Errorf("%q: got %v, want %v", text[:min(len(text), 200)], file.Still, want)
 		}
 	}
 }

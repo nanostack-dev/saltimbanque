@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
+	"github.com/nanostack-dev/saltimbanque/internal/profile"
 	"github.com/nanostack-dev/saltimbanque/internal/websocket"
 )
 
@@ -105,14 +106,14 @@ func connect(ctx context.Context, address *url.URL, cfg *connectConfig, greeted 
 	}
 	r := &remote{ws: ws, client: client, headers: cfg.headers, over: make(chan struct{})}
 	if err = greeted(r, cfg, address, answer); err == nil {
-		r.own, err = newProfile(cfg.workDir, "")
+		r.own, err = profile.New(cfg.workDir, "")
 	}
 	if err != nil {
 		go func() { _ = ws.Close(websocket.Normal, "") }() // it waits, and nobody reads
 		return nil, err
 	}
 	if r.isLocal {
-		r.store = localFiles{r.own.downloads()}
+		r.store = localFiles{r.own.Downloads()}
 	}
 	b, protocolLog := newBrowser(&cfg.launchConfig)
 	b.host = r
@@ -149,7 +150,7 @@ type remote struct {
 	ws       *websocket.Conn
 	client   *http.Client
 	headers  http.Header
-	own      *profile
+	own      *profile.Profile
 	store    fileStore // nil when its files are out of reach
 	isLocal  bool      // it sees the files of this machine
 	isShared bool      // it belongs to somebody else
@@ -224,7 +225,7 @@ func (r *remote) Write(p []byte) (int, error) {
 // Close is for the driver, which has nothing more to say. The end comes with stop.
 func (r *remote) Close() error { return nil }
 
-func (r *remote) workspace() string { return r.own.downloads() }
+func (r *remote) workspace() string { return r.own.Downloads() }
 
 func (r *remote) files() fileStore { return r.store }
 
@@ -238,7 +239,7 @@ func (r *remote) stop(patience time.Duration) error {
 	_ = r.ws.Close(websocket.Normal, "") // nobody can do anything about it
 	<-r.over
 	r.client.CloseIdleConnections()
-	return r.own.remove()
+	return r.own.Remove()
 }
 
 func (r *remote) lastWords() string {

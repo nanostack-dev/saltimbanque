@@ -109,7 +109,7 @@ func (a *APIContext) Close() error {
 		_, err := c.saveHARs(context.Background())
 		err = errors.Join(err, c.tracing.drop(nil))
 		if own := c.browser.own; own != nil {
-			err = errors.Join(err, own.remove())
+			err = errors.Join(err, own.Remove())
 		}
 		c.closeErr = err
 	})

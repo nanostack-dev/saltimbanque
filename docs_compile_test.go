@@ -103,9 +103,6 @@ func TestExamplesCompile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if filepath.Base(path) == "design.md" { // the plan from before
-			continue
-		}
 		for _, m := range regexp.MustCompile("(?s)\n```go\n(.*?)```").FindAllSubmatchIndex(text, -1) {
 			all = append(all, example{at: fmt.Sprintf("%s:%d", path, 2+bytes.Count(text[:m[0]], []byte("\n"))), code: string(text[m[2]:m[3]])})
 		}
@@ -177,7 +174,9 @@ func compileExample(imports types.Importer, e example) error {
 		prelude = strings.ReplaceAll(examplePrelude, "PKG.", "saltimbanquetest.") + testPrelude
 	}
 	code := e.code
-	if !regexp.MustCompile(`(?m)^func [A-Z]`).MatchString(code) {
+	if strings.HasPrefix(code, "package ") {
+		prelude = "" // a whole file
+	} else if !regexp.MustCompile(`(?m)^func [A-Z]`).MatchString(code) {
 		// The shorter examples leave out what everybody writes around them.
 		code = "func _() error {\nvar err error\n{\n" + strings.ReplaceAll(code, "\t...\n", "") + "\n}\nreturn err\n}\n"
 	}

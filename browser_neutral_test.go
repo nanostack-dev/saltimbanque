@@ -89,8 +89,6 @@ func TestNoBrowserInCommonText(t *testing.T) {
 		"engine_navigation.go": "chrome: is a scheme of addresses, which it refuses",
 		"steps/address.go":     "chrome: is a scheme of addresses",
 		"steps/words.go":       "holds the words of other tools",
-		"launch_unix.go":       "finds a helper of Chromium by the name of its process",
-		"docs/design.md":       "is the dated plan of the first version",
 	}
 	used := map[string]bool{}
 	complain := func(path, at, text string) {

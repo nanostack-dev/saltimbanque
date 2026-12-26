@@ -8,6 +8,7 @@ import (
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
 	"github.com/nanostack-dev/saltimbanque/internal/har"
+	"github.com/nanostack-dev/saltimbanque/internal/profile"
 	"github.com/nanostack-dev/saltimbanque/internal/redact"
 )
 
@@ -36,8 +37,8 @@ type browserState struct {
 	downloads map[driver.DownloadID]*Download
 	traffic   map[driver.RequestID]*Request // that run, or whose headers are still to come
 	closing   bool
-	gone      error    // why the browser cannot be used any more
-	own       *profile // of a client of NewAPI that records something
+	gone      error            // why the browser cannot be used any more
+	own       *profile.Profile // of a client of NewAPI that records something
 
 	closeOnce sync.Once
 	closeErr  error
