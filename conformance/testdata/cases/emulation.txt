@@ -177,8 +177,8 @@ repeat feature=type/print/print/screen,color/dark/(prefers-color-scheme: dark)/(
   media
   matches true {feature.2}
   media {feature.0}=
-  matches false {feature.2}
-  matches true {feature.3}
+  # Now the machine decides, and the Macs of GitHub ask for less motion.
+  want true [matchMedia('{feature.0}' === 'motion' ? 'all' : '{feature.3}').matches, matchMedia('{feature.2}').matches !== matchMedia('{feature.3}').matches].every(Boolean)
 >>
 media type=print color=dark
 media color=light

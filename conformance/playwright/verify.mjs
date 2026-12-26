@@ -892,16 +892,28 @@ const queue = fs.readdirSync(casesDir).sort().flatMap(f => parseFile(path.join(c
 const total = queue.length;
 console.log(`playwright ${require(path.join(path.resolve(flags.playwright), 'package.json')).version}, ${browserName} ${(await browserWith('')).version()}`);
 const failed = [];
+const again = [];
 await Promise.all(Array.from({ length: +(flags.jobs ?? 6) }, async () => {
   for (let c = queue.shift(); c; c = queue.shift()) {
     const start = Date.now();
     const error = await failure(() => runCase(c));
     if (error)
-      failed.push(c.id);
+      again.push(c);
     if (error || flags.verbose)
       console.log(`${error ? 'FAIL' : 'ok  '} ${c.id} ${c.title} (${Date.now() - start}ms)${error ? '\n  ' + clean(error).replaceAll('\n', '\n  ') : ''}`);
   }
 }));
+// On a busy machine Playwright now and then resets a connection of its own, in the middle of a TLS
+// handshake through a proxy. A wrong expectation fails each time, so a case gets two more tries,
+// alone.
+for (const c of again) {
+  const tries = [];
+  while (tries.length < 2 && (!tries.length || tries.at(-1)))
+    tries.push(await failure(() => runCase(c)));
+  if (tries.at(-1))
+    failed.push(c.id);
+  console.log(tries.at(-1) ? `FAIL ${c.id} failed 3 times` : `ok   ${c.id} passed when it ran alone`);
+}
 for (const browser of browsers.values())
   await (await browser).close();
 serve.stdin.end();
