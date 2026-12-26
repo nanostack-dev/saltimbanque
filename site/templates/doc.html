@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{template "head" .}}
+<title>{{.Page.Title}} | saltimbanque</title>
+</head>
+<body class="doc">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="bar">
+  <a class="home" href="{{.Root}}index.html" aria-label="saltimbanque, home"><canvas class="sign" width="72" height="72" aria-hidden="true"></canvas>{{template "wordmark"}}</a>
+  <nav aria-label="Site">{{template "links" .}}</nav>
+</header>
+<div class="columns">
+  <nav class="guides" aria-label="Guides">
+    <details>
+      <summary>Guides</summary>
+      {{$page := .Page}}{{$group := ""}}
+      {{range .Pages}}{{if ne .Group $group}}{{$group = .Group}}<p>{{.Group}}</p>{{end}}<a href="../{{.Slug}}/"{{if eq .Slug $page.Slug}} aria-current="page"{{end}}>{{.Menu}}</a>
+      {{end}}
+    </details>
+  </nav>
+  <main id="text">
+    <h1>{{.Page.Title}}</h1>
+    {{.Page.Body}}
+    <footer>
+      {{with .Page.Next}}<a class="next" href="../{{.Slug}}/">Next: {{.Menu}}</a>{{end}}
+      <a href="https://github.com/nanostack-dev/saltimbanque/edit/main/docs/{{.Page.File}}">Improve this page</a>
+    </footer>
+  </main>
+  {{if gt (len .Page.Sections) 2}}<nav class="parts" aria-label="On this page">
+    {{range .Page.Sections}}<a href="#{{.ID}}">{{.Text}}</a>
+    {{end}}
+  </nav>{{end}}
+</div>
+<script type="module" src="{{.Root}}doc.js"></script>
+</body>
+</html>

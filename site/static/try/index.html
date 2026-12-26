@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<title>Practice shop</title>
+<style>
+body { font: 18px/1.5 system-ui, sans-serif; color: #15171c; max-width: 26rem; margin: 12vh auto; padding: 0 20px; }
+label { display: block; font-weight: 600; margin-top: 18px; }
+input { font: inherit; width: 100%; box-sizing: border-box; padding: 9px 12px; border: 2px solid #15171c; border-radius: 8px; }
+button { font: inherit; font-weight: 600; margin-top: 22px; padding: 10px 24px; color: #fff; background: #15171c; border: 0; border-radius: 8px; }
+button:disabled { background: #767c88; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<!-- The page of docs/start.md. It keeps nothing and sends nothing. -->
+<form id="form">
+  <h1>Practice shop</h1>
+  <p>Any email address will do. The password is <code>somersault</code>.</p>
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="off" required>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="off" required>
+  <p role="alert" id="wrong" hidden>This password is not right.</p>
+  <button>Sign in</button>
+</form>
+<main id="inside" hidden>
+  <h1>Welcome back</h1>
+  <p id="who"></p>
+  <button type="button" id="add">Add to cart</button>
+  <p role="status" id="cart">0 items</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const button = e.submitter;
+  button.disabled = true;
+  $('wrong').hidden = true;
+  // Slow on purpose, as a server would be.
+  setTimeout(() => {
+    button.disabled = false;
+    if ($('password').value !== 'somersault') { $('wrong').hidden = false; return; }
+    $('who').textContent = $('email').value;
+    $('form').hidden = true;
+    $('inside').hidden = false;
+  }, 700);
+});
+let items = 0;
+$('add').addEventListener('click', () => setTimeout(() => {
+  items++;
+  $('cart').textContent = items === 1 ? '1 item' : `${items} items`;
+}, 400));
+</script>
+</body>
+</html>
