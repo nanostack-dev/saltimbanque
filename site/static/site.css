@@ -28,12 +28,12 @@ th, td { text-align: left; vertical-align: top; padding: 11px 24px 11px 0; borde
 th { font-weight: 600; }
 
 /* The first screen */
-.hero { --dot: #fff; position: relative; background: var(--rose); min-height: 100svh; padding: 20px var(--side) 40px; display: flex; flex-direction: column; overflow: clip; }
+.hero { --dot: var(--ink); position: relative; background: var(--rose); min-height: 100svh; padding: 20px var(--side) 40px; display: flex; flex-direction: column; overflow: clip; }
 .hero header nav, .bar nav { display: flex; gap: 28px; font-weight: 600; font-size: 17px; }
 .hero header nav { justify-content: flex-end; }
 .hero nav a, .bar nav a, .end nav a { text-decoration: none; }
 .hero nav a:hover, .bar nav a:hover, .end nav a:hover { text-decoration: underline; }
-.name { margin: clamp(26px, 5vh, 60px) 0 clamp(20px, 5vh, 64px); }
+.name { margin: clamp(48px, 8vh, 84px) 0 clamp(20px, 5vh, 64px); }
 .away { visibility: hidden; }
 #flight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .act { flex: 1; display: grid; grid-template: "pitch script site" auto "pitch controls controls" auto / minmax(0, 1.12fr) minmax(0, .86fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 72px); align-content: center; }
@@ -95,13 +95,17 @@ pre code { font-size: 1em; }
 .more { padding-bottom: clamp(72px, 12vh, 140px); }
 .more h2 { font-size: clamp(26px, 2.6vw, 38px); }
 .more p { margin: 16px 0; color: var(--slate); max-width: 34em; }
-.end { --dot: #fff; background: var(--rose); padding: 64px var(--side) 48px; }
+.end { background: var(--rose); padding: 64px var(--side) 48px; }
+.end img { display: block; margin: 0 0 28px -8px; }
 .end nav { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 40px 0 22px; font-weight: 600; }
 
 /* The guides */
 .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 68px; padding: 0 var(--side); background: var(--paper); border-bottom: 1px solid var(--line); }
-.bar .home { position: relative; width: 190px; color: var(--ink); }
-.bar .sign { position: absolute; pointer-events: none; }
+.bar .home { display: flex; align-items: center; gap: 12px; width: 230px; color: var(--ink); }
+.bar .sign { flex: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bar .home:hover .sign { transform: rotate(360deg); transition: transform .7s var(--ease-in-out); }
+}
 .columns { display: grid; grid-template-columns: 210px minmax(0, 46rem) 200px; justify-content: space-between; gap: clamp(28px, 5vw, 80px); padding: 0 var(--side); max-width: 1440px; margin: 0 auto; }
 .guides, .parts { position: sticky; top: 68px; align-self: start; max-height: calc(100vh - 68px); overflow-y: auto; padding: 46px 0; font-size: 16px; line-height: 1.35; }
 .guides summary { display: none; }
@@ -159,7 +163,8 @@ pre code { font-size: 1em; }
   .race th, .race td { padding-right: 14px; font-size: 16px; }
   pre { font-size: 13.5px; padding: 18px; }
   .bar nav a:nth-child(2) { display: none; }
-  .bar .home { width: 150px; }
+  .bar .home { width: 172px; gap: 8px; }
+  .bar .sign { width: 34px; height: 34px; }
   .columns { display: block; }
   .guides { position: static; max-height: none; padding: 18px 0; margin: 0; border-bottom: 1px solid var(--line); }
   .guides summary { display: list-item; font-weight: 700; padding: 6px 0; cursor: pointer; }

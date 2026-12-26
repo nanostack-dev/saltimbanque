@@ -1,6 +1,7 @@
-import { clamp, lerp, part, inOut, out, stand, wait, mark, become, leap, press, draw, fit, OFF, ON, INK, ROSE } from './acrobat.js';
+import { clamp, lerp, part, inOut, out, stand, wait, leap, press, draw, fit, ready as drawn, OFF, ON, INK, ROSE, PAPER } from './acrobat.js';
 
 const $ = id => document.getElementById(id);
+const loaded = Promise.all([document.fonts.ready, drawn]);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 document.querySelector('[data-copy]').addEventListener('click', async e => {
@@ -17,15 +18,15 @@ document.querySelector('[data-copy]').addEventListener('click', async e => {
 // The time of the test is one number, and show(time) draws everything for it.
 
 const hero = $('hero'), flight = $('flight'), site = $('site'), submit = $('submit'), play = $('play');
-const letterS = $('letter-s'), dotS = $('dot-s'), letterI = $('letter-i');
+const letterI = $('letter-i');
 const steps = [...$('script').children];
 const values = { email: 'ada@example.com', password: '•••••••••••' };
 
 const acts = [];
 let end = 0;
 const act = (name, seconds) => { acts.push({ name, from: end, to: end += seconds }); };
-act('sign', 1); act('toEmail', 1.35); act('typeEmail', .75); act('toPassword', 1.05); act('typePassword', .6);
-act('toSubmit', 1.35); act('sent', .25); act('toWelcome', 1.25); act('bow', 1.5); act('home', 1.5);
+act('sign', 1.1); act('toEmail', 1.35); act('typeEmail', .75); act('toPassword', 1.05); act('typePassword', .6);
+act('toSubmit', 1.35); act('sent', .25); act('toWelcome', 1.25); act('bow', 1.3); act('home', 1.5);
 const at = Object.fromEntries(acts.map(a => [a.name, a]));
 const during = (name, t) => part(t, at[name].from, at[name].to);
 
@@ -66,17 +67,18 @@ function show(t) {
 
   const { ctx, w } = fit(flight), small = w < 760;
   const still = calm.matches;
-  const signing = !still && t < at.sign.to;
-  letterS.classList.toggle('away', signing); dotS.classList.toggle('away', signing);
-  if (signing) {
-    const s = letter(letterS);
-    draw(ctx, become(s.x, s.middle, s.scale, clamp(during('sign', t) * 1.15)), { body: INK, head: '#fff' });
+  // The dot of the "i" is his head. It drops in, then he goes to work.
+  letterI.classList.add('away');
+  const slot = letter(letterI);
+  if (t < at.toEmail.from || t >= at.home.to) {
+    const u = still || t >= at.home.to ? 1 : during('sign', t), fall = part(u, 0, .5), hop = Math.sin(Math.PI * part(u, .5, .8));
+    const lift = (1 - fall * fall) * (slot.y + 60) + hop * 16 * slot.scale, spin = -(1 - part(u, 0, .8)) * Math.PI * 2;
+    draw(ctx, stand(slot.x, slot.y, slot.scale), { lift, spin });
+    trail = [];
+    return;
   }
-  const away = t > at.toEmail.from && t < at.home.to;
-  letterI.classList.toggle('away', away);
-  if (!away) { trail = []; return; }
 
-  const size = small ? .8 : 1, slot = letter(letterI);
+  const size = small ? .85 : 1.1;
   const email = top($('email'), .84, size), password = top($('password'), .84, size), button = top(submit, .5, size), welcome = top($('greeting'), .5, size);
   const jump = small ? 60 : 90;
   let body;
@@ -93,14 +95,12 @@ function show(t) {
   else if (t < at.toWelcome.from) body = stand(button.x, button.y, size);
   else if (t < at.toWelcome.to) body = go('toWelcome', button, welcome, jump);
   else if (t < at.home.from) {
-    // A bow: the "i" turns into the sign and back.
-    const u = during('bow', t), turn = still ? 0 : u < .4 ? u / .4 : u < .62 ? 1 : 1 - (u - .62) / .38;
-    const grown = lerp(size, size * 1.5, inOut(turn));
-    body = turn === 0 ? stand(welcome.x, welcome.y, size) : become(welcome.x, welcome.y - lerp(26.5 * size, 26.5 * grown, inOut(turn)), grown, turn);
+    // Pleased with himself: a somersault on the spot.
+    body = still ? stand(welcome.x, welcome.y, size) : leap(welcome, welcome, clamp(during('bow', t) * 1.2), { height: 44 });
   } else body = go('home', welcome, slot, jump, 2);
 
   // What was seen of the flight stays for a moment, as in the pictures of Marey.
-  const flying = ['toEmail', 'toPassword', 'toSubmit', 'toWelcome', 'home'].some(n => during(n, t) > OFF && during(n, t) < ON);
+  const flying = ['toEmail', 'toPassword', 'toSubmit', 'toWelcome', 'bow', 'home'].some(n => during(n, t) > OFF && during(n, t) < ON);
   const before = trail[trail.length - 1];
   if (flying && !still && (!before || t - before.t > .055)) trail.push({ t, body });
   trail = trail.filter(g => g.t <= t && t - g.t < .85);
@@ -142,9 +142,9 @@ submit.addEventListener('pointerdown', e => {
   submit.addEventListener('lostpointercapture', () => submit.removeEventListener('pointermove', move), { once: true });
 });
 
-if (calm.matches) { time = end; play.textContent = 'Run it'; show(end); } else {
+if (calm.matches) { time = end; play.textContent = 'Run it'; show(end); loaded.then(() => show(time)); } else {
   show(0);
-  document.fonts.ready.then(() => new IntersectionObserver(([e], me) => {
+  loaded.then(() => new IntersectionObserver(([e], me) => {
     if (e.isIntersecting && !seen) { seen = true; me.disconnect(); run(); }
   }, { threshold: .35 }).observe(site));
 }
@@ -167,11 +167,11 @@ function label(ctx, text, x, y, { color = INK, align = 'left', size = 18, weight
   ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
 }
-const own = { body: INK, head: ROSE };
+const own = { body: INK };
 const SCALE = 1.5, bench = { x: 96, y: FLOOR, scale: SCALE };
 
 function flown(ctx, from, to, u, options) {
-  if (!calm.matches && u > OFF) for (let g = OFF; g < Math.min(u, ON); g += .035) {
+  if (!calm.matches && u > OFF) for (let g = OFF; g < Math.min(u, ON); g += .07) {
     draw(ctx, leap(from, to(g), g, options), { ...own, alpha: .24 * clamp(1 - (u - g) * 1.5) });
   }
   draw(ctx, calm.matches ? (u < .5 ? stand(from.x, from.y, SCALE) : stand(to(1).x, to(1).y, SCALE)) : leap(from, to(u), u, options), own);
@@ -248,18 +248,20 @@ function tell(now) {
   const { ctx, w, h } = fit(stage), k = Math.min(w / W, h / H), i = Math.min(3, Math.floor(shown)), within = shown - i;
   ctx.translate((w - W * k) / 2, (h - H * k) / 2); ctx.scale(k, k);
   // A chapter plays in its first half, then the end stays while you read.
-  ctx.globalAlpha = calm.matches ? 1 : Math.min(1, part(within, 0, .04) + (i === 0 ? 1 : 0)) * (i < 3 ? 1 - part(within, .96, 1) : 1);
   scenes[i](ctx, calm.matches ? 1 : part(within, .03, .56));
+  // Between two scenes, the ground covers the old one.
+  const cover = calm.matches ? 0 : Math.max(i > 0 ? 1 - part(within, 0, .03) : 0, i < 3 ? part(within, .97, 1) : 0);
+  if (cover) { ctx.globalAlpha = cover; ctx.fillStyle = '#eff0f3'; ctx.fillRect(-w, -h, 3 * w / k, 3 * h / k); }
   if (shown !== goal) ask();
 }
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(tell); } };
 addEventListener('scroll', ask, { passive: true });
-document.fonts.ready.then(ask);
+loaded.then(ask);
 
 // --- The race -------------------------------------------------------------------------------------
 
 const race = $('race'), track = race.querySelector('canvas');
-const lanes = [{ name: 'saltimbanque', seconds: 16.7, body: '#fff', head: ROSE }, { name: 'Playwright', seconds: 42.8, body: '#7b818e', head: '#7b818e' }];
+const lanes = [{ name: 'saltimbanque', seconds: 16.7, body: PAPER, head: 'dark', color: ROSE }, { name: 'Playwright', seconds: 42.8, body: '#7b818e', head: '#7b818e', color: '#7b818e' }];
 const SPEED = 6, FLIPS = 9;
 let raced = 0, racing = false, from = 0;
 
@@ -269,11 +271,11 @@ function lap(clock) {
     const y = h * (i ? .96 : .46) - 6, done = clamp(clock / lane.seconds), hop = done * FLIPS, n = Math.min(FLIPS - 1, Math.floor(hop));
     const spot = j => ({ x: lerp(x0, x1, j / FLIPS), y, scale });
     ctx.fillStyle = '#353944'; ctx.fillRect(0, y, w, 3);
-    ctx.fillStyle = lane.head; ctx.fillRect(0, y, lerp(x0, x1, done), 3);
+    ctx.fillStyle = lane.color; ctx.fillRect(0, y, lerp(x0, x1, done), 3);
     label(ctx, lane.name, 0, y - h * .4, { color: i ? '#b9bdc7' : '#fff', size: small ? 17 : 20 });
     label(ctx, `${Math.min(clock, lane.seconds).toFixed(1)} s`, w, y - h * .4, { color: i ? '#b9bdc7' : '#fff', align: 'right', size: small ? 22 : 30, weight: 700 });
     const jump = u => leap(spot(n), spot(n + 1), u, { height: small ? 24 : 40 });
-    if (done === 1) return draw(ctx, calm.matches ? stand(x1, y, scale) : become(x1, y - 26.5 * scale, scale, part(clock - lane.seconds, .4, 4)), lane);
+    if (done === 1) return draw(ctx, calm.matches ? stand(x1, y, scale) : leap({ x: x1, y, scale }, { x: x1, y, scale }, i ? 0 : part(clock - lane.seconds, 1, 8) * 2 % 1, { height: small ? 20 : 34 }), lane);
     if (done === 0) return draw(ctx, stand(x0, y, scale), lane);
     const u = hop - n;
     for (let g = OFF; g < Math.min(u, ON); g += .07) draw(ctx, jump(g), { ...lane, alpha: .3 * (1 - (u - g)) });
@@ -292,7 +294,7 @@ function go() {
   if (!racing) { racing = true; requestAnimationFrame(racer); }
 }
 $('again').addEventListener('click', go);
-document.fonts.ready.then(() => lap(calm.matches ? 99 : 0));
+loaded.then(() => lap(calm.matches ? 99 : 0));
 new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); go(); } }, { threshold: .7 }).observe(track);
 
 addEventListener('resize', () => { if (!running) show(time); ask(); if (!racing) lap(calm.matches ? 99 : raced); });
@@ -300,4 +302,4 @@ calm.addEventListener('change', () => { show(time); ask(); lap(99); });
 
 // For looking at one moment: ?t=5.2 stops the test of the first screen there.
 const query = new URLSearchParams(location.search);
-if (query.has('t')) document.fonts.ready.then(() => { seen = true; running = false; for (time = 0; time < +query.get('t'); time += 1 / 60) show(time); show(time); play.textContent = 'Go on'; });
+if (query.has('t')) loaded.then(() => { seen = true; running = false; for (time = 0; time < +query.get('t'); time += 1 / 60) show(time); show(time); play.textContent = 'Go on'; });

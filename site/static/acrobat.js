@@ -1,9 +1,9 @@
-// The acrobat is one line and one dot. The line is a chain of short parts, and a pose says how much
-// it turns at each of them. Straight, it is the "i" of the name. Turned twice, it is the "s".
+// The acrobat is a line with the head of the joker. The line is a chain of short parts, and a pose
+// says how much it turns at each of them. Straight, it is the "i" of the name.
 // Everything here is a pure function: the same input gives the same picture.
 
 const N = 60;
-export const INK = '#15171C', ROSE = '#F0386B';
+export const INK = '#15171C', ROSE = '#F0386B', PAPER = '#FFFFFF';
 
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -25,7 +25,6 @@ function pose(gap, ...pieces) {
 }
 
 export const STAND = pose(19.5, [42, 0]);
-export const MARK = pose(18, [7, 0], [33, -180], [16, 0], [33, 180], [26, 0]);
 const TUCK = pose(15, [44, 290]);
 const CROUCH = pose(17, [10, 0], [12, 95], [6, 0], [10, -125], [4, 0]);
 const REACH = pose(19, [46, 14]);
@@ -52,10 +51,10 @@ function shape(p, heading, side, scale) {
   const dot = [-Math.cos(heading) * p.gap, -Math.sin(heading) * p.gap];
   const mx = points.reduce((s, q) => s + q[0], 0) / points.length, my = points.reduce((s, q) => s + q[1], 0) / points.length;
   const move = q => [(q[0] - mx) * scale, (q[1] - my) * scale];
-  return { points: points.map(move), dot: move(dot), scale };
+  return { points: points.map(move), dot: move(dot), neck: move([0, 0]), turn: heading - Math.PI / 2, scale };
 }
 
-const shift = (s, x, y) => ({ ...s, points: s.points.map(q => [q[0] + x, q[1] + y]), dot: [s.dot[0] + x, s.dot[1] + y] });
+const shift = (s, x, y) => ({ ...s, points: s.points.map(q => [q[0] + x, q[1] + y]), dot: [s.dot[0] + x, s.dot[1] + y], neck: [s.neck[0] + x, s.neck[1] + y] });
 const DOWN = Math.PI / 2, HALF = 5.5; // half of the thickness of the line
 
 // onFeet puts a pose with its feet on the point x, y.
@@ -69,15 +68,6 @@ export const stand = (x, y, scale = 1) => onFeet(STAND, x, y, 1, scale);
 
 // breathe is a body that waits, ready to jump. deep is 0 to 1.
 export const wait = (x, y, scale, side, deep) => onFeet(mix(STAND, CROUCH, deep), x, y, side, scale);
-
-// mark is the sign of the library, with its middle at x, y.
-export const mark = (x, y, scale = 1) => shift(shape(MARK, 0, 1, scale), x, y);
-
-// become turns the standing body into the sign: t from 0 to 1. The turn is a somersault.
-export function become(x, y, scale, t, from = STAND) {
-  const e = inOut(t), p = mix(from, MARK, e);
-  return shift(shape(p, lerp(DOWN, Math.PI * 2, e), 1, scale), x, y - Math.sin(Math.PI * t) * 26 * scale);
-}
 
 export const OFF = .24, ON = .76; // when the feet leave and when they land
 
@@ -109,7 +99,30 @@ export function leap(from, to, t, { height = 90, flips = 1 } = {}) {
 // press is how far a bench gives way under the feet at t of a leap: 0 to 1.
 export const press = t => t < ON ? 0 : Math.sin(Math.PI * part(t, ON, 1) ** .6);
 
-export function draw(ctx, s, { body = INK, head = body, alpha = 1 } = {}) {
+// The heads of the logo, drawn once and then copied: "light" has a dark line, "dark" has none.
+const HEAD = 256, heads = {};
+export const ready = Promise.all(Object.entries({ light: 'mark.svg', dark: 'mark-dark.svg' }).map(async ([kind, file]) => {
+  const picture = new Image();
+  picture.src = new URL(`logo/${file}`, import.meta.url).href;
+  await picture.decode();
+  const copy = document.createElement('canvas');
+  copy.width = copy.height = HEAD;
+  copy.getContext('2d').drawImage(picture, 0, 0, HEAD, HEAD);
+  heads[kind] = copy;
+})).catch(() => {}); // without the pictures he has a plain dot for a head
+
+// joker puts the head on a neck at x, y. Its chin is at 43 and 91 percent of the picture.
+export function joker(ctx, x, y, turn, size, kind = 'light') {
+  if (!heads[kind]) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(turn);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(heads[kind], -.434 * size, -.915 * size, size, size);
+  ctx.restore();
+}
+
+// head is a color for a plain dot, or a kind of joker.
+export function draw(ctx, s, { body = INK, head = 'light', alpha = 1, lift = 0, spin = 0 } = {}) {
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.lineWidth = 11 * s.scale; ctx.lineCap = ctx.lineJoin = 'round';
@@ -117,7 +130,15 @@ export function draw(ctx, s, { body = INK, head = body, alpha = 1 } = {}) {
   ctx.beginPath();
   s.points.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
   ctx.stroke();
-  ctx.beginPath(); ctx.arc(s.dot[0], s.dot[1], 7 * s.scale, 0, 7); ctx.fill();
+  if (head in heads) {
+    const up = 7 * s.scale, x = s.neck[0] + Math.sin(s.turn) * up, y = s.neck[1] - Math.cos(s.turn) * up;
+    // A head that spins by itself turns round its middle, not round its chin.
+    const size = 46 * s.scale, r = size * .45, a = s.turn + spin;
+    joker(ctx, x + (Math.sin(s.turn) - Math.sin(a)) * r, y - lift - (Math.cos(s.turn) - Math.cos(a)) * r, a, size, head);
+  } else {
+    if (!head.startsWith('#')) ctx.fillStyle = body; // the picture is not there yet
+    ctx.beginPath(); ctx.arc(s.dot[0], s.dot[1], 7 * s.scale, 0, 7); ctx.fill();
+  }
   ctx.restore();
 }
 

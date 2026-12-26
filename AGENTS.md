@@ -27,8 +27,8 @@ Go library, CLI and YAML step format that drive Chromium for end-to-end tests. I
 | `internal/proctree` | Starts the processes of a browser with its two pipes, and ends all of them, on each system |
 | `internal/mp4` | Makes a video that a browser wrote ready for players |
 | `docs` | The guides, for GitHub and for the web site. `docs/history` holds dated plans: the code is the truth |
-| `site` | The web site, a module of its own. `main.go` builds it from `docs`, `templates` and `static`, and fails on a link that leads nowhere. `static/acrobat.js` draws the acrobat, `home.js` the scenes |
-| `assets/logo` | The logo as SVG and PNG. `animate.mjs` writes the animated ones |
+| `site` | The web site, a module of its own. `main.go` builds it from `docs`, `templates` and `static`, and fails on a link that leads nowhere. `static/acrobat.js` draws the joker, `home.js` the scenes |
+| `assets/logo` | The logo as SVG and PNG. `favicon.svg` is a simpler one for small sizes |
 
 ## Commands
 
