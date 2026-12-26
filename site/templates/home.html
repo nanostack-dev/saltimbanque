@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{template "head" .}}
+<title>saltimbanque: browser tests in Go or YAML</title>
+<meta name="description" content="End-to-end browser tests in Go or YAML, without Node.js. saltimbanque waits like Playwright and proves that each click landed.">
+<meta property="og:title" content="saltimbanque">
+<meta property="og:description" content="End-to-end browser tests in Go or YAML, without Node.js.">
+<meta property="og:image" content="https://nanostack-dev.github.io/saltimbanque/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F0386B">
+</head>
+<body class="front">
+<a class="skip" href="#text">Skip to the text</a>
+
+<section class="hero" id="hero">
+  <header><nav aria-label="Site">{{template "links" .}}</nav></header>
+  <div class="name" role="img" aria-label="saltimbanque">{{template "wordmark"}}</div>
+  <div class="act">
+    <div class="pitch" id="text">
+      <h1>Browser tests where every click lands</h1>
+      <p>Write them in Go or YAML. saltimbanque drives the browser, waits until the page is ready, and proves that each click reached its element. No Node.js.</p>
+      <p class="go"><a class="button" href="docs/start/">Write your first test</a></p>
+      <div class="copy"><code>go install github.com/nanostack-dev/saltimbanque/cmd/saltimbanque@latest</code><button type="button" data-copy>Copy</button></div>
+    </div>
+    <ol class="script" id="script" aria-label="The test that runs">
+      <li><code>- goto: /login</code></li>
+      <li><code>- fill: textbox "Email"
+  value: ada@example.com</code></li>
+      <li><code>- fill: textbox "Password"
+  value: "&#123;{password}}"</code></li>
+      <li><code>- click: button "Sign in"</code></li>
+      <li><code>- expect: heading "Welcome back"</code></li>
+    </ol>
+    <div class="site" id="site">
+      <div class="form" id="form" aria-hidden="true">
+        <span class="label">Email</span><span class="field" id="email"><span></span></span>
+        <span class="label">Password</span><span class="field" id="password"><span></span></span>
+        <span class="caps" id="caps">Caps Lock is on</span>
+        <span class="submit" id="submit">Sign in</span>
+      </div>
+      <div class="welcome" id="welcome" aria-hidden="true"><span id="greeting">Welcome back</span></div>
+    </div>
+    <div class="controls">
+      <button type="button" id="play">Pause</button>
+      <span>Drag the “Sign in” button away while the test runs.</span>
+    </div>
+  </div>
+  <canvas id="flight" aria-hidden="true"></canvas>
+</section>
+
+<section class="story" id="story">
+  <div class="stage"><canvas aria-hidden="true"></canvas></div>
+  <div class="chapters">
+    <article>
+      <h2>The button is still moving</h2>
+      <p>Every action waits until its element is there, visible, enabled, at rest and not covered. You write no sleeps.</p>
+    </article>
+    <article>
+      <h2>The button moves away under the click</h2>
+      <p>A row appears above it, or a message slides in. saltimbanque checks inside the page that the press reached the button. If the button moved, it finishes the click where the button went.</p>
+    </article>
+    <article>
+      <h2>A banner covers the button</h2>
+      <p>A click on the cookie banner is not a click on “Pay”. saltimbanque waits until the banner is gone. If it stays, the test fails and names what is in the way.</p>
+    </article>
+    <article>
+      <h2>The page takes the focus away</h2>
+      <p>Text goes out only while its field holds the focus. A password never ends up in the search box.</p>
+    </article>
+  </div>
+</section>
+
+<section class="race" id="race">
+  <div class="inner">
+    <h2>1,000 clicks, side by side</h2>
+    <p>The same browser, the same page. The race runs at the measured speed, shown six times as fast.</p>
+    <canvas aria-label="saltimbanque needs 16.7 seconds, Playwright 42.8 seconds" role="img"></canvas>
+    <button type="button" id="again">Run the race again</button>
+    <div class="table" tabindex="0"><table>
+      <thead><tr><th scope="col">Measured</th><th scope="col">saltimbanque</th><th scope="col">Playwright</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Memory of the driver, one page</th><td>10 MB</td><td>121 MB</td></tr>
+        <tr><th scope="row">Tests in a minute, one at a time</th><td>621</td><td>449</td></tr>
+        <tr><th scope="row">Tests in a minute, 16 at a time</th><td>3,459</td><td>2,488</td></tr>
+        <tr><th scope="row">A page with 1,000 requests</th><td>214 ms</td><td>280 ms</td></tr>
+        <tr><th scope="row">A form in an iframe</th><td>115 ms</td><td>110 ms</td></tr>
+        <tr><th scope="row">Memory of the browser, one page</th><td>184 MB</td><td>190 MB</td></tr>
+      </tbody>
+    </table></div>
+    <p class="how">Median of 5 rounds on Linux in Docker, on a machine that also did other work. <a href="https://github.com/nanostack-dev/saltimbanque/tree/main/bench">Repeat it yourself</a>.</p>
+  </div>
+</section>
+
+<section class="write">
+  <h2>One test, two languages</h2>
+  <div class="pair">
+    <figure>
+      <figcaption>YAML, for people who do not write Go</figcaption>
+<pre><code>base_url: https://shop.example.com
+inputs: [email, password]
+steps:
+  - goto: /login
+  - fill: textbox "Email"
+    value: "&#123;{email}}"
+  - fill: {label: Password}
+    value: "&#123;{password}}"
+  - click: button "Sign in"
+  - expect: heading "Welcome back"</code></pre>
+      <a href="docs/steps/">Tests in YAML</a>
+    </figure>
+    <figure>
+      <figcaption>Go, beside your other tests</figcaption>
+<pre><code>func TestLogin(t *testing.T) {
+	p := saltimbanquetest.New(t)
+	p.Goto("https://shop.example.com/login")
+	p.GetByLabel("Email").Fill("ada@example.com")
+	p.GetByLabel("Password").Fill(os.Getenv("SHOP_PASSWORD"),
+		saltimbanque.Secret())
+	p.GetByRole("button", saltimbanque.Name("Sign in")).Click()
+	p.Expect(p.GetByRole("heading",
+		saltimbanque.Name("Welcome back"))).ToBeVisible()
+}</code></pre>
+      <a href="docs/testing/">Tests in Go</a>
+    </figure>
+  </div>
+</section>
+
+<section class="more">
+  <div>
+    <h2>When a test fails</h2>
+    <p>The error names the element, what is in the way and what looks similar. Passwords are removed from errors, results and pictures.</p>
+    <p>For more, record a trace with every step before and after, or a video of what a person would have seen.</p>
+    <a href="docs/recording/">Traces and videos</a>
+  </div>
+  <div>
+    <h2>When to use Playwright</h2>
+    <p>saltimbanque drives Chromium only. Take Playwright if you need Firefox, WebKit, Electron or Android, or a recorder that writes tests for you.</p>
+    <a href="https://github.com/nanostack-dev/saltimbanque/tree/main/conformance/coverage">Every difference, case by case</a>
+  </div>
+</section>
+
+<footer class="end">
+  <img src="logo/mark.svg" alt="" width="150" height="150">
+  <a class="button" href="docs/start/">Write your first test</a>
+  <nav aria-label="Guides">{{range .Pages}}<a href="docs/{{.Slug}}/">{{.Menu}}</a>{{end}}</nav>
+  <p>Apache 2.0. A saltimbanque is a street acrobat, from the Italian for one who leaps onto a bench.</p>
+</footer>
+<script type="module" src="home.js"></script>
+</body>
+</html>

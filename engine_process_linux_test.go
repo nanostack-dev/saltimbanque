@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/nanostack-dev/saltimbanque/internal/proctree"
 )
 
 // zombies lists children of this process that nobody has collected.
@@ -58,7 +60,7 @@ func TestHelpersAreCollected(t *testing.T) {
 		}
 		content(t, pageOf(t, b), "<p>x")
 		if i%2 == 0 {
-			killTree(processOf(b).cmd.Process)
+			proctree.Kill(processOf(b).cmd.Process)
 		}
 		if err := b.Close(); err != nil {
 			t.Error(err)

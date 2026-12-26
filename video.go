@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
+	"github.com/nanostack-dev/saltimbanque/internal/mp4"
 )
 
 // Video is the recording of a page. See RecordVideo.
@@ -256,11 +257,11 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 	if _, ofFile := errors.AsType[*fs.PathError](cut); ofFile {
 		return cut // the disk is full
 	}
-	file, err := finishVideo(out, v.cfg.rate)
+	file, err := mp4.Finish(out, v.cfg.rate)
 	switch {
 	case err != nil:
 		return err
-	case file.parts > 0:
+	case file.Parts > 0:
 		gone := isClosed(v.page.goneCh)
 		for _, kind := range []error{driver.ErrClosed, driver.ErrCrashed, driver.ErrWorldEnded} {
 			gone = gone || errors.Is(cut, kind)
@@ -271,8 +272,8 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 			v.cut = fmt.Errorf("%w: the browser did not end the recording: %w", ErrVideoCut, cut)
 		case fresh < 0:
 			v.cut = fmt.Errorf("%w: the page did not draw its last change in time", ErrVideoCut)
-		case file.still > fresh:
-			v.cut = fmt.Errorf("%w: the browser took its last picture %v before the end", ErrVideoCut, file.still.Round(time.Millisecond))
+		case file.Still > fresh:
+			v.cut = fmt.Errorf("%w: the browser took its last picture %v before the end", ErrVideoCut, file.Still.Round(time.Millisecond))
 		}
 		return nil
 	case cut == nil:

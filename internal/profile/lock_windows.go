@@ -1,39 +1,14 @@
-package saltimbanque
+package profile
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 )
-
-// connectPipes passes the pipes as inherited handles, whose values Chromium reads
-// from its command line on Windows.
-func connectPipes(cmd *exec.Cmd, commands, messages *os.File) error {
-	in, out := syscall.Handle(commands.Fd()), syscall.Handle(messages.Fd())
-	for _, h := range []syscall.Handle{in, out} {
-		if err := syscall.SetHandleInformation(h, syscall.HANDLE_FLAG_INHERIT, syscall.HANDLE_FLAG_INHERIT); err != nil {
-			return err
-		}
-	}
-	cmd.Args = append(cmd.Args, fmt.Sprintf("--remote-debugging-io-pipes=%d,%d", in, out))
-	cmd.SysProcAttr = &syscall.SysProcAttr{AdditionalInheritedHandles: []syscall.Handle{in, out}, HideWindow: true}
-	return nil
-}
-
-// killTree ends the browser and its helpers.
-func killTree(p *os.Process) {
-	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(p.Pid)).Run()
-	_ = p.Kill()
-}
-
-// reapHelpers does nothing: Windows has no processes that wait to be collected.
-func reapHelpers(*os.Process) {}
 
 // lockDir renames dir and writes the number of this process in it: Windows does
 // not rename a directory with an open file.
@@ -44,7 +19,7 @@ func lockDir(dir, final string) (io.Closer, error) {
 	return io.NopCloser(nil), os.Rename(dir, final)
 }
 
-// holdDir locks the directory of LaunchPersistent for this browser, or fails with errInUse:
+// holdDir locks the directory of LaunchPersistent for this browser, or fails with ErrInUse:
 // Windows opens a file only once when nobody shares it.
 func holdDir(dir string) (io.Closer, error) {
 	name, err := syscall.UTF16PtrFromString(filepath.Join(dir, lockName))
@@ -55,7 +30,7 @@ func holdDir(dir string) (io.Closer, error) {
 	const sharingViolation = syscall.Errno(32)
 	switch {
 	case errors.Is(err, sharingViolation):
-		return nil, errInUse
+		return nil, ErrInUse
 	case err != nil:
 		return nil, err
 	}
@@ -81,6 +56,3 @@ func isOrphan(dir string) bool {
 	var code uint32
 	return syscall.GetExitCodeProcess(h, &code) == nil && code != stillActive
 }
-
-// watch does nothing: see its comment for unix. Not needed as far as we know.
-func watch(*os.Process) (stop func()) { return func() {} }

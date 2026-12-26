@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
+	"github.com/nanostack-dev/saltimbanque/internal/proctree"
+	"github.com/nanostack-dev/saltimbanque/internal/profile"
 )
 
 const (
@@ -26,7 +28,7 @@ const (
 // process is a running browser with its private directory.
 type process struct {
 	cmd       *exec.Cmd
-	profile   *profile
+	profile   *profile.Profile
 	downloads string
 	commands  *os.File // we write
 	messages  *os.File // we read
@@ -41,22 +43,22 @@ type process struct {
 // startProcess starts the browser. Its end is noticed, and cleaned up after, even
 // if nobody closes it.
 func startProcess(c *launchConfig, executable, proxyAddr string) (*process, error) {
-	prof, err := newProfile(c.workDir, c.userData)
+	prof, err := profile.New(c.workDir, c.userData)
 	if err != nil {
 		return nil, fmt.Errorf("prepare the profile: %w", err)
 	}
-	p := &process{profile: prof, downloads: prof.downloads(), output: &tail{}, ended: make(chan struct{})}
+	p := &process{profile: prof, downloads: prof.Downloads(), output: &tail{}, ended: make(chan struct{})}
 	if err := p.spawn(c, executable, proxyAddr); err != nil {
-		return nil, errors.Join(err, prof.remove())
+		return nil, errors.Join(err, prof.Remove())
 	}
-	p.unwatch = watch(p.cmd.Process)
+	p.unwatch = proctree.Watch(p.cmd.Process)
 	go p.collect()
 	return p, nil
 }
 
 func (p *process) spawn(c *launchConfig, executable, proxyAddr string) error {
 	args, err := c.kind().Command(driver.LaunchOptions{
-		Profile: p.profile.userData(), Headed: c.headed, Proxy: proxyAddr,
+		Profile: p.profile.UserData(), Headed: c.headed, Proxy: proxyAddr,
 		Args: c.chromium.Args, Drop: c.chromium.DropArgs, Sandbox: c.chromium.Sandbox,
 	})
 	if err != nil {
@@ -76,7 +78,7 @@ func (p *process) spawn(c *launchConfig, executable, proxyAddr string) error {
 	p.cmd.Stdout, p.cmd.Stderr = p.output, p.output
 	// A helper that outlives the browser would keep Wait busy through the output pipe.
 	p.cmd.WaitDelay = 2 * time.Second
-	if err = connectPipes(p.cmd, childIn, childOut); err == nil {
+	if err = proctree.ConnectPipes(p.cmd, childIn, childOut); err == nil {
 		err = p.cmd.Start()
 	}
 	// Our copies of the browser's ends must go, or we never see it end.
@@ -91,17 +93,17 @@ func (p *process) spawn(c *launchConfig, executable, proxyAddr string) error {
 // collect waits for the end of the browser, ends helpers that are left, and
 // removes its data.
 func (p *process) collect() {
-	waitExit(p.cmd.Process)
+	proctree.WaitExit(p.cmd.Process)
 	p.unwatch() // while the process number is still reserved
-	killTree(p.cmd.Process)
+	proctree.Kill(p.cmd.Process)
 	err := p.cmd.Wait()
 	p.status = "exit status 0"
 	if err != nil {
 		p.status = err.Error()
 	}
-	reapHelpers(p.cmd.Process)
+	proctree.Reap(p.cmd.Process)
 	p.messages.Close() // ends the connection even if a stray process holds the pipe
-	p.cleanErr = p.profile.leave()
+	p.cleanErr = p.profile.Leave()
 	close(p.ended)
 }
 
@@ -110,13 +112,13 @@ func (p *process) collect() {
 func (p *process) stop(patience time.Duration) error {
 	select {
 	case <-p.ended:
-		return errors.Join(p.cleanErr, p.profile.remove())
+		return errors.Join(p.cleanErr, p.profile.Remove())
 	case <-time.After(patience):
 	}
-	killTree(p.cmd.Process)
+	proctree.Kill(p.cmd.Process)
 	select {
 	case <-p.ended:
-		return errors.Join(p.cleanErr, p.profile.remove())
+		return errors.Join(p.cleanErr, p.profile.Remove())
 	case <-time.After(closeLimit):
 		return errors.New("the browser process does not end")
 	}
@@ -173,7 +175,7 @@ func startError(p *process, err error) error {
 	case strings.Contains(out, "Missing X server"), strings.Contains(out, "$DISPLAY"):
 		hint = "there is no display: drop the Headed option or run under xvfb-run"
 	case strings.Contains(out, "existing browser session"), strings.Contains(out, "ProcessSingleton"):
-		hint = errInUse.Error()
+		hint = profile.ErrInUse.Error()
 	case strings.Contains(out, "error while loading shared libraries"):
 		hint = "a system library is missing"
 	}

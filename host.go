@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
+	"github.com/nanostack-dev/saltimbanque/internal/profile"
 )
 
 // host is what a browser runs in: a process of ours, or that of somebody else.
@@ -57,7 +58,7 @@ func (localFiles) List(dir string) ([]string, error) {
 
 func (localFiles) Open(_ context.Context, path string) (io.ReadCloser, error) { return os.Open(path) }
 
-func (localFiles) Remove(path string) error { return removeAll(filepath.FromSlash(path)) }
+func (localFiles) Remove(path string) error { return profile.RemoveAll(filepath.FromSlash(path)) }
 
 func (localFiles) Lend(_ context.Context, paths []string) ([]string, string, error) {
 	return paths, "", nil
@@ -77,23 +78,23 @@ func (c *BrowserContext) workspace() (string, error) {
 		return "", errContextClosed
 	}
 	if b.own == nil {
-		own, err := newProfile("", "")
+		own, err := profile.New("", "")
 		if err != nil {
 			return "", err
 		}
 		b.own = own
 	}
-	return b.own.downloads(), nil
+	return b.own.Downloads(), nil
 }
 
 // tempDir makes a private directory that can outlive the browser. After remove, or after the end
-// of the program, whatever ends it, nothing is left of it: see profile.
+// of the program, whatever ends it, nothing is left of it: see package profile.
 func (b *Browser) tempDir() (dir string, remove func() error, err error) {
-	p, err := newProfile(b.workDir, "")
+	p, err := profile.New(b.workDir, "")
 	if err != nil {
 		return "", nil, err
 	}
-	return p.downloads(), p.remove, nil
+	return p.Downloads(), p.Remove, nil
 }
 
 func (p *process) workspace() string { return p.downloads }

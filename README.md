@@ -1,6 +1,13 @@
-# saltimbanque
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/lockup-animated-dark.svg">
+    <img src="assets/logo/lockup-animated.svg" alt="saltimbanque" width="560">
+  </picture>
+</h1>
 
-End-to-end browser tests in Go or YAML. saltimbanque drives a browser and waits like Playwright, without Node.js.
+End-to-end browser tests in Go or YAML, without Node.js. saltimbanque waits like Playwright, and proves that each click reached its element.
+
+[Your first test](https://nanostack-dev.github.io/saltimbanque/docs/start/) | [Guides](https://nanostack-dev.github.io/saltimbanque/docs/) | [Go reference](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque) | [Compared with Playwright](#compared-with-playwright)
 
 ```yaml
 # login.yaml
@@ -47,22 +54,51 @@ func TestLogin(t *testing.T) {
 - **It keeps secrets out.** Values marked as secret are removed from errors, results, pictures and traces.
 - **You control the network.** Give it a dial function, and every connection of the browser goes through it: [docs/network.md](docs/network.md).
 
+## Use it
+
+| You want to | Read |
+|---|---|
+| Learn it in five minutes | [docs/start.md](docs/start.md) |
+| Write tests in YAML | [docs/steps.md](docs/steps.md) |
+| Write tests in Go | [docs/testing.md](docs/testing.md), [package saltimbanquetest](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque/saltimbanquetest) |
+| See what happened in a run | [docs/recording.md](docs/recording.md) |
+| Use a browser of another machine | [docs/remote.md](docs/remote.md) |
+| Decide what the browser may reach, and play the server | [docs/network.md](docs/network.md) |
+| Use what only one browser has: its raw protocol, code coverage | [docs/chromium.md](docs/chromium.md) |
+| Drive a browser from a program | [package saltimbanque](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque) |
+| Run steps from a program | [package steps](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque/steps) |
+| Change saltimbanque | [AGENTS.md](AGENTS.md) |
+
+## Install Chromium
+
+Chromium is the browser that this version drives. `saltimbanque install` downloads the build that saltimbanque is tested with. `saltimbanque install --headed` downloads the full Chromium of the same version beside it: it has a window, for the option `Headed`, and extensions. Without an installed one, saltimbanque takes a Chromium or Chrome that it finds on the machine, of another version than the tested one. To use a browser of your choice, set `SALTIMBANQUE_CHROMIUM` to its path. On Alpine, run `apk add chromium`.
+
+In a container, your program may be process 1: it collects the helper processes of the browser itself, so no init process is needed for them. The browser runs without its own sandbox by default, because containers rarely allow it: open pages that you do not trust only on a machine that holds nothing else, or pass `saltimbanque.WithChromium(saltimbanque.ChromiumOptions{Sandbox: true})`.
+
 ## Compared with Playwright
 
 Both drive the same browser on the same pages, on Linux in Docker (arm64, Playwright 1.66.1). Each number is the median of 5 rounds, on a machine that also did other work. [bench/run.sh](bench/run.sh) repeats it.
 
 | | saltimbanque | Playwright |
 |---|---|---|
-| Fill and send a form | 85 ms | 118 ms |
+| 1,000 clicks | 16.7 s | 42.8 s |
 | A page that React takes over | 82 ms | 113 ms |
+| Tests in a minute, 16 at a time | 3,459 | 2,488 |
+| Memory of the driver, one page | 10 MB | 121 MB |
+
+<details>
+<summary>All measurements</summary>
+
+| | saltimbanque | Playwright |
+|---|---|---|
+| Fill and send a form | 85 ms | 118 ms |
 | A long page | 141 ms | 316 ms |
 | A form in an iframe | 115 ms | 110 ms |
 | A page with 1,000 requests | 214 ms | 280 ms |
-| 1,000 clicks | 16.7 s | 42.8 s |
 | Tests in a minute, one at a time | 621 | 449 |
-| Tests in a minute, 16 at a time | 3,459 | 2,488 |
-| Memory of the driver, one page | 10 MB | 121 MB |
 | Memory of the browser, one page | 184 MB | 190 MB |
+
+</details>
 
 The browser itself takes most of the memory, and no driver changes that.
 
@@ -76,25 +112,6 @@ Use Playwright if you need one of these. saltimbanque does not have them:
 - A proxy or client certificates for one context of a browser on another machine. For the whole browser, the server sets the proxy.
 
 What it leaves out or does in another way, case by case, is in [conformance/coverage](conformance/coverage).
-
-## Use it
-
-| You want to | Read |
-|---|---|
-| Write tests in YAML | [docs/steps.md](docs/steps.md) |
-| Write tests in Go | [docs/testing.md](docs/testing.md), [package saltimbanquetest](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque/saltimbanquetest) |
-| See what happened in a run | [docs/recording.md](docs/recording.md) |
-| Use a browser of another machine | [docs/remote.md](docs/remote.md) |
-| Use what only one browser has: its raw protocol, code coverage | [docs/chromium.md](docs/chromium.md) |
-| Drive a browser from a program | [package saltimbanque](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque) |
-| Run steps from a program | [package steps](https://pkg.go.dev/github.com/nanostack-dev/saltimbanque/steps) |
-| Change saltimbanque | [AGENTS.md](AGENTS.md) |
-
-## Install Chromium
-
-Chromium is the browser that this version drives. `saltimbanque install` downloads the build that saltimbanque is tested with. `saltimbanque install --headed` downloads the full Chromium of the same version beside it: it has a window, for the option `Headed`, and extensions. Without an installed one, saltimbanque takes a Chromium or Chrome that it finds on the machine, of another version than the tested one. To use a browser of your choice, set `SALTIMBANQUE_CHROMIUM` to its path. On Alpine, run `apk add chromium`.
-
-In a container, your program may be process 1: it collects the helper processes of the browser itself, so no init process is needed for them. The browser runs without its own sandbox by default, because containers rarely allow it: open pages that you do not trust only on a machine that holds nothing else, or pass `saltimbanque.WithChromium(saltimbanque.ChromiumOptions{Sandbox: true})`.
 
 ## How it is tested
 

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nanostack-dev/saltimbanque/internal/proctree"
 	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 	"github.com/nanostack-dev/saltimbanque/internal/websocket"
 )
@@ -250,7 +251,7 @@ func TestConnectionThatEnds(t *testing.T) {
 	for _, proc = range s.lent {
 	}
 	s.mu.Unlock()
-	killTree(proc.cmd.Process)
+	proctree.Kill(proc.cmd.Process)
 	<-b.Done()
 	eventually(t, "the reason", func() bool {
 		_, err := p.Title(testContext(t))
@@ -305,7 +306,7 @@ func TestConnectedBrowserThatDiesWhileItWorks(t *testing.T) {
 		}
 	}()
 	time.Sleep(50 * time.Millisecond)
-	killTree(proc.cmd.Process)
+	proctree.Kill(proc.cmd.Process)
 	failsWith(t, <-failed, ErrClosed)
 	<-b.Done()
 }

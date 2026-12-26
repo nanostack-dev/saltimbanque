@@ -22,6 +22,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nanostack-dev/saltimbanque/internal/proctree"
+	"github.com/nanostack-dev/saltimbanque/internal/profile"
 	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 )
 
@@ -89,7 +91,7 @@ func TestFiftyLaunches(t *testing.T) {
 			content(t, p, "<p>x")
 		}
 		if i%7 == 0 {
-			killTree(processOf(b).cmd.Process) // it can also go away by itself
+			proctree.Kill(processOf(b).cmd.Process) // it can also go away by itself
 		}
 		if err := b.Close(); err != nil {
 			t.Fatal(i, err)
@@ -121,7 +123,7 @@ func TestHelperProcess(t *testing.T) {
 	if _, err := b.NewPage(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	fmt.Println("profile", processOf(b).profile.dir)
+	fmt.Println("profile", processOf(b).profile.Dir)
 	select {}
 }
 
@@ -146,7 +148,7 @@ func TestParentIsKilled(t *testing.T) {
 	if len(browserProcesses(t, dir)) == 0 {
 		t.Fatal("the helper has no browser")
 	}
-	removeOrphans("")
+	profile.RemoveOrphans("")
 	if _, err := os.Stat(profileDir); err != nil {
 		t.Fatal("the janitor removed a profile in use")
 	}
@@ -168,14 +170,14 @@ func TestParentIsKilled(t *testing.T) {
 	if _, err := os.Stat(profileDir); !os.IsNotExist(err) {
 		t.Errorf("the next launch did not remove the old profile: %v", err)
 	}
-	if _, err := os.Stat(processOf(b).profile.dir); err != nil {
+	if _, err := os.Stat(processOf(b).profile.Dir); err != nil {
 		t.Errorf("the new profile: %v", err)
 	}
 }
 
 func TestJanitorDrafts(t *testing.T) {
 	dir := privateTemp(t)
-	for name, age := range map[string]time.Duration{draftPrefix + "new": 0, draftPrefix + "old": 2 * draftAge, "other": 2 * draftAge, profilePrefix + "unlocked": 2 * draftAge} {
+	for name, age := range map[string]time.Duration{profile.DraftPrefix + "new": 0, profile.DraftPrefix + "old": 2 * profile.DraftAge, "other": 2 * profile.DraftAge, profile.Prefix + "unlocked": 2 * profile.DraftAge} {
 		path := filepath.Join(dir, name)
 		if err := os.Mkdir(path, 0o700); err != nil {
 			t.Fatal(err)
@@ -184,9 +186,9 @@ func TestJanitorDrafts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	removeOrphans("")
+	profile.RemoveOrphans("")
 	for name, stays := range map[string]bool{"new": true, "old": false} {
-		_, err := os.Stat(filepath.Join(dir, draftPrefix+name))
+		_, err := os.Stat(filepath.Join(dir, profile.DraftPrefix+name))
 		equal(t, name+" draft stays", err == nil, stays)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "other")); err != nil {
@@ -208,7 +210,7 @@ func TestRecordingsOfAClientAreInAProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), profilePrefix) {
+	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), profile.Prefix) {
 		t.Errorf("while it records: %v, %v", entries, err)
 	}
 	if err := api.Close(); err != nil {
@@ -231,7 +233,7 @@ func TestKilledBrowserLeavesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		killTree(processOf(b).cmd.Process)
+		proctree.Kill(processOf(b).cmd.Process)
 		if err := b.Close(); err != nil {
 			t.Error(err)
 		}
@@ -249,7 +251,7 @@ func TestProfileRemovesSocket(t *testing.T) {
 		"org.chromium.Chromium.Ab12": {"SingletonSocket", "SingletonCookie"},
 		"of somebody else":           {"SingletonSocket", "letter.txt"},
 	} {
-		p, err := newProfile("", "")
+		p, err := profile.New("", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -262,10 +264,10 @@ func TestProfileRemovesSocket(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := os.Symlink(filepath.Join(place, "SingletonSocket"), filepath.Join(p.userData(), "SingletonSocket")); err != nil {
+		if err := os.Symlink(filepath.Join(place, "SingletonSocket"), filepath.Join(p.UserData(), "SingletonSocket")); err != nil {
 			t.Fatal(err)
 		}
-		if err := p.remove(); err != nil {
+		if err := p.Remove(); err != nil {
 			t.Error(err)
 		}
 		_, err = os.Stat(filepath.Join(place, files[1]))
@@ -340,7 +342,7 @@ func TestBrowserIsKilled(t *testing.T) {
 			result := make(chan error, 1)
 			go func() { result <- step(testContext(t), p) }()
 			time.Sleep(100 * time.Millisecond)
-			killTree(processOf(p.browser).cmd.Process)
+			proctree.Kill(processOf(p.browser).cmd.Process)
 			select {
 			case err := <-result:
 				if !errors.Is(err, ErrClosed) {
@@ -821,7 +823,7 @@ func TestConsoleIsNotInErrors(t *testing.T) {
 		setTimeout(() => console.log(last), 100);
 	}`, last)
 	<-seen
-	killTree(processOf(b).cmd.Process)
+	proctree.Kill(processOf(b).cmd.Process)
 	<-processOf(b).ended // all its output is here
 	var err error
 	eventually(t, "the status is known", func() bool {

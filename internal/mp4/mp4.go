@@ -1,4 +1,5 @@
-package saltimbanque
+// Package mp4 makes the videos that a browser writes ready for players.
+package mp4
 
 import (
 	"encoding/binary"
@@ -11,20 +12,20 @@ import (
 // content. After "ftyp" and "moov" come the parts, each a "moof" that describes the pictures
 // in the "mdat" behind it.
 
-// videoFile is what finishVideo has found.
-type videoFile struct {
-	parts int
+// File is what Finish has found.
+type File struct {
+	Parts int // how many complete parts
 
-	// The browser ends a video with its last picture once more, with the time of the end. still is
+	// The browser ends a video with its last picture once more, with the time of the end. Still is
 	// how long that picture was there by then, or 0 when the file does not tell. In a video of a
 	// few 100 ms it can be less than the truth, see spreadPictures.
-	still time.Duration
+	Still time.Duration
 }
 
-// finishVideo makes the file that a browser has written ready for players. Half a part at the end
+// Finish makes the file that a browser has written ready for players. Half a part at the end
 // is cut off, because a player stumbles over it. rate is how many pictures in one second the browser
 // has taken at most.
-func finishVideo(f *os.File, rate int) (v videoFile, err error) {
+func Finish(f *os.File, rate int) (v File, err error) {
 	end, err := f.Seek(0, io.SeekEnd)
 	if err != nil {
 		return v, err
@@ -33,7 +34,7 @@ func finishVideo(f *os.File, rate int) (v videoFile, err error) {
 	var last, before uint32 // how long the last two pictures take
 	whole := int64(0)       // where the last complete part ends
 	for at := int64(0); at < end; {
-		name, start, next := boxAt(f, at, end)
+		name, start, next := BoxAt(f, at, end)
 		if next == 0 {
 			break // cut off
 		}
@@ -50,7 +51,7 @@ func finishVideo(f *os.File, rate int) (v videoFile, err error) {
 				before, last = last, t
 			}
 		case "mdat":
-			v.parts++
+			v.Parts++
 			whole = next
 		default:
 			whole = next
@@ -58,7 +59,7 @@ func finishVideo(f *os.File, rate int) (v videoFile, err error) {
 		at = next
 	}
 	if scale > 0 {
-		v.still = time.Duration(before) * time.Second / time.Duration(scale)
+		v.Still = time.Duration(before) * time.Second / time.Duration(scale)
 	}
 	return v, f.Truncate(whole)
 }
@@ -66,7 +67,7 @@ func finishVideo(f *os.File, rate int) (v videoFile, err error) {
 // timeScale returns how many units of time a second has in the first track, or 0.
 func timeScale(f *os.File, at, end int64) uint32 {
 	for at < end {
-		name, start, next := boxAt(f, at, end)
+		name, start, next := BoxAt(f, at, end)
 		switch {
 		case next == 0:
 			return 0
@@ -87,8 +88,8 @@ func timeScale(f *os.File, at, end int64) uint32 {
 	return 0
 }
 
-// boxAt reads the start of a box. next is 0 when the box is not complete.
-func boxAt(f *os.File, at, end int64) (name string, start, next int64) {
+// BoxAt reads the start of a box. next is 0 when the box is not complete.
+func BoxAt(f *os.File, at, end int64) (name string, start, next int64) {
 	header := make([]byte, 16)
 	n, _ := f.ReadAt(header, at) // the end of the file is no error here
 	if n < 8 {
@@ -114,7 +115,7 @@ func boxAt(f *os.File, at, end int64) (name string, start, next int64) {
 // the time between two pictures that the browser takes one after the other.
 func spreadPictures(f *os.File, at, end int64, scale, period uint32) (times []uint32, err error) {
 	for at < end {
-		name, start, next := boxAt(f, at, end)
+		name, start, next := BoxAt(f, at, end)
 		switch {
 		case next == 0:
 			return nil, nil

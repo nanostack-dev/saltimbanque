@@ -76,7 +76,7 @@ func TestWorkDir(t *testing.T) {
 	b := launchBrowser(t, WorkDir(work))
 	p := pageOf(t, b, RecordVideo())
 	content(t, p, "a")
-	if !strings.HasPrefix(p.Video().path, work) || !strings.HasPrefix(processOf(b).profile.userData(), work) {
+	if !strings.HasPrefix(p.Video().path, work) || !strings.HasPrefix(processOf(b).profile.UserData(), work) {
 		t.Errorf("the files are in %s", p.Video().path)
 	}
 	do(t, b.Close())

@@ -23,7 +23,12 @@ Go library, CLI and YAML step format that drive Chromium for end-to-end tests. I
 | `conformance` | Cases ported from Playwright and Cypress. The same files run on saltimbanque and on Playwright. Each area has its own `commands_*_test.go`, `playwright/areas/*.mjs`, `coverage/*.json` and `testdata/catalogue/*.json`, and no shared list. `-browser` picks the browser, and `gaps/` says what it cannot do |
 | `testdata/commands.txt` | What each action sends to the browser, and how often it waits for an answer. A new round trip shows here |
 | `bench` | Time and memory on Linux in Docker, beside Playwright or an earlier version |
-| `docs/design.md` | Dated plan of the first version. The code is the truth |
+| `internal/profile` | The private directory of a browser with its lock, and the janitor of those that programs left behind |
+| `internal/proctree` | Starts the processes of a browser with its two pipes, and ends all of them, on each system |
+| `internal/mp4` | Makes a video that a browser wrote ready for players |
+| `docs` | The guides, for GitHub and for the web site. `docs/history` holds dated plans: the code is the truth |
+| `site` | The web site, a module of its own. `main.go` builds it from `docs`, `templates` and `static`, and fails on a link that leads nowhere. `static/acrobat.js` draws the joker, `home.js` the scenes |
+| `assets/logo` | The logo as SVG and PNG. `favicon.svg` is a simpler one for small sizes |
 
 ## Commands
 
@@ -37,6 +42,7 @@ go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run ./...
 go generate ./saltimbanquetest               # after a change to an exported name or comment
 go test ./steps -run TestSchemaFileIsCurrent -update   # after a change to the format
 go test -run TestCommandsOfAScript -update .           # after a change to what an action sends
+cd site && go run . -serve 127.0.0.1:8080              # the web site, built again at each visit; ?t=5.2 stops the first scene there
 bench/run.sh -n 5 -base main                           # time and memory beside another version, Playwright and the floor
 ```
 

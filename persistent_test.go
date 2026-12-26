@@ -96,7 +96,7 @@ func TestTemporaryProfile(t *testing.T) {
 	equal(t, "cookies", len(cookies), 0)
 	do(t, c.AddCookies(testContext(t), Cookie{Name: "b", Value: "2", URL: s.Prefix}))
 	equal(t, "a cookie of the context", script[string](t, p, "document.cookie"), "b=2")
-	dir := processOf(c.Browser()).profile.dir
+	dir := processOf(c.Browser()).profile.Dir
 	do(t, c.Browser().Close())
 	do(t, c.Close())
 	equal(t, "pages", len(c.Pages()), 0)
