@@ -319,12 +319,14 @@ class Runner {
   }
 }
 
+// A port below those that a system gives out by itself, so no server of another
+// case gets it later.
 function closedPort() {
   return new Promise(resolve => {
-    const server = net.createServer().listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(String(port)));
-    });
+    const port = 20000 + Math.floor(Math.random() * 12000);
+    const server = net.createServer();
+    server.on('error', () => resolve(closedPort()));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(String(port))));
   });
 }
 

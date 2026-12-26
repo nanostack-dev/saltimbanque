@@ -13,7 +13,7 @@ want "Plain div" getSelection().toString()
 # playwright tests/page/elementhandle-select-text.spec.ts:44 EH-105, EH-106 (Apache-2.0)
 goto /input/textarea.html
 eval () => { const t = document.querySelector('textarea'); t.value = 'some value'; t.style.display = 'none'; }
-fails notready,timeout act select-text textarea timeout=500ms
+fails notready,timeout act select-text textarea timeout=2s
 start act select-text textarea
 pending
 eval () => { document.querySelector('textarea').style.display = 'block'; }

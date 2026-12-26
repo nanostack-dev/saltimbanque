@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,7 +130,7 @@ func runScript(ctx context.Context, t *testing.T, s script) error {
 		"PREFIX": r.server.Prefix,
 		"CROSS":  r.server.Cross,
 		"HTTPS":  r.server.HTTPS,
-		"CLOSED": closedPort(t),
+		"CLOSED": testserver.ClosedPort(t),
 		"SOCKS":  r.server.Socks,
 		"HOST":   strings.TrimPrefix(r.server.Prefix, "http://"),
 		"PORT":   strings.TrimPrefix(r.server.Prefix, "http://localhost:"),
@@ -147,19 +146,6 @@ func runScript(ctx context.Context, t *testing.T, s script) error {
 		return fmt.Errorf("open a page: %w", err)
 	}
 	return r.play(lines)
-}
-
-func closedPort(t *testing.T) string {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = l.Close() }()
-	_, port, err := net.SplitHostPort(l.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return port
 }
 
 func (r *runner) open(o options) {

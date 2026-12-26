@@ -186,8 +186,8 @@ want [[100, 75], [150, 100], [200, 125], [250, 150]] moves
 === MSE-16 P0 An element out of view with noscroll
 # playwright tests/page/page-click-scroll.spec.ts, option scroll (Apache-2.0)
 content <div style="height: 3000px"></div><button id=b onclick="window.clicked = true">Go</button>
-fails notready,timeout act click #b noscroll timeout=700ms
-fails notready,timeout act hover #b noscroll timeout=700ms
+fails notready,timeout act click #b noscroll timeout=2s
+fails notready,timeout act hover #b noscroll timeout=2s
 want [0, true] [scrollY, window.clicked === undefined]
 act click #b
 want true clicked

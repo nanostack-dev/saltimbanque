@@ -103,6 +103,7 @@ This file learns. When a change teaches you something about Chromium, the protoc
 
 - After a refused `goto`, the late `chrome-error://` page can break the next `goto`. `EXT-11` `TestLateErrorPageIsIgnored`
 - Status 204, downloads and `mailto:` never commit: only `Network.loadingFailed` ends the wait. `Page.navigate` answers before the browser announces the download that it became. Wait for the announcement, or the next `Download` call gets that file. The page itself learns later still that its navigation is over, and until then Chromium ignores the same link without a word: our browsers have `IgnoreDuplicateNavs` off, and a click in one of others fails. `ACT-11` `NAV-03` `TestDownloads` `TestSameDownloadAgain` `TestLinkThatTheBrowserIgnores`
+- A test that needs a refused address takes `testserver.ClosedPort`. A port that the system chose and got back goes to the next test server, and then the address answers. `EXT-11`
 - To remove some cookies, set them again with the time 0. Clearing all and writing the others back tells the page that those are gone. `COO-05`
 - Execution context numbers are used again after a navigation. Use `uniqueContextId`. `TestStaleWorld`
 - The browser forgets the content of a response when the page leaves, and a `Page.navigate` that follows `Network.getResponseBody` at once wins against it. Ask for the copy when the last byte is there, and navigate when the copy has come. `NET-24` `TestContentOfResponses`
