@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The mark for 16 px: every edge of the three bars is on a pixel. -->
+  <style>path{stroke:#15171C}@media (prefers-color-scheme:dark){path{stroke:#fff}}</style>
+  <path d="M50 10H20a10 10 0 0 0 0 20H40a10 10 0 0 1 0 20H34" fill="none" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="12" cy="52" r="8" fill="#F0386B"/>
+</svg>

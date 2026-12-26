@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="saltimbanque">
+  <rect width="64" height="64" rx="0" fill="#F0386B"/>
+  <g transform="translate(12.500 12.800) scale(.6)">
+  <path d="M50 11H24a10.5 10.5 0 0 0 0 21H40a10.5 10.5 0 0 1 0 21H33" fill="none" stroke="#15171C" stroke-width="11" stroke-linecap="round"/>
+  <circle cx="15" cy="53" r="7" fill="#FFFFFF"/>
+  </g>
+</svg>

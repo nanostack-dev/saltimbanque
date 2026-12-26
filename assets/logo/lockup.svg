@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -37 629 114" role="img" aria-label="saltimbanque">
+  <g fill="none" stroke="#15171C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35 0H9a10.5 10.5 0 0 0 0 21H25a10.5 10.5 0 0 1 0 21H18"/>
+    <path d="M36 42V0H18A18 18 0 0 0 0 18V24A18 18 0 0 0 18 42Z" transform="translate(56)"/>
+    <path d="M0 -23V42" transform="translate(116)"/>
+    <path d="M9 -15V31A11 11 0 0 0 20 42H22M0 0H22" transform="translate(133)"/>
+    <path d="M0 0V42" transform="translate(173)"/>
+    <circle cx="173" cy="-19.5" r="7" fill="#15171C" stroke="none"/>
+    <path d="M0 42V0H44A16 16 0 0 1 60 16V42M30 0V42" transform="translate(197)"/>
+    <path d="M0 -23V42H18A18 18 0 0 0 36 24V18A18 18 0 0 0 18 0H0" transform="translate(281)"/>
+    <path d="M36 42V0H18A18 18 0 0 0 0 18V24A18 18 0 0 0 18 42Z" transform="translate(336)"/>
+    <path d="M0 42V0H18A18 18 0 0 1 36 18V42" transform="translate(396)"/>
+    <path d="M36 63V0H18A18 18 0 0 0 0 18V24A18 18 0 0 0 18 42H36" transform="translate(453)"/>
+    <path d="M36 42V0M0 0V24A18 18 0 0 0 18 42H36" transform="translate(513)"/>
+    <path d="M0 21H36V18A18 18 0 0 0 0 18V24A18 18 0 0 0 18 42H32" transform="translate(570)"/>
+  </g>
+  <circle cy="42" r="7" fill="#F0386B"/>
+</svg>
