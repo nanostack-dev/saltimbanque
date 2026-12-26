@@ -1,0 +1,170 @@
+{
+  "cookies": [
+    {
+      "name": "session",
+      "value": "a b",
+      "domain": "shop.test",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "part",
+      "value": "1",
+      "domain": "shop.test",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://news.test",
+      "_crHasCrossSiteAncestor": true
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://news.test",
+      "localStorage": [
+        {
+          "name": "theme",
+          "value": "dark"
+        }
+      ],
+      "indexedDB": [],
+      "opfs": []
+    },
+    {
+      "origin": "https://shop.test",
+      "localStorage": [
+        {
+          "name": "token",
+          "value": "\"quoted\" é 😀"
+        }
+      ],
+      "indexedDB": [
+        {
+          "name": "shop",
+          "version": 42,
+          "stores": [
+            {
+              "name": "blobs",
+              "autoIncrement": true,
+              "records": [
+                {
+                  "key": 7,
+                  "valueEncoded": [
+                    "m",
+                    "k",
+                    [
+                      "s",
+                      1,
+                      {
+                        "v": "Infinity"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "keyEncoded": {
+                    "d": "1970-01-01T00:00:00.005Z"
+                  },
+                  "value": "plain"
+                },
+                {
+                  "key": "bytes",
+                  "valueEncoded": {
+                    "ta": {
+                      "b": "YmFy",
+                      "k": "ui8"
+                    }
+                  }
+                }
+              ],
+              "indexes": []
+            },
+            {
+              "name": "carts",
+              "autoIncrement": false,
+              "records": [
+                {
+                  "valueEncoded": [
+                    "o",
+                    "name",
+                    "ada",
+                    "date",
+                    {
+                      "d": "1970-01-01T00:00:00.000Z"
+                    },
+                    "none",
+                    {
+                      "v": "null"
+                    }
+                  ]
+                },
+                {
+                  "valueEncoded": [
+                    "o",
+                    "name",
+                    "bob",
+                    "date",
+                    {
+                      "d": "1970-01-01T00:00:00.001Z"
+                    },
+                    "list",
+                    [
+                      "a",
+                      1,
+                      [
+                        "o",
+                        "a",
+                        "b"
+                      ]
+                    ],
+                    "big",
+                    {
+                      "bi": "12345678901234567890"
+                    }
+                  ]
+                }
+              ],
+              "indexes": [
+                {
+                  "name": "by date",
+                  "multiEntry": false,
+                  "unique": true,
+                  "keyPathArray": [
+                    "date",
+                    "name"
+                  ]
+                }
+              ],
+              "keyPath": "name"
+            }
+          ]
+        }
+      ],
+      "opfs": [
+        {
+          "path": "hello.txt",
+          "type": "file",
+          "base64": "SGVsbG8="
+        },
+        {
+          "path": "nested",
+          "type": "directory"
+        },
+        {
+          "path": "nested/data.bin",
+          "type": "file",
+          "base64": "AAEC/w=="
+        },
+        {
+          "path": "nested/empty",
+          "type": "directory"
+        }
+      ]
+    }
+  ]
+}

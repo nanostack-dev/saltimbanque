@@ -1,0 +1,285 @@
+=== CNN-01 P0 A browser of a server
+# playwright tests/library/browsertype-launch-server.spec.ts BT-022, BT-028, BT-038, BT-053, BT-062, BR-010 (Apache-2.0)
+serve
+server address
+connect a
+browser there a
+goto /empty.html
+want 56 11 + 45
+new-page
+content <section><div>1</div></section>
+expect locator("css=section >> css=div") text "1"
+browser close a
+browser gone a
+connect b
+goto /empty.html
+want "{PREFIX}/empty.html" location.href
+browser close b
+
+=== CNN-02 P0 Two at the same time do not see each other
+# playwright tests/library/browsertype-connect.spec.ts:218 BT-043 (Apache-2.0)
+serve clients=2
+connect a
+goto /empty.html
+eval () => { document.cookie = 'name=a' }
+connect b
+attached []
+goto /empty.html
+want "" document.cookie
+browser close a
+browser gone a
+want 3 1 + 2
+
+=== CNN-03 P0 After the end nothing works, and Close does
+# playwright tests/library/browsertype-connect.spec.ts:311 BT-050, BT-051, BT-054, BT-055, BT-057, BT-058, BT-063, BT-070, BT-090 (Apache-2.0)
+serve
+connect a
+start fails closed waitfor div visible
+pending
+browser close a
+browser gone a
+finish
+fails closed eval 1 + 1
+fails closed goto /empty.html
+browser close a
+connect b
+start fails closed waitfor div visible
+pending
+server close
+server closed
+browser gone b
+finish
+fails closed eval 1 + 1
+browser close b
+
+=== CNN-04 P0 What waits fails when the connection ends
+# playwright tests/library/browsertype-connect.spec.ts:391 BT-056, BT-059, BT-060, BT-061 (Apache-2.0)
+route /one-style.css stall
+serve
+connect a
+start fails closed wait-request /never eval 1
+start fails closed wait-response /never eval 1
+pending
+start fails closed goto /one-style.html
+requested /one-style.css
+browser close a
+finish
+
+=== CNN-05 P0 Nobody is there
+# playwright tests/library/browsertype-connect.spec.ts:119 BT-029, BT-035, BT-036, BT-052 (Apache-2.0)
+route /refused status=403 body="go away"
+fails any text="403" text="go away" connect a to="ws://{HOST}/refused"
+fails any connect a to="ws://localhost:{CLOSED}/x"
+serve
+connect b
+want 2 1 + 1
+
+=== CNN-06 P1 Headers of the request
+# playwright tests/library/browsertype-connect.spec.ts:254 BT-046, BT-047 (Apache-2.0)
+route /own status=404
+fails any connect a to="ws://{HOST}/own" header=foo
+sent /own {"x-test": "foo"}
+
+=== CNN-07 P1 Actions wait to be seen
+# playwright tests/library/browsertype-connect.spec.ts:301 BT-049 (Apache-2.0)
+serve
+connect a slow=300ms
+content <button>a</button>
+slow 300ms click button
+
+=== CNN-08 P0 Files come from there
+# playwright tests/library/browsertype-connect.spec.ts:603 BT-068, BT-069 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment; filename=file.txt" body="Hello world"
+serve
+connect a downloads
+content <a href="{PREFIX}/download">download</a>
+download click a
+downloaded name="file.txt" body="Hello world" save=some/deeper/a.txt
+delete-download
+fails any downloaded
+
+=== CNN-09 P0 Files and folders go there
+# playwright tests/library/browsertype-connect.spec.ts:754 BT-076, BT-077, BT-078 (Apache-2.0)
+serve
+connect a
+content <input id=file type=file><input id=folder type=file webkitdirectory>
+upload #file path=file-to-upload.txt
+want-on #file ["file-to-upload.txt", "contents of the file"] async e => [e.files[0].name, await e.files[0].text()]
+want-on #file true e => e.files[0].lastModified < Date.now()
+upload-folder #folder
+want-on #folder ["file-upload-test/file1.txt: file1 content", "file-upload-test/sub-dir/really.txt: sub-dir file content"] async e => (await Promise.all([...e.files].map(async f => `${f.webkitRelativePath}: ${await f.text()}`))).sort()
+
+=== CNN-10 P0 Videos, recordings of the traffic and routes are here
+# playwright tests/library/browsertype-connect.spec.ts:527 BT-064, BT-072, BT-075 (Apache-2.0)
+serve
+connect a video=320x240 viewport=320x240
+record page a.har
+paint red red
+goto /title.html
+recorded page
+entry a.har /title.html {"response": {"status": 200}}
+content <body style="background:red">
+paint red
+close context
+video save a
+played a {"width": 320, "height": 240, "colors": {"some": ["red"]}}
+
+=== CNN-11 P1 Names of the server
+# playwright tests/library/browsertype-launch-server.spec.ts:89 BT-029, BT-107 (Apache-2.0)
+route /plain body="hello"
+fails any connect a to="ws://{HOST}/plain"
+fails any connect a to="{PREFIX}/plain"
+
+=== CDC-01 P0 The pages of a browser that runs already
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:28 CD-001, CD-012, CD-017, CD-019, CD-022, CD-026, CD-033 (Apache-2.0)
+debugged
+attach a
+attached []
+new-page
+goto /title.html
+new-page
+goto /empty.html
+browser close a
+browser gone a
+attach b ws at=/empty.html
+attached ["{PREFIX}/empty.html", "{PREFIX}/title.html"]
+want "{PREFIX}/empty.html" location.href
+want "" document.title
+browser close b
+attach c slash local
+attached ["{PREFIX}/empty.html", "{PREFIX}/title.html"]
+
+=== CDC-02 P0 Two programs in one browser
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:316 CD-009, CD-032 (Apache-2.0)
+debugged
+attach a
+new-page
+goto /empty.html
+content <button onclick="this.textContent += 'x'">a</button>
+attach b at=/empty.html
+attached ["{PREFIX}/empty.html"]
+click button
+expect button text "ax"
+browser use a /empty.html
+click button
+expect button text "axx"
+new-page
+goto /title.html
+browser close a
+browser use b /empty.html
+attached ["{PREFIX}/empty.html", "{PREFIX}/title.html"]
+click button
+browser there b
+
+=== CDC-03 P0 A page with an iframe
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:353 CD-010 (Apache-2.0)
+debugged
+attach a
+new-page
+goto /frames/one-frame.html
+browser close a
+attach b at=/frames/one-frame.html
+attached ["{PREFIX}/frames/one-frame.html"]
+goto /empty.html
+want "{PREFIX}/empty.html" location.href
+
+=== CDC-04 P1 Service workers that run already
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:374 CD-011 (Apache-2.0)
+debugged
+attach a
+new-page
+goto /serviceworkers/empty/sw.html
+want true navigator.serviceWorker.ready.then(r => !!r.active)
+browser close a
+attach b
+service-workers ["/serviceworkers/empty/sw.js"]
+
+=== CDC-05 P0 A page that has crashed is left out
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:84 CD-002 (Apache-2.0)
+debugged
+attach a
+new-page
+goto /title.html
+new-page
+goto /empty.html
+crash
+browser close a
+attach b at=/title.html
+attached ["{PREFIX}/title.html"]
+want "Woof-Woof" document.title
+
+=== CDC-06 P1 Its opener has crashed
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:119 CD-003 (Apache-2.0)
+debugged arg=--site-per-process
+attach a
+new-page
+goto /empty.html
+popup eval url => { window.open('{CROSS}/title.html') }
+wait-load load
+tab 0
+crash
+browser close a
+attach b at=/title.html
+attached ["{CROSS}/title.html"]
+want "Woof-Woof" document.title
+
+=== CDC-07 P0 Downloads of the profile
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:280 CD-008 (Apache-2.0)
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment; filename=file.txt" body="Hello world"
+debugged
+attach a local
+new-page
+content <a href="{PREFIX}/download">download</a>
+download click a
+downloaded name="file.txt" body="Hello world" save=a.txt
+
+=== CDC-08 P1 The headers and the address of the first request
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:435 CD-013, CD-014, CD-015, CD-020, CD-021 (Apache-2.0)
+route /json/version/ body="{}" "Content-Type: application/json"
+fails any attach a to="{PREFIX}?token=a" header=fookek
+sent /json/version/ {"x-test": "fookek"}
+route /b/json/version/ status=404
+fails any text="404" attach a to="{PREFIX}/b"
+sent /b/json/version/ {"x-test": null}
+
+=== CDC-09 P1 What the user has set stays
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:754 CD-027, CD-035, CD-058 (Apache-2.0)
+debugged
+attach a
+new-page
+goto /empty.html
+media color=dark
+attach b untouched at=/empty.html
+want true matchMedia('(prefers-color-scheme: dark)').matches
+new-page
+content <button onclick="this.textContent = 'Clicked'">Click me</button>
+new-page
+front
+tab 1
+click button
+other-context
+want true document.hasFocus()
+
+=== CDC-10 P1 The time of a file
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:805 CD-029, CD-030 (Apache-2.0)
+debugged
+attach a
+new-page
+goto /empty.html
+content <input type=file>
+upload input path=file-to-upload.txt
+want-on input ["file-to-upload.txt", "contents of the file"] async e => [e.files[0].name, await e.files[0].text()]
+attach b local at=/empty.html
+want true document.querySelector('input').files[0].lastModified < Date.now()
+upload input path=pptr.png
+want-on input "pptr.png" e => e.files[0].name
+
+=== CDC-11 P1 A trace of a browser that runs already
+# playwright tests/library/chromium/connect-over-cdp.spec.ts:781 CD-028 (Apache-2.0)
+debugged
+attach a
+new-page
+trace page start
+goto /title.html
+trace page stop a.zip
+browser there a

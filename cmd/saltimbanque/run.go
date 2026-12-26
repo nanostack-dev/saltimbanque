@@ -7,7 +7,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -20,6 +22,9 @@ type runOptions struct {
 	inputs  map[string]input
 	files   map[string]string
 	out     string
+	trace   recorded
+	video   recorded
+	secrets bool // the video can have them
 	json    bool
 	headed  bool
 	browser string
@@ -35,7 +40,7 @@ func (a *app) runScript(ctx context.Context, args []string) int {
 	if err != nil {
 		return a.misuse(err)
 	}
-	script, err := a.load(o.path)
+	script, _, err := a.load(o.path)
 	if err == nil {
 		err = checkInputs(script, o.inputs)
 	}
@@ -57,10 +62,15 @@ func (a *app) runScript(ctx context.Context, args []string) int {
 	pictures, saveErr := store.pictures(result.Screenshots)
 	downloads, err := store.downloads(result.Downloads)
 	saveErr = errors.Join(saveErr, err)
+	trace, err := o.trace.close()
+	saveErr = errors.Join(saveErr, err)
+	video, err := o.video.close()
+	saveErr = errors.Join(saveErr, err)
+	r := report{result, pictures, downloads, trace, video}
 	if o.json {
-		saveErr = errors.Join(saveErr, writeJSON(a.out, newReport(result, pictures, downloads)))
+		saveErr = errors.Join(saveErr, writeJSON(a.out, r))
 	} else {
-		printSummary(a.out, result, pictures, downloads)
+		r.print(a.out)
 	}
 	switch {
 	case ctx.Err() != nil:
@@ -113,6 +123,12 @@ func (a *app) browse(ctx context.Context, script *steps.Script, o *runOptions, s
 		OnDownload:          store.download,
 		ScreenshotOnFailure: o.out != "",
 	}
+	if o.trace.path != "" {
+		options.Trace = &o.trace
+	}
+	if o.video.path != "" {
+		options.Video, options.VideoFormat, options.VideoWithSecrets = &o.video, videoFormat(o.video.path), o.secrets
+	}
 	if !o.json {
 		fmt.Fprintln(a.out, printable(title(script, o.path)))
 		options.OnStep = func(s steps.StepResult) { printStep(a.out, s) }
@@ -131,6 +147,9 @@ func (a *app) runOptions(args []string) (*runOptions, error) {
 	flags.BoolVar(&o.json, "json", false, "")
 	flags.BoolVar(&o.headed, "headed", false, "")
 	flags.StringVar(&o.out, "out", "", "")
+	flags.StringVar(&o.trace.path, "trace", "", "")
+	flags.StringVar(&o.video.path, "video", "", "")
+	flags.BoolVar(&o.secrets, "video-with-secrets", false, "")
 	flags.StringVar(&o.browser, "browser", "", "")
 	add := func(name string, in input) error {
 		if _, twice := o.inputs[name]; twice {
@@ -176,19 +195,38 @@ func (a *app) runOptions(args []string) (*runOptions, error) {
 		return nil, fmt.Errorf("run needs one step file, got %d", len(others))
 	}
 	o.path = others[0]
-	return o, nil
+	return o, o.checkVideo()
 }
 
-func (a *app) load(path string) (*steps.Script, error) {
+func videoFormat(path string) string {
+	return strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))
+}
+
+func (o *runOptions) checkVideo() error {
+	if o.video.path == "" {
+		return nil
+	}
+	if !slices.Contains([]string{"mp4", "webm", "gif"}, videoFormat(o.video.path)) {
+		return fmt.Errorf("--video writes .mp4, .webm and .gif, and the last two need ffmpeg: end %s in .mp4", o.video.path)
+	}
+	for _, name := range slices.Sorted(maps.Keys(o.inputs)) {
+		if o.inputs[name].secret && !o.secrets {
+			return fmt.Errorf("a video cannot cover the secret %s: add --video-with-secrets when everybody who gets the video may see what the page shows of it", name)
+		}
+	}
+	return nil
+}
+
+func (a *app) load(path string) (*steps.Script, steps.Problems, error) {
 	data, err := a.read(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	script, err := steps.Parse(data)
 	if err != nil {
-		return nil, &fileError{path, err}
+		return nil, nil, &fileError{path, err}
 	}
-	return script, nil
+	return script, steps.Warnings(data), nil
 }
 
 func (a *app) read(path string) ([]byte, error) {
@@ -248,7 +286,7 @@ func (a *app) check(args []string) int {
 	}
 	code := exitPassed
 	for _, path := range files {
-		script, err := a.load(path)
+		script, warnings, err := a.load(path)
 		var mistakes *fileError
 		switch {
 		case errors.As(err, &mistakes):
@@ -257,6 +295,10 @@ func (a *app) check(args []string) int {
 		case err != nil:
 			code = a.cannot(err)
 		default:
+			for _, w := range warnings {
+				w.Message = "warning: " + w.Message
+				fmt.Fprintln(a.err, printable((&fileError{path, steps.Problems{w}}).Error()))
+			}
 			fmt.Fprintf(a.out, "%s: ok, %s\n", path, count(len(script.Steps), "step"))
 		}
 	}

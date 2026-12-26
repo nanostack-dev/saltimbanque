@@ -25,6 +25,7 @@ func (b *Browser) receive(id driver.PageID, events ...driver.Event) {
 			case p != nil:
 				p.apply(e)
 			case id == "":
+				b.onWorker(e)
 				b.onTraffic(nil, e)
 			} // or the page was refused
 		}
@@ -71,10 +72,21 @@ func (p *Page) apply(e driver.Event) {
 		p.inFrame(e.Frame, func(f *Frame) {
 			if kind := e.World.Kind(); f.worlds[kind] != nil && f.worlds[kind].js == e.World {
 				f.worlds[kind] = nil
+				p.endRouted(func(s *routedSocket) bool { return s.key.world == e.World })
 			}
 		})
+	case driver.WorkerStarted:
+		p.onWorkerStarted(e)
+	case driver.WorkerReady:
+		if w := findWorker(p.workers, e.Worker); w != nil {
+			w.setWorld(e.World)
+		}
+	case driver.WorkerEnded:
+		p.workers = dropWorker(p.workers, e.Worker, errWorkerEnded)
 	case driver.RequestStarted, driver.ResponseStarted, driver.HeadersKnown, driver.RequestEnded:
 		p.browser.onTraffic(p, e)
+	case driver.SocketOpened, driver.SocketAsked, driver.SocketAnswered, driver.SocketMessage, driver.SocketFailed, driver.SocketClosed:
+		p.onSocketEvent(e)
 	case driver.Console:
 		p.onConsoleMessage(e)
 	case driver.Exception:
@@ -89,6 +101,10 @@ func (p *Page) apply(e driver.Event) {
 		p.onDialogOpened(e)
 	case driver.DialogClosed:
 		p.onDialogClosed(e.ID)
+	case driver.FilmFrame:
+		p.onFilmFrame(e)
+	case driver.FileChooserOpened:
+		p.onFileChooser(e)
 	case driver.DownloadStarted:
 		p.onDownloadStarted(e)
 	}
@@ -117,6 +133,7 @@ func (p *Page) finishInit(err error) {
 	if err != nil && (errors.Is(err, errPageDownload) || !errors.Is(err, ErrClosed) && !errors.Is(err, ErrCrashed)) {
 		p.hidden = true
 	}
+	p.traceOpening()
 	switch {
 	case p.held && p.hidden:
 		p.met()
@@ -133,16 +150,27 @@ func (p *Page) end(err error) {
 	p.gone = err
 	close(p.goneCh)
 	p.finishInit(err)
+	for _, w := range p.chooserWaiters {
+		w.found <- arrival[*FileChooser]{err: err}
+	}
 	for _, w := range p.downloadWaiters {
 		w.found <- arrival[*Download]{err: err}
 	}
 	for _, w := range p.popupWaiters {
 		w.found <- arrival[*Page]{err: err}
 	}
-	p.downloadWaiters, p.popupWaiters = nil, nil
+	p.chooserWaiters, p.downloadWaiters, p.popupWaiters = nil, nil, nil
+	for _, w := range p.workers {
+		w.end(err)
+	}
+	p.workers = nil
 	for id := range p.dialogs {
 		p.onDialogClosed(id)
 	}
+	for id, s := range p.sockets.open {
+		s.end(id)
+	}
+	p.endRouted(func(*routedSocket) bool { return true })
 	p.callbacks.mustRun(func() { close(p.heard) })
 	p.notify()
 }

@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"net/url"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/nanostack-dev/saltimbanque/internal/glob"
 )
 
 // urlMatcher tells whether an address is the wanted one.
@@ -19,21 +20,44 @@ func randomID() string { return rand.Text() }
 // An empty string matches every address. The function it returns can be called
 // while the page navigates.
 func (p *Page) urlMatcher(pattern any) (urlMatcher, error) {
+	if v, ok := pattern.(Regex); ok && portableRegexp(v) == nil {
+		return p.scriptMatcher(v), nil
+	}
+	return p.context.urlMatcher(pattern)
+}
+
+// urlMatcher is that of a page for a pattern that needs no script.
+func (c *BrowserContext) urlMatcher(pattern any) (urlMatcher, error) {
+	return matcherFrom(c.cfg.baseURL, pattern)
+}
+
+// socketMatcher is urlMatcher for the address of a WebSocket: a base address of http is one
+// of ws then.
+func (c *BrowserContext) socketMatcher(pattern any) (urlMatcher, error) {
+	base := c.cfg.baseURL
+	if len(base) >= 4 && strings.EqualFold(base[:4], "http") {
+		base = "ws" + strings.ToLower(base[4:5]) + base[5:]
+	}
+	return matcherFrom(base, pattern)
+}
+
+func matcherFrom(base string, pattern any) (urlMatcher, error) {
 	switch v := pattern.(type) {
 	case string:
 		if v == "" {
 			return func(context.Context, string) (bool, error) { return true, nil }, nil
 		}
-		re, err := globRegexp(resolveGlob(p.config().baseURL, v))
+		re, err := glob.Compile(base, v)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
 		return goMatcher(re), nil
 	case Regex:
-		if re := portableRegexp(v); re != nil {
-			return goMatcher(re), nil
+		re := portableRegexp(v)
+		if re == nil {
+			return nil, fmt.Errorf("%w: the regular expression /%s/%s has syntax that only the page knows, and the page waits for the route: use a func(string) bool", ErrInvalid, v.Source, v.Flags)
 		}
-		return p.scriptMatcher(v), nil
+		return goMatcher(re), nil
 	case func(string) bool:
 		if v != nil {
 			return func(_ context.Context, address string) (bool, error) { return v(address), nil }, nil
@@ -121,111 +145,3 @@ func portableRegexp(r Regex) *regexp.Regexp {
 	}
 	return re
 }
-
-// globRegexp translates a glob the way Playwright does (isomorphic/urlMatch.ts):
-// "*" stops at a slash, "**" does not, {a,b} is a choice, everything else, "?"
-// included, is literal.
-func globRegexp(glob string) (*regexp.Regexp, error) {
-	var b strings.Builder
-	b.WriteString("^")
-	group := false
-	chars := []rune(glob)
-	for i := 0; i < len(chars); i++ {
-		c := chars[i]
-		switch {
-		case c == '\\' && i+1 < len(chars):
-			i++
-			b.WriteString(literalPattern(chars[i]))
-		case c == '*':
-			afterSlash := i > 0 && chars[i-1] == '/'
-			stars := 1
-			for i+1 < len(chars) && chars[i+1] == '*' {
-				stars++
-				i++
-			}
-			switch beforeSlash := i+1 < len(chars) && chars[i+1] == '/'; {
-			case stars == 1:
-				b.WriteString("[^/]*")
-			case beforeSlash && afterSlash:
-				b.WriteString("(?:.+/)?") // "/a/**/b" also matches "/a/b"
-				i++
-			case beforeSlash:
-				b.WriteString(".*/")
-				i++
-			default:
-				b.WriteString(".*")
-			}
-		case c == '{':
-			if group {
-				return nil, fmt.Errorf("%w: pattern %q has a { inside {}", ErrInvalid, glob)
-			}
-			group = true
-			b.WriteString("(?:")
-		case c == '}':
-			if !group {
-				return nil, fmt.Errorf("%w: pattern %q has a } without {", ErrInvalid, glob)
-			}
-			group = false
-			b.WriteString(")")
-		case c == ',' && group:
-			b.WriteString("|")
-		default:
-			b.WriteString(literalPattern(c))
-		}
-	}
-	if group {
-		return nil, fmt.Errorf("%w: pattern %q has a { without }", ErrInvalid, glob)
-	}
-	b.WriteString("$")
-	return regexp.Compile(b.String())
-}
-
-// literalPattern matches a character as it is or, where addresses encode it, encoded.
-func literalPattern(c rune) string {
-	quoted := regexp.QuoteMeta(string(c))
-	if c == ' ' || c == '"' || c == '<' || c == '>' || c >= utf8.RuneSelf && c != utf8.RuneError {
-		return "(?:" + quoted + "|" + strings.ReplaceAll(url.QueryEscape(string(c)), "+", "%20") + ")"
-	}
-	return quoted
-}
-
-// resolveGlob completes a relative glob with the base URL, and an address without
-// a path with a slash, as browsers do.
-func resolveGlob(base, glob string) string {
-	if strings.HasPrefix(glob, "*") {
-		return glob
-	}
-	// Characters with a meaning in a glob, or in an address, must survive the
-	// resolution, so stand-ins take their place.
-	var kept []string
-	keep := func(s string) string {
-		kept = append(kept, s)
-		return fmt.Sprintf("saltimbanqueglob%dx", len(kept)-1)
-	}
-	guarded := globSyntax.ReplaceAllStringFunc(glob, keep)
-	scheme, rest, absolute := strings.Cut(guarded, "://")
-	if absolute {
-		if !strings.Contains(rest, "/") {
-			guarded = scheme + "://" + rest + "/"
-		}
-	} else if base != "" && !opaqueScheme.MatchString(glob) {
-		b, err := url.Parse(base)
-		if err != nil {
-			return glob
-		}
-		u, err := b.Parse(guarded)
-		if err != nil {
-			return glob
-		}
-		guarded = u.String()
-	}
-	for i := len(kept) - 1; i >= 0; i-- {
-		guarded = strings.Replace(guarded, fmt.Sprintf("saltimbanqueglob%dx", i), kept[i], 1)
-	}
-	return guarded
-}
-
-var (
-	globSyntax   = regexp.MustCompile(`\{[^{}]*\}|\\.|\*+|[{}]`)
-	opaqueScheme = regexp.MustCompile(`^(?:about|data|chrome|file|blob):`)
-)

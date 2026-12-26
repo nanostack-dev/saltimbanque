@@ -1,0 +1,284 @@
+=== OVL-01 P0 A click closes what comes over the element first
+# playwright tests/page/page-add-locator-handler.spec.ts:22 LH-001 (Apache-2.0)
+goto /input/handle-locator.html
+overlay getByText('This interstitial covers the button') do click #close
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('mouseover', 1); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('mouseover', 1, 'capture'); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('mouseover', 2); }
+click #target
+overlay-calls 2
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('mouseover', 2, 'capture'); }
+click #target
+overlay-calls 2
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('pointerover', 1); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('pointerover', 1, 'capture'); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('none', 1); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('remove', 1); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+overlay-calls 0
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('hide', 1); }
+click #target
+overlay-calls 1
+want 1 clicked
+expect #interstitial not visible
+
+=== OVL-02 P0 A function that looks for itself
+# playwright tests/page/page-add-locator-handler.spec.ts:65 LH-002 (Apache-2.0)
+goto /input/handle-locator.html
+overlay body stays do click-if-visible getByText('This interstitial covers the button') #close
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('mouseover', 2); }
+click #target
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('none', 1); }
+click #target
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('remove', 1); }
+click #target
+want 1 clicked
+expect #interstitial not visible
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('hide', 1); }
+click #target
+want 1 clicked
+expect #interstitial not visible
+
+=== OVL-03 P0 Hover, checks and waits look for overlays too
+# playwright tests/page/page-add-locator-handler.spec.ts:92 LH-003, LH-006, LH-007 (Apache-2.0)
+goto /input/handle-locator.html
+overlay getByText('This interstitial covers the button') do click #close
+hover #aside
+eval setupAnnoyingInterstitial('pointerover', 1, 'capture')
+hover #target
+expect #interstitial not visible
+want "rgb(255, 255, 0)" getComputedStyle(target).backgroundColor
+overlay-calls 1
+eval setupAnnoyingInterstitial('remove', 1)
+expect #target visible
+expect #interstitial not visible
+overlay-calls 1
+eval setupAnnoyingInterstitial('remove', 1)
+waitfor #target visible
+expect #interstitial not visible
+overlay-calls 1
+
+=== OVL-04 P0 A banner in an iframe of another site
+# saltimbanque, no upstream test
+goto /empty.html
+content <<
+  <style>body { margin: 0 } iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0 }</style>
+  <button id=target onclick="window.clicked = (window.clicked || 0) + 1">Pay</button>
+  <iframe id=banner src="{CROSS}/empty.html"></iframe>
+  <script>addEventListener('message', e => { if (e.data === 'close') banner.remove(); });</script>
+>>
+in 1 content <button onclick="top.postMessage('close', '*')">Accept</button>
+overlay frameLocator('#banner').getByRole('button') do click frameLocator('#banner').getByRole('button')
+click #target
+overlay-calls 1
+want 1 clicked
+click #target
+overlay-calls 0
+want 2 clicked
+
+=== OVL-05 P0 Force looks for no overlay
+# playwright tests/page/page-add-locator-handler.spec.ts:110 LH-004 (Apache-2.0)
+goto /input/handle-locator.html
+overlay getByText('This interstitial covers the button') do click #close
+hover #aside
+eval setupAnnoyingInterstitial('none', 1)
+click #target force timeout=2s
+visible #interstitial true
+want true window.clicked === undefined
+overlay-calls 0
+
+=== OVL-06 P0 A function that hangs, and one at a time
+# playwright tests/page/page-add-locator-handler.spec.ts:126 LH-005 (Apache-2.0)
+goto /input/handle-locator.html
+overlay getByText('This interstitial covers the button') do want 1 new Promise(done => window.release = done)
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('none', 1); }
+fails timeout click #target timeout=1s
+playwright fails timeout click #target timeout=1s
+playwright overlay-calls 1
+want 0 clicked
+
+=== OVL-07 P0 The iframe of the overlay goes away
+# playwright tests/page/page-add-locator-handler.spec.ts:223 LH-009 (Apache-2.0)
+goto /empty.html
+content <<
+  <iframe src="data:text/html,<body>hello from iframe</body>"></iframe>
+  <button id=target onclick="window.clicked = true">Click me</button>
+  <button id=close onclick="document.querySelector('iframe').remove()">close</button>
+>>
+overlay frameLocator('iframe').locator('body') do click #close
+click #target
+count iframe 0
+want true clicked
+
+=== OVL-08 P0 A number of calls
+# playwright tests/page/page-add-locator-handler.spec.ts:253 LH-010 (Apache-2.0)
+goto /input/handle-locator.html
+overlay body stays times=2 do want 1 1
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('mouseover', 4); }
+fails timeout click #target timeout=2s
+want 0 clicked
+visible #interstitial true
+overlay-calls 2
+
+=== OVL-09 P0 The overlay takes time to go away
+# playwright tests/page/page-add-locator-handler.spec.ts:274 LH-011 (Apache-2.0)
+goto /input/handle-locator.html
+eval () => { window.builtins ??= { setTimeout: setTimeout.bind(window) }; }
+overlay getByRole('button', { name: 'close' }) do click #close
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('timeout', 1); }
+click #target
+want 1 clicked
+expect #interstitial not visible
+overlay-calls 1
+
+=== OVL-10 P0 An overlay that does not go away
+# playwright tests/page/page-add-locator-handler.spec.ts:294 LH-012 (Apache-2.0)
+goto /input/handle-locator.html
+overlay getByRole('button', { name: 'close' }) do want 1 1
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('hide', 1); }
+playwright fails timeout text="waiting for getByRole" click #target timeout=1s
+saltimbanque fails covered,timeout text="is still visible after it was closed" click #target timeout=1s
+want 0 clicked
+visible #interstitial true
+overlay-calls 1
+
+=== OVL-11 P1 StaysVisible calls the function before each try
+# playwright tests/page/page-add-locator-handler.spec.ts:314 LH-013 (Apache-2.0)
+goto /input/handle-locator.html
+eval () => { window.builtins ??= { setTimeout: setTimeout.bind(window) }; }
+# In the page, because a click of the mouse waits for ever when the time ends just before it.
+overlay getByRole('button', { name: 'close' }) stays do eval () => { document.querySelector('#close').click(); }
+hover #aside
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('timeout', 1); }
+click #target
+want 1 clicked
+expect #interstitial not visible
+
+=== OVL-12 P0 Stop
+# playwright tests/page/page-add-locator-handler.spec.ts:337 LH-014 (Apache-2.0)
+goto /input/handle-locator.html
+overlay getByRole('button', { name: 'close' }) do click #close
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('hide', 1); }
+click #target
+overlay-calls 1
+want 1 clicked
+eval () => { window.clicked = 0; setupAnnoyingInterstitial('hide', 1); }
+no-overlays
+fails timeout click #target timeout=1s
+overlay-calls 0
+want 0 clicked
+visible #interstitial true
+
+=== OVL-13 P0 Every action, and an element in an iframe
+# saltimbanque, no upstream test
+goto /empty.html
+content <<
+  <input id=i><input id=c type=checkbox><select id=s><option>one</option><option>two</option></select>
+  <iframe name=inner srcdoc="<button onclick='top.inner = true'>Pay</button>"></iframe>
+  <div id=banner style="position: fixed; inset: 0; background: white" hidden><button id=close onclick="banner.hidden = true">Close</button></div>
+>>
+overlay #banner do click #close
+eval banner.hidden = false
+fill #i abc
+eval banner.hidden = false
+check #c
+eval banner.hidden = false
+select #s label=two
+eval banner.hidden = false
+type #i d
+eval banner.hidden = false
+press #i e
+eval banner.hidden = false
+expect #i value edabc
+eval banner.hidden = false
+in inner click button
+want [true, true, "two", true] [window.inner, c.checked, s.value, banner.hidden]
+overlay-calls 7
+
+=== OVL-14 P0 The press opens the overlay: the element is not pressed twice
+# saltimbanque, no upstream test
+goto /empty.html
+content <<
+  <input id=c type=checkbox><button id=b>Save</button>
+  <div id=banner style="position: fixed; inset: 0; background: white" hidden><button id=close onclick="banner.hidden = true">Close</button></div>
+  <script>
+    window.presses = 0;
+    b.onmousedown = () => { presses++; banner.hidden = false; };
+    c.onclick = () => { presses++; banner.hidden = false; };
+  </script>
+>>
+overlay #banner do click #close
+click #b
+want [1, false] [presses, banner.hidden]
+check #c
+want [2, true] [presses, c.checked]
+overlay-calls 1
+
+=== OVL-15 P0 Two overlays, one over the other
+# saltimbanque, no upstream test
+goto /empty.html
+content <<
+  <button id=target onclick="window.clicked = true">Pay</button>
+  <div id=news style="position: fixed; inset: 0; background: white"><button onclick="news.remove()">No news</button></div>
+  <div id=cookies style="position: fixed; inset: 0; background: white"><button onclick="cookies.remove()">No cookies</button></div>
+>>
+overlay #cookies do click "#cookies button"
+overlay #news do click "#news button"
+click #target
+want true clicked
+overlay-calls 2

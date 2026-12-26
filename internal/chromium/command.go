@@ -136,7 +136,7 @@ func (Kind) Command(o driver.LaunchOptions) ([]string, error) {
 		case name == "--user-data-dir", strings.HasPrefix(name, "--remote-debugging-"):
 			return nil, fmt.Errorf("%s is set by saltimbanque", name)
 		case o.Proxy != "" && (strings.HasPrefix(name, "--proxy-") || slices.Contains(guards, name)):
-			return nil, fmt.Errorf("%s does not go together with a Dialer, which gets every connection", name)
+			return nil, fmt.Errorf("%s does not go together with Dialer or Proxy, which get every connection", name)
 		}
 		_, value, hasValue := strings.Cut(a, "=")
 		if hasValue {

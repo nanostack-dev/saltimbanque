@@ -1,0 +1,196 @@
+=== KBD-01 P0 Arrows, and Shift that stays down
+# playwright tests/page/page-keyboard.spec.ts:34 KB-002 (Apache-2.0)
+goto /input/textarea.html
+type textarea "Hello World!"
+key ArrowLeft
+key ArrowLeft
+key ArrowLeft
+key ArrowLeft
+key ArrowLeft
+key ArrowLeft
+keys "a b"
+value textarea "Hello a bWorld!"
+key-down Shift
+key ArrowLeft
+key ArrowLeft
+key ArrowLeft
+key-up Shift
+key Backspace
+value textarea "Hello World!"
+
+=== KBD-02 P0 InsertText puts in any text
+# playwright tests/page/page-keyboard.spec.ts:63 KB-004 (Apache-2.0)
+goto /input/textarea.html
+focus textarea
+insert "\u55e8"
+value textarea "\u55e8"
+eval () => addEventListener('keydown', e => e.preventDefault(), true)
+insert a
+value textarea "\u55e8a"
+
+=== KBD-03 P0 InsertText sends only an input event
+# playwright tests/page/page-keyboard.spec.ts:92 KB-006 (Apache-2.0)
+goto /input/textarea.html
+focus textarea
+eval () => { window.events = []; for (const type of ['keydown', 'keyup', 'keypress', 'input']) document.addEventListener(type, e => events.push(e.type)); }
+insert "hello world"
+want ["input"] events
+
+=== KBD-04 P0 Keys while a modifier is down
+# playwright tests/page/page-keyboard.spec.ts:140 KB-009 (Apache-2.0)
+goto /input/keyboard.html
+key-down Shift
+want "Keydown: Shift ShiftLeft LEFT [Shift]" getResult()
+key-down "!"
+want "Keydown: ! Digit1 STANDARD [Shift]\nKeypress: ! Digit1 STANDARD 33 [Shift]" getResult()
+key-up "!"
+want "Keyup: ! Digit1 STANDARD [Shift]" getResult()
+key-up Shift
+want "Keyup: Shift ShiftLeft LEFT []" getResult()
+key-down Alt
+want "Keydown: Alt AltLeft LEFT [Alt]" getResult()
+key-down "!"
+want "Keydown: ! Digit1 STANDARD [Alt]" getResult()
+key-up "!"
+want "Keyup: ! Digit1 STANDARD [Alt]" getResult()
+key-up Alt
+want "Keyup: Alt AltLeft LEFT []" getResult()
+key-down Control
+want "Keydown: Control ControlLeft LEFT [Control]" getResult()
+key-down "!"
+want "Keydown: ! Digit1 STANDARD [Control]" getResult()
+key-up "!"
+want "Keyup: ! Digit1 STANDARD [Control]" getResult()
+key-up Control
+want "Keyup: Control ControlLeft LEFT []" getResult()
+
+=== KBD-05 P0 Two modifiers
+# playwright tests/page/page-keyboard.spec.ts:161 KB-010 (Apache-2.0)
+goto /input/keyboard.html
+key-down Control
+want "Keydown: Control ControlLeft LEFT [Control]" getResult()
+key-down Alt
+want "Keydown: Alt AltLeft LEFT [Alt Control]" getResult()
+key-down ";"
+want "Keydown: ; Semicolon STANDARD [Alt Control]" getResult()
+key-up ";"
+want "Keyup: ; Semicolon STANDARD [Alt Control]" getResult()
+key-up Control
+want "Keyup: Control ControlLeft LEFT [Alt]" getResult()
+key-up Alt
+want "Keyup: Alt AltLeft LEFT []" getResult()
+
+=== KBD-06 P1 The codes of typed characters
+# playwright tests/page/page-keyboard.spec.ts:178 KB-011, KB-012 (Apache-2.0)
+goto /input/keyboard.html
+keys "!"
+want "Keydown: ! Digit1 STANDARD []\nKeypress: ! Digit1 STANDARD 33 []\nKeyup: ! Digit1 STANDARD []" getResult()
+keys "^"
+want "Keydown: ^ Digit6 STANDARD []\nKeypress: ^ Digit6 STANDARD 94 []\nKeyup: ^ Digit6 STANDARD []" getResult()
+key-down Shift
+keys "~"
+want "Keydown: Shift ShiftLeft LEFT [Shift]\nKeydown: ~ Backquote STANDARD [Shift]\nKeypress: ~ Backquote STANDARD 126 [Shift]\nKeyup: ~ Backquote STANDARD [Shift]" getResult()
+key-up Shift
+
+=== KBD-07 P1 A plus, alone and in a chord
+# playwright tests/page/page-keyboard.spec.ts:219 KB-014, KB-015, KB-016 (Apache-2.0)
+goto /input/keyboard.html
+key +
+want "Keydown: + Equal STANDARD []\nKeypress: + Equal STANDARD 43 []\nKeyup: + Equal STANDARD []" getResult()
+key Shift++
+want "Keydown: Shift ShiftLeft LEFT [Shift]\nKeydown: + Equal STANDARD [Shift]\nKeypress: + Equal STANDARD 43 [Shift]\nKeyup: + Equal STANDARD [Shift]\nKeyup: Shift ShiftLeft LEFT []" getResult()
+key Shift+~
+want "Keydown: Shift ShiftLeft LEFT [Shift]\nKeydown: ~ Backquote STANDARD [Shift]\nKeypress: ~ Backquote STANDARD 126 [Shift]\nKeyup: ~ Backquote STANDARD [Shift]\nKeyup: Shift ShiftLeft LEFT []" getResult()
+
+=== KBD-08 P1 A chord with two modifiers, and codes with Shift
+# playwright tests/page/page-keyboard.spec.ts:253 KB-017, KB-018 (Apache-2.0)
+goto /input/keyboard.html
+key Control+Shift+~
+want "Keydown: Control ControlLeft LEFT [Control]\nKeydown: Shift ShiftLeft LEFT [Control Shift]\nKeydown: ~ Backquote STANDARD [Control Shift]\nKeyup: ~ Backquote STANDARD [Control Shift]\nKeyup: Shift ShiftLeft LEFT [Control]\nKeyup: Control ControlLeft LEFT []" getResult()
+key Shift+Digit3
+want "Keydown: Shift ShiftLeft LEFT [Shift]\nKeydown: # Digit3 STANDARD [Shift]\nKeypress: # Digit3 STANDARD 35 [Shift]\nKeyup: # Digit3 STANDARD [Shift]\nKeyup: Shift ShiftLeft LEFT []" getResult()
+
+=== KBD-09 P0 A key that is held repeats
+# playwright tests/page/page-keyboard.spec.ts:277 KB-019 (Apache-2.0)
+goto /input/textarea.html
+focus textarea
+eval () => { window.repeats = []; addEventListener('keydown', e => repeats.push(e.key + e.repeat)); }
+key-down a
+key a
+key-down b
+key-down b
+key-up a
+key-down a
+want ["afalse", "atrue", "bfalse", "btrue", "afalse"] repeats
+value textarea aabba
+
+=== KBD-10 P1 The location of a key
+# playwright tests/page/page-keyboard.spec.ts:307 KB-021, KB-022 (Apache-2.0)
+goto /input/textarea.html
+eval () => { window.keys = []; addEventListener('keydown', e => keys.push([e.key, e.code, e.location])); }
+press textarea Digit5
+press textarea ControlLeft
+press textarea ControlRight
+press textarea NumpadSubtract
+want [["5", "Digit5", 0], ["Control", "ControlLeft", 1], ["Control", "ControlRight", 2], ["-", "NumpadSubtract", 3]] keys
+goto /input/keyboard.html
+key NumpadSubtract
+want "Keydown: - NumpadSubtract NUMPAD []\nKeypress: - NumpadSubtract NUMPAD 45 []\nKeyup: - NumpadSubtract NUMPAD []" getResult()
+
+=== KBD-11 P1 The number pad with and without Shift
+# playwright tests/page/page-keyboard.spec.ts:341 KB-023, KB-024 (Apache-2.0)
+content <textarea></textarea>
+eval () => { window.keys = []; addEventListener('keydown', e => keys.push([e.key, e.code, e.location])); }
+press textarea NumpadDecimal
+want [["Delete", "NumpadDecimal", 3]] keys
+value textarea ""
+press textarea Shift+Numpad1
+press textarea Shift+NumpadDecimal
+press textarea Shift+Numpad9
+value textarea 1.9
+
+=== KBD-12 P2 Keys for sound and video
+# playwright tests/page/page-keyboard.spec.ts:388 KB-026 (Apache-2.0)
+content <input autofocus>
+focus input
+eval () => { window.keys = []; addEventListener('keydown', e => keys.push(e.key + ' ' + e.code + ' ' + e.location)); }
+key AudioVolumeMute
+key AudioVolumeDown
+key AudioVolumeUp
+key MediaTrackNext
+key MediaTrackPrevious
+key MediaPlayPause
+want ["AudioVolumeMute AudioVolumeMute 0", "AudioVolumeDown AudioVolumeDown 0", "AudioVolumeUp AudioVolumeUp 0", "MediaTrackNext MediaTrackNext 0", "MediaTrackPrevious MediaTrackPrevious 0", "MediaPlayPause MediaPlayPause 0"] keys
+
+=== KBD-13 P0 A key stays down for the time of delay
+# playwright tests/page/page-keyboard.spec.ts, option delay (Apache-2.0)
+content <input id=i>
+eval () => { window.times = []; i.onkeydown = i.onkeyup = e => times.push(performance.now()); }
+press-slowly #i a 200ms
+want true times[1] - times[0] >= 190
+eval times.length = 0
+type-slowly #i bc 100ms
+value #i abc
+want [4, true, true] [times.length, times[1] - times[0] >= 90, times[3] - times[2] >= 90]
+
+=== KBD-14 P1 Shift that is down changes the keys of other actions
+# saltimbanque, no upstream test
+content <input id=i><input id=j>
+focus #i
+key-down Shift
+press #j KeyA
+type #j b
+value #j Ab
+key-up Shift
+press #j KeyC
+value #j Abc
+
+=== KBD-15 P1 Characters of two units, also in an iframe
+# playwright tests/page/page-keyboard.spec.ts:404 KB-028, KB-029 (Apache-2.0)
+goto /input/textarea.html
+type textarea "👹 Tokyo street Japan 🇯🇵"
+value textarea "👹 Tokyo street Japan 🇯🇵"
+goto /empty.html
+content <iframe name=emoji src="{PREFIX}/input/textarea.html"></iframe>
+in emoji type textarea "👹 Tokyo street Japan 🇯🇵"
+in emoji value textarea "👹 Tokyo street Japan 🇯🇵"

@@ -26,6 +26,8 @@ func (p *Page) settle(ctx context.Context) error {
 	f := p.mainFrame()
 	start := -1
 	target := ""
+	held, _ := ctx.Value(routeKey{}).(*Route)
+	var never error
 	err := p.await(ctx, func() bool {
 		if start < 0 {
 			start = f.navSeq
@@ -33,13 +35,23 @@ func (p *Page) settle(ctx context.Context) error {
 		if f.pending == nil || f.navSeq != start {
 			return true
 		}
+		if held != nil && held.verdict == nil && f.pending.request == held.request {
+			never = errHoldsDocument
+			return true
+		}
 		if f.pending.request != nil {
-			target = f.pending.request.url
+			target = f.pending.request.URL()
 		}
 		return false
 	})
+	if never != nil {
+		return never
+	}
 	return phase(fmt.Sprintf("a navigation to %q has started and the server does not answer", target), err)
 }
+
+// errHoldsDocument is for a handler of a route that would wait for itself.
+var errHoldsDocument = fmt.Errorf("%w: this route holds the document that the page waits for: decide about the request first", ErrInvalid)
 
 // beginBarrier starts to watch for navigations. Call it before the input, then
 // wait after it, and end in any case.

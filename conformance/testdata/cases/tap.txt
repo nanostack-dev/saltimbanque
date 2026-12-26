@@ -1,0 +1,199 @@
+=== TAP-01 P0 The events of a tap
+# playwright tests/library/tap.spec.ts:22 TA-001, TA-009 (Apache-2.0)
+options touch
+content <div id=a style="width: 50px; height: 50px">a</div><div id=b style="width: 50px; height: 50px">b</div>
+act tap #a
+handle events on=#b <<
+  target => {
+    const events = [];
+    for (const type of ['mousedown', 'mouseenter', 'mouseleave', 'mousemove', 'mouseout', 'mouseover', 'mouseup', 'click',
+      'pointercancel', 'pointerdown', 'pointerenter', 'pointerleave', 'pointermove', 'pointerout', 'pointerover', 'pointerup',
+      'touchstart', 'touchend', 'touchmove', 'touchcancel'])
+      target.addEventListener(type, () => events.push(type));
+    return events;
+  }
+>>
+act tap #b
+want-of events ["pointerover","pointerenter","pointerdown","touchstart","pointerup","pointerout","pointerleave","touchend","mouseover","mouseenter","mousemove","mousedown","mouseup","click"] e => e.splice(0)
+eval () => { document.querySelector('#b').addEventListener('pointerdown', e => e.preventDefault(), { once: true }); }
+act tap #b
+want-of events ["pointerdown","pointerup","click"] e => e.filter(type => ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'].includes(type))
+
+=== TAP-02 P0 A trial of a tap
+# playwright tests/library/tap.spec.ts:57 TA-002 (Apache-2.0)
+options touch
+content <button style="width: 50px; height: 50px">b</button>
+eval () => { window.events = []; for (const type of ['pointerover', 'pointerenter', 'pointerdown', 'touchstart', 'pointerup', 'pointerout', 'pointerleave', 'touchend', 'mousemove', 'click']) document.querySelector('button').addEventListener(type, () => events.push(type)); }
+act tap button trial
+saltimbanque want [] events
+playwright want ["pointerover","pointerenter","pointerout","pointerleave"] events
+
+=== TAP-03 P0 A page that cancels the touch gets no click
+# playwright tests/library/tap.spec.ts:69 TA-003, TA-004 (Apache-2.0)
+options touch
+repeat type=touchstart,touchend <<
+  content <div style="width: 50px; height: 50px"></div>
+  eval () => { document.addEventListener('{type}', e => e.preventDefault(), { passive: false, once: true }); }
+  eval () => { window.events = []; for (const type of ['pointerover', 'pointerenter', 'pointerdown', 'touchstart', 'pointerup', 'pointerout', 'pointerleave', 'touchend', 'mousemove', 'mousedown', 'mouseup', 'click']) document.querySelector('div').addEventListener(type, () => events.push(type)); }
+  act tap div
+  want ["pointerover","pointerenter","pointerdown","touchstart","pointerup","pointerout","pointerleave","touchend"] events
+>>
+
+=== TAP-04 P0 A tap that starts a navigation without an answer
+# playwright tests/library/tap.spec.ts:101 TA-005 (Apache-2.0)
+options touch
+route /slow stall
+goto /empty.html
+content <a href="/slow">link</a>
+act tap a nowait
+requested /slow
+
+=== TAP-05 P0 A tap with modifiers
+# playwright tests/library/tap.spec.ts:110 TA-006 (Apache-2.0)
+options touch
+content <p>hello world</p>
+eval () => { document.addEventListener('touchstart', e => { window.keys = [e.altKey, e.shiftKey, e.ctrlKey]; }); }
+act tap body modifiers=Alt
+want [true, false, false] window.keys
+touch-tap 20,20
+want [false, false, false] window.keys
+
+=== TAP-06 P0 The touches of a tap at a point
+# playwright tests/library/tap.spec.ts:126 TA-007 (Apache-2.0)
+options touch
+eval () => { window.got = []; for (const type of ['touchstart', 'touchend']) document.addEventListener(type, e => got.push([...e.touches].map(t => [t.identifier, t.clientX, t.clientY, t.pageX, t.pageY, t.radiusX, t.radiusY, t.rotationAngle, t.force]))); }
+touch-tap 40,60
+want [[[0, 40, 60, 40, 60, 1, 1, 0, 1]], []] window.got
+
+=== TAP-07 P0 A tap waits until the element is visible
+# playwright tests/library/tap.spec.ts:175 TA-008 (Apache-2.0)
+options touch
+content <button style="display: none">not clicked</button>
+start act tap button
+pending
+eval () => { const b = document.querySelector('button'); b.onclick = () => { b.textContent = 'clicked'; }; b.style.display = 'block'; }
+finish
+text button "clicked"
+
+=== TAP-08 P0 Events with touches of the caller
+# playwright tests/library/locator-dispatchevent-touch.spec.ts:21 TA-010 (Apache-2.0)
+options touch
+goto /empty.html
+content <<
+  <div data-testid=outer style="position: absolute; width: 120px; height: 120px">
+    <div data-testid=inner style="position: absolute; width: 100px; height: 100px; top: 10px; left: 10px; z-index: 3">inner</div></div>
+>>
+eval <<
+  () => {
+    window.events = [];
+    const name = t => `${t.constructor.name}(${t.identifier}, ${t.clientX}, ${t.clientY})`;
+    for (const type of ['touchstart', 'touchmove', 'touchend'])
+      document.querySelector('[data-testid=outer]').addEventListener(type, e => events.push([type, ...[...e.touches].map(name)]));
+  }
+>>
+dispatch getByTestId("inner") touchstart {"touches":[{"identifier":0,"clientX":61,"clientY":60},{"identifier":1,"clientX":59,"clientY":60}],"changedTouches":[{"identifier":0,"clientX":61,"clientY":60}],"targetTouches":[{"identifier":0,"clientX":61,"clientY":60}]}
+dispatch getByTestId("inner") touchmove {"touches":[{"identifier":0,"clientX":61,"clientY":60},{"identifier":1,"clientX":59,"clientY":60}],"changedTouches":[],"targetTouches":[]}
+dispatch getByTestId("inner") touchend {"touches":[],"changedTouches":[{"identifier":0,"clientX":61,"clientY":60},{"identifier":1,"clientX":59,"clientY":60}],"targetTouches":[]}
+want [["touchstart","Touch(0, 61, 60)","Touch(1, 59, 60)"],["touchmove","Touch(0, 61, 60)","Touch(1, 59, 60)"],["touchend"]] window.events
+
+=== TAP-09 P0 A tap needs a touch screen
+# playwright packages/playwright-core/src/server/frames.ts:1291 and input.ts (Apache-2.0)
+fails any text=touch|Touch act tap html
+fails any text=touch|Touch touch-tap 1,1
+
+=== TAP-10 P0 A tap in iframes and in a scrolled page
+# saltimbanque, no upstream test.
+options touch
+goto /empty.html
+content <<
+  <div style="height: 3000px"></div><button id=far onclick="window.far = event.pointerType">far</button>
+  <iframe src="{PREFIX}/input/button.html"></iframe><iframe src="{CROSS}/input/button.html"></iframe>
+>>
+act tap #far
+want "touch" window.far
+repeat n=0,1 <<
+  act tap frameLocator("iframe >> nth={n}").locator("button")
+  text frameLocator("iframe >> nth={n}").locator("button") "Click target"
+  want-all frameLocator("iframe >> nth={n}").locator("button") "Clicked" () => window.result
+>>
+
+=== TAP-11 P0 A tap on a phone whose page is zoomed out
+# saltimbanque, no upstream test.
+options device="iPhone 13"
+content <div style="width: 2000px; height: 900px"></div><button style="margin-left: 700px" onclick="window.at = event.isTrusted">Menu</button>
+act tap button
+want true window.at
+click button
+want true window.at
+
+=== TAP-12 P0 The element moves away in the middle of a tap
+# saltimbanque, no upstream test. A row that is added above it gets the click in Playwright.
+options touch
+repeat type=pointerdown,touchend <<
+  content <<<
+    <style>a { display: block; height: 30px }</style><div id=list><a id=one>one</a><a id=two>two</a></div>
+    <script>
+      window.events = [];
+      for (const type of ['touchstart', 'touchend', 'mousedown', 'click'])
+        list.addEventListener(type, e => events.push(type + ' ' + e.target.id));
+      list.addEventListener('{type}', () => { const row = document.createElement('a'); row.id = 'zero'; list.prepend(row); }, { once: true });
+    </script>
+  >>>
+  act tap #two
+  playwright want ["touchstart two", "touchend two", "mousedown one", "click one"] events
+  saltimbanque want ["touchstart two", "touchend two", "mousedown two", "click two"] events
+>>
+
+=== TAP-13 P0 The element leaves in the middle of a tap
+# saltimbanque, no upstream test. It got the touch. What is below it gets the click, as on a phone.
+options touch
+repeat type=pointerdown,touchstart,touchend <<
+  content <button style="display: block; width: 100px; height: 40px">x</button><p id=below style="margin: 0; height: 300px">below</p>
+  eval () => { window.n = 0; const b = document.querySelector('button'); b.addEventListener('{type}', () => { n++; b.remove(); }); below.onclick = () => { window.ghost = true; }; }
+  act tap button
+  want [1, true] [window.n, window.ghost]
+>>
+
+=== TAP-14 P0 A tap waits for what covers the element
+# saltimbanque, no upstream test.
+options touch
+content <button onclick="window.n = (window.n || 0) + 1" style="width: 100px; height: 40px">x</button><div id=cover style="position: fixed; inset: 0"></div>
+eval () => { window.touched = 0; for (const type of ['pointerdown', 'touchstart', 'click']) addEventListener(type, () => { touched++; }, true); }
+fails timeout,covered text=cover act tap button timeout=400ms
+want 0 window.touched
+start act tap button
+pending
+eval () => { cover.remove(); }
+finish
+want 1 window.n
+
+=== TAP-15 P0 A cover that comes with the finger
+# saltimbanque, no upstream test. The page gets nothing of the tap that the cover would get.
+options touch
+content <<
+  <button style="width: 100px; height: 40px">x</button>
+  <script>
+    window.events = [];
+    for (const type of ['pointerdown', 'touchstart', 'mousedown', 'click'])
+      addEventListener(type, e => events.push(type + ' ' + e.target.localName));
+    document.querySelector('button').addEventListener('pointerover', () => {
+      const cover = document.createElement('section');
+      cover.style.cssText = 'position: fixed; inset: 0';
+      document.body.append(cover);
+      setTimeout(() => cover.remove(), 300);
+    }, { once: true });
+  </script>
+>>
+act tap button
+want ["pointerdown button", "touchstart button", "mousedown button", "click button"] events
+
+=== TAP-16 P0 A tap on a link and on a checkbox
+# saltimbanque, no upstream test.
+options touch
+goto /empty.html
+content <a href="/input/button.html">go</a>
+act tap a
+wait-url **/input/button.html
+content <label>Send <input type=checkbox></label>
+act tap label
+want true document.querySelector('input').checked

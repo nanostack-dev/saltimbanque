@@ -1,0 +1,249 @@
+=== TRC-01 P0 A trace has the actions, snapshots, pictures and requests, but no scripts
+# playwright tests/library/tracing.spec.ts TR-001, TR-012 (Apache-2.0)
+trace page start title="one two"
+goto /frames/frame.html
+content <button>Click</button>
+click button
+mouse move 20 20
+goto /input/fileupload.html
+trace page stop a.zip
+traced a.zip context-options [{"version": 10, "origin": "library", "browserName": "chromium", "title": "one two", "options": {"viewport": {"width": 1280, "height": 720}}}]
+traced a.zip actions ["goto", "setContent", "click", "mouseMove", "goto"]
+traced a.zip frame-snapshot {"some": [{"phase": "before", "isMainFrame": true}, {"phase": "action"}, {"phase": "after"}]}
+traced a.zip screencast-frame {"some": [{"width": 1280, "height": 720, "file": "regex:^screencast/.+[.]jpeg$"}]}
+traced a.zip resource-snapshot {"some": [{"request": {"url": "/frames/style.css"}, "response": {"status": 200, "content": {"_file": "regex:^resources/[0-9a-f]{40}[.]css$"}}}, {"request": {"url": "/frames/script.js"}, "response": {"bodySize": "above:0", "headersSize": "above:0", "content": {"_file": null}}}]}
+trace page start
+hover "input >> nth=0"
+trace page stop b.zip
+traced b.zip actions ["hover"]
+
+=== TRC-02 P0 What the page does is there too
+# playwright tests/library/tracing.spec.ts TR-040, tests/library/trace-viewer.spec.ts TV-020, TV-048 (Apache-2.0)
+trace page start
+goto /empty.html
+eval [...Array(100).keys()].forEach(i => console.log('hello', i))
+eval console.error('bad')
+eval void setTimeout(() => { throw new TypeError('oh no') })
+soon-page-errors "oh no"
+trace page stop a.zip
+traced a.zip console {"some": [{"messageType": "log", "text": "hello 0"}, {"messageType": "log", "text": "hello 99"}, {"messageType": "error", "text": "bad"}]}
+traced a.zip event {"some": [{"class": "BrowserContext", "method": "page"}, {"method": "pageError", "params": {"error": {"error": {"name": "TypeError", "message": "oh no"}}}}]}
+
+=== TRC-03 P0 The snapshots are of the kinds that were asked for
+# playwright tests/library/tracing.spec.ts TR-004, TR-005, TR-006, TR-007 (Apache-2.0)
+trace page start snapshots=none film=no
+goto /input/button.html
+click button
+trace page stop none.zip
+traced none.zip frame-snapshot []
+traced none.zip screenshot []
+traced none.zip aria-snapshot []
+traced none.zip screencast-frame []
+trace page start
+click button
+trace page stop dom.zip
+traced dom.zip screenshot []
+traced dom.zip aria-snapshot []
+trace page start snapshots=screen,aria
+click button
+trace page stop other.zip
+traced other.zip frame-snapshot []
+traced other.zip screenshot [{"phase": "before", "file": "regex:^screenshots/[^/]+-before[.]png$"}, {"phase": "action"}, {"phase": "after"}]
+traced other.zip aria-snapshot [{"phase": "before", "file": "regex:^aria/[^/]+-before[.]json$"}, {"phase": "action"}, {"phase": "after"}]
+
+=== TRC-04 P0 Groups hold actions and end with the file
+# playwright tests/library/tracing.spec.ts TR-008, tests/library/trace-viewer.spec.ts TV-088 (Apache-2.0)
+group ignored
+group-end
+trace page start snapshots=none
+group outer
+group inner
+goto /empty.html
+group-end
+content <p>x</p>
+trace page stop-chunk a.zip
+group ignored
+group-end
+group-end
+traced a.zip actions ["tracingGroup", "tracingGroup", "goto", "setContent"]
+traced a.zip before [{"title": "outer", "parentId": null}, {"title": "inner", "parentId": "regex:.@[0-9]+$"}, {"parentId": "regex:@\\d+$"}, {"parentId": "regex:@\\d+$"}]
+traced a.zip after [{}, {}, {}, {}]
+trace page stop
+
+=== TRC-05 P0 The requests of a client
+# playwright tests/library/tracing.spec.ts TR-011, TR-036, TR-037, TR-038 (Apache-2.0)
+client {}
+trace api start
+fetch GET /simple.json
+fetch POST /echo {"body": "test"}
+trace api stop a.zip
+traced a.zip resource-snapshot [{"request": {"method": "GET", "url": "/simple.json"}, "response": {"status": 200, "statusText": "OK", "headers": {"some": [{"name": "Content-Length"}]}}}, {"request": {"method": "POST", "url": "/echo", "postData": {"_file": "regex:^resources/"}}}]
+
+=== TRC-06 P0 One recording gives a file for each part
+# playwright tests/library/tracing.spec.ts TR-030, TR-014 (Apache-2.0)
+trace page start
+goto /frames/frame.html
+trace page chunk title=first
+content <button>Click</button>
+click button
+start fails any click "text=nothing" timeout=3s
+eval 1
+trace page stop-chunk one.zip
+finish
+trace page chunk title=second
+hover button
+trace page stop-chunk two.zip
+trace page chunk
+click button
+trace page stop-chunk
+fails invalid|any trace page stop-chunk three.zip
+trace page stop
+traced one.zip context-options [{"title": "first"}]
+traced one.zip before {"some": [{"method": "setContent"}, {"method": "click"}]}
+traced one.zip frame-snapshot {"some": [{"phase": "after"}]}
+traced one.zip resource-snapshot {"some": [{"request": {"url": "/frames/style.css"}}]}
+traced two.zip context-options [{"title": "second"}]
+traced two.zip actions ["hover"]
+traced two.zip after [{}]
+traced two.zip resource-snapshot {"some": [{"request": {"url": "/frames/style.css"}}]}
+snapshot two.zip hover before >Click
+
+=== TRC-07 P0 A request that fails says why
+# playwright tests/library/tracing.spec.ts TR-017 (Apache-2.0)
+trace page start
+mock page **/* abort connectionaborted
+fails any goto /empty.html
+trace page stop a.zip
+traced a.zip resource-snapshot {"some": [{"time": "above:-1", "_monotonicTime": "above:0", "response": {"_failureText": "regex:."}}]}
+
+=== TRC-08 P0 A dialog stops neither the recorder nor the action
+# playwright tests/library/tracing.spec.ts TR-022, TR-032 (Apache-2.0)
+trace page start
+goto /empty.html
+dialog accept
+eval confirm('are you sure')
+content <div onclick='window.alert(123)'>Click me</div>
+click div
+trace page stop a.zip
+traced a.zip event {"some": [{"method": "dialog", "params": {"type": "confirm", "message": "are you sure"}}, {"method": "dialog", "params": {"type": "alert", "message": "123"}}]}
+
+=== TRC-09 P0 A stop without a recording, and a second start, are mistakes
+# playwright tests/library/tracing.spec.ts TR-025, TR-026, TR-027 (Apache-2.0)
+trace page stop
+fails invalid|any text="Must start tracing before stopping|call Start first" trace page stop a.zip
+fails invalid|any trace page chunk
+trace page start
+fails invalid|any text="already started|stop it first" trace page start
+trace page stop
+
+=== TRC-10 P0 Iframes stand in the snapshot of the page, but not those of the head
+# playwright tests/library/tracing.spec.ts TR-033, tests/library/trace-viewer.spec.ts TV-037 (Apache-2.0)
+goto /input/button.html
+eval document.head.appendChild(document.createElement('iframe'))
+eval void document.head.appendChild(document.createElement('div')).attachShadow({ mode: 'open' }).appendChild(document.createElement('iframe'))
+trace page start
+click button
+trace page stop head.zip
+traced head.zip frame-snapshot {"some": [{"phase": "before", "isMainFrame": true}]}
+fails any snapshot head.zip click before <iframe
+content <iframe srcdoc="<b>inside</b>"></iframe><button>Click</button>
+trace page start
+click button
+trace page stop body.zip
+snapshot body.zip click before <iframe
+snapshot body.zip click before <b>inside
+traced body.zip frame-snapshot {"some": [{"isMainFrame": true}, {"isMainFrame": false, "frameUrl": "about:srcdoc"}]}
+
+=== TRC-11 P0 A snapshot has what is in the fields, shadow trees and changed style sheets
+# playwright tests/library/trace-viewer.spec.ts TV-022, TV-024, TV-026, TV-035, TV-044 (Apache-2.0)
+goto /empty.html
+content <input id=a><input id=b type=checkbox><textarea></textarea><div id=host></div><style id=s></style>
+eval host.attachShadow({ mode: 'open' }).innerHTML = '<i>shadow</i>'
+trace page start
+eval void s.sheet.insertRule('b { color: red }')
+fill #a hello
+fill textarea more
+check #b
+trace page stop a.zip
+snapshot a.zip fill before <input value=>
+snapshot a.zip fill after <input value=hello target=>
+snapshot a.zip check after <input value=on checked=true
+snapshot a.zip check after <textarea value=more>
+snapshot a.zip fill before <i>shadow
+snapshot a.zip fill before b { color: red; }
+
+=== TRC-12 P1 The element of an action is marked
+# playwright tests/library/trace-viewer.spec.ts TV-040, TV-041 (Apache-2.0)
+content <button>one</button><button>two</button>
+trace page start
+click "button >> nth=1"
+trace page stop a.zip
+snapshot a.zip click action <button target=>two
+fails any snapshot a.zip click action <button target=>one
+
+=== TRC-13 P1 A trace can be written while the page opens the next document
+# playwright tests/library/tracing.spec.ts TR-031 (Apache-2.0)
+repeat n=1,2,3,4,5,6 <<
+  trace page start
+  goto /grid.html
+  start maybe any goto /grid.html
+  sleep {n}0ms
+  trace page stop a.zip
+  finish
+>>
+traced a.zip before {"some": [{"method": "goto"}]}
+
+=== TRC-14 P1 The messages of a WebSocket, in each file until then
+# playwright tests/library/tracing.spec.ts TR-042 (Apache-2.0)
+trace page start
+trace page chunk
+goto /sockets.html
+eval open('/ws')
+soon ["open", "incoming"] log
+trace page stop-chunk one.zip
+trace page chunk
+trace page stop-chunk two.zip
+trace page stop
+repeat file=one,two <<
+  traced {file}.zip files {"some": ["regex:^resources/.+[.]jsonl$"]}
+  traced {file}.zip resource-snapshot {"some": [{"_resourceType": "websocket", "response": {"content": {"_file": "regex:[.]jsonl$"}}}]}
+>>
+
+=== TRC-15 P1 The pictures of the film fit into 800 pixels and tell the size of the page
+# playwright tests/library/tracing.spec.ts TR-023 (Apache-2.0)
+options viewport=1024x768
+trace page start
+content <body style="background: red">x</body>
+soon true true
+click body
+trace page stop a.zip
+traced a.zip screencast-frame {"some": [{"width": 1024, "height": 768, "timestamp": "above:0", "frameSwapWallTime": "above:1000000"}]}
+
+=== TRC-16 P1 A file that is there is replaced, and the names in it do not come back
+# playwright tests/library/tracing.spec.ts TR-015, TR-016 (Apache-2.0)
+trace page start sources
+goto /empty.html
+click body
+trace page stop a.zip
+traced a.zip files {"some": ["trace.trace", "trace.network", "regex:^resources/.+[.]html$", "regex:^src/[0-9a-f]{40}[.]"]}
+trace page start
+trace page stop a.zip
+traced a.zip actions []
+traced a.zip resource-snapshot []
+
+=== TRC-17 P1 The options of the context tell no secret
+# playwright tests/library/tracing.spec.ts TR-003 (Apache-2.0)
+options viewport=500x600 scale=2 agent=custom-ua headers={"x-secret":"secret-header"}
+trace page start
+goto /empty.html
+trace page stop a.zip
+traced a.zip context-options [{"options": {"viewport": {"width": 500, "height": 600}, "deviceScaleFactor": 2, "userAgent": "custom-ua", "httpCredentials": null, "extraHTTPHeaders": null, "storageState": null}}]
+
+=== TRC-18 P1 The page of the storage state is no page of the trace
+# playwright tests/library/tracing.spec.ts TR-010 (Apache-2.0)
+goto /empty.html
+trace page start
+eval localStorage.setItem('a', 'b')
+save-state
+trace page stop a.zip
+traced a.zip event [{"method": "page"}]

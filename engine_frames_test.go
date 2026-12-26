@@ -309,7 +309,7 @@ func checkHit(t *testing.T, f *Frame) {
 		t.Fatal(err)
 	}
 	at := center(t, button)
-	if err := p.clickAt(ctx, f, at, "left", 1); err != nil {
+	if err := p.clickAt(ctx, f, at, "left", 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	hit := frameEval[[]float64](t, f, "window.hit || null")

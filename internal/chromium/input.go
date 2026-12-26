@@ -33,6 +33,8 @@ func (p *Page) Dispatch(ctx context.Context, target driver.FrameID, events ...dr
 			return p.await(ctx, drop)
 		case e.Kind == driver.MouseMove && e.Buttons&driver.Left != 0:
 			return p.moveAndDrag(ctx, e)
+		case e.Kind == driver.TouchTap:
+			return p.tap(ctx, e)
 		}
 	}
 	calls := make([]*cdp.Call, len(events))
@@ -46,14 +48,35 @@ func (p *Page) Dispatch(ctx context.Context, target driver.FrameID, events ...dr
 	return err
 }
 
+func (p *Page) tap(ctx context.Context, e driver.InputEvent) error {
+	touch := func(typ string, fingers ...params) *cdp.Call {
+		return p.top.cdp.Start("Input.dispatchTouchEvent", params{"type": typ, "modifiers": e.Modifiers, "touchPoints": append([]params{}, fingers...)})
+	}
+	if err := p.await(ctx, touch("touchStart", params{"x": e.At.X, "y": e.At.Y}), touch("touchEnd")); err != nil {
+		return &driver.SentError{Err: err}
+	}
+	return nil
+}
+
 // Dragging reports whether a native drag is under way.
 func (p *Page) Dragging() bool { return p.drag != nil }
+
+func (p *Page) CancelDrag(ctx context.Context) error {
+	if p.drag == nil {
+		return nil
+	}
+	return p.await(ctx, p.top.cdp.Start("Input.dispatchDragEvent", p.cancelDrag()))
+}
+
+func (p *Page) cancelDrag() params {
+	p.drag = nil
+	return params{"type": "dragCancel", "x": p.dragAt.X, "y": p.dragAt.Y, "data": params{"items": []any{}, "dragOperationsMask": 0xffff}}
+}
 
 // LetGo works after the end of a step and does not wait for the page.
 func (p *Page) LetGo(events ...driver.InputEvent) {
 	if p.drag != nil {
-		p.top.cdp.Send("Input.dispatchDragEvent", params{"type": "dragCancel", "x": p.dragAt.X, "y": p.dragAt.Y, "data": params{"items": []any{}, "dragOperationsMask": 0xffff}}, nil)
-		p.drag = nil
+		p.top.cdp.Send("Input.dispatchDragEvent", p.cancelDrag(), nil)
 	}
 	for _, e := range events {
 		method, args := command(e)
@@ -125,6 +148,9 @@ func keyEvent(e driver.InputEvent) params {
 		return args
 	}
 	args["type"] = "rawKeyDown"
+	if k.Repeat {
+		args["autoRepeat"] = true
+	}
 	if k.Text != "" {
 		args["type"], args["text"], args["unmodifiedText"] = "keyDown", k.Text, k.Text
 	}
@@ -260,7 +286,8 @@ const (
 		const onMove = () => {
 			started = new Promise(done => {
 				window.addEventListener('dragstart', onDrag, { capture: true });
-				setTimeout(() => done(event ? !event.defaultPrevented : false), 0);
+				// A signal and not a timer, which never fires while the scripts of the page are off.
+				AbortSignal.timeout(0).onabort = () => done(event ? !event.defaultPrevented : false);
 			});
 		};
 		window.addEventListener('mousemove', onMove, { once: true, capture: true });

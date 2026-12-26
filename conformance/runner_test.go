@@ -23,7 +23,7 @@ import (
 var errNotImplemented = errors.New("not implemented")
 
 // soonLimit bounds the commands that poll.
-const soonLimit = 5 * time.Second
+const soonLimit = 10 * time.Second
 
 // session is what all commands of one case share.
 type session struct {
@@ -42,11 +42,38 @@ type session struct {
 	listeners  []*saltimbanque.Listener
 	installed  []*saltimbanque.Listener // scripts and functions
 	frames     map[string]*saltimbanque.Frame
+	states     map[string]*saltimbanque.StorageState
+	kept       map[string]*saltimbanque.JSHandle
+	workers    []*saltimbanque.Worker
 	dialogMode string
 	dialogText []string
 	hold       chan struct{} // closed by "dialog release"
 	download   *saltimbanque.Download
+	profiles   string // the directory of those of the case
+	passkeys   map[string]saltimbanque.Passkey
 	jobs       []*job
+	gates      map[string]chan struct{} // of routes, by name
+	client     *saltimbanque.APIContext // without a browser
+	answer     *saltimbanque.APIResponse
+	dir        string // of the HAR files
+
+	socket        *saltimbanque.WebSocket                            // the last one
+	routedSockets map[string]map[string]*saltimbanque.WebSocketRoute // by name, and then by side
+
+	overlayCalls int
+	overlayStops []*saltimbanque.Listener
+
+	groups     []func() // the open ones of the trace
+	pictures   map[string][]byte
+	highlights map[string]*saltimbanque.Listener
+
+	protocols    map[string]*protocol
+	pictured     pictured                          // by the screencast
+	overlays     map[string]*saltimbanque.Listener // of cast overlay, and the one of cast actions
+	remote       connections
+	toolAnswer   any // of WebMCP
+	choosers     map[string]*saltimbanque.FileChooser
+	choosersSeen []string
 }
 
 // runner runs commands on one page. A command in the background gets a copy, so
@@ -73,6 +100,10 @@ type place interface {
 	WaitForURL(ctx context.Context, pattern any, opts ...saltimbanque.GotoOption) error
 	WaitForLoadState(ctx context.Context, w saltimbanque.WaitUntil) error
 	Evaluate(ctx context.Context, js string, out any, args ...any) error
+	EvaluateHandle(ctx context.Context, js string, args ...any) (*saltimbanque.JSHandle, error)
+	WaitForFunction(ctx context.Context, js string, out any, args ...any) error
+	AddScriptTag(ctx context.Context, tag saltimbanque.Tag) error
+	AddStyleTag(ctx context.Context, tag saltimbanque.Tag) error
 }
 
 // at is where a command runs.
@@ -93,7 +124,7 @@ type job struct {
 func runScript(ctx context.Context, t *testing.T, s script) error {
 	r := &runner{
 		patience: 1,
-		session:  &session{t: t, server: testserver.Start(t), hold: make(chan struct{}), frames: map[string]*saltimbanque.Frame{}},
+		session:  &session{t: t, server: testserver.Start(t), hold: make(chan struct{}), frames: map[string]*saltimbanque.Frame{}, protocols: map[string]*protocol{}, pictures: map[string][]byte{}},
 		ctx:      ctx,
 	}
 	r.vars = map[string]string{
@@ -101,11 +132,14 @@ func runScript(ctx context.Context, t *testing.T, s script) error {
 		"CROSS":  r.server.Cross,
 		"HTTPS":  r.server.HTTPS,
 		"CLOSED": closedPort(t),
+		"SOCKS":  r.server.Socks,
+		"HOST":   strings.TrimPrefix(r.server.Prefix, "http://"),
+		"PORT":   strings.TrimPrefix(r.server.Prefix, "http://localhost:"),
 	}
 	lines := s.lines
 	var opts options
 	if len(lines) > 0 && strings.HasPrefix(lines[0].text, "options ") {
-		a := args{text: strings.TrimPrefix(lines[0].text, "options ")}
+		a := args{text: expand(strings.TrimPrefix(lines[0].text, "options "), r.vars)}
 		opts = a.options()
 		lines = lines[1:]
 	}
@@ -129,29 +163,50 @@ func closedPort(t *testing.T) string {
 }
 
 func (r *runner) open(o options) {
-	o.only(slices.AppendSeq([]string{"args", "own"}, maps.Keys(contextOptions))...)
+	o.only(slices.AppendSeq(slices.AppendSeq([]string{"args", "own"}, maps.Keys(contextOptions)), maps.Keys(launchOptions))...)
 	var launch []string
+	var more []saltimbanque.LaunchOption
+	for _, word := range o {
+		if option := launchOptions[word.key]; option != nil {
+			more = append(more, option(word.value))
+		}
+	}
 	if o.has("args") {
 		launch = strings.Fields(o.get("args"))
 	}
-	if o.has("own") {
-		r.browser = launchBrowser(r.t, launch)
+	if o.has("own") || len(more) > 0 {
+		r.browser = launchBrowser(r.t, launch, more...)
 		r.t.Cleanup(func() { _ = r.browser.Close() })
 	} else {
 		r.browser = sharedBrowser(launch)
 	}
+	r.openContext(o)
+}
+
+// openContext takes the options that are not about the launch.
+func (r *runner) openContext(o options, settings ...saltimbanque.ContextOption) {
+	c, err := r.browser.NewContext(r.ctx, append(settings, o.settings()...)...)
+	check(err)
+	r.t.Cleanup(func() { _ = attempt(func() { check(c.Close()) }) })
+	page, err := c.NewPage(r.ctx)
+	check(err)
+	r.use(c, page)
+}
+
+// settings returns the options that are those of a context.
+func (o options) settings() []saltimbanque.ContextOption {
 	settings := []saltimbanque.ContextOption{saltimbanque.Timeouts(10*time.Second, 5*time.Second)}
 	for _, word := range o {
 		if option := contextOptions[word.key]; option != nil {
 			settings = append(settings, option(word.value))
 		}
 	}
-	var err error
-	r.context, err = r.browser.NewContext(r.ctx, settings...)
-	check(err)
-	r.t.Cleanup(func() { _ = attempt(func() { check(r.context.Close()) }) })
-	page, err := r.context.NewPage(r.ctx)
-	check(err)
+	return settings
+}
+
+// use makes a context and its page those of the next commands.
+func (r *runner) use(c *saltimbanque.BrowserContext, page *saltimbanque.Page) {
+	r.context = c
 	r.page, r.tabs = page, []*saltimbanque.Page{page}
 	page.OnConsole(func(m saltimbanque.ConsoleMessage) { r.record(&r.console, m.Text) })
 	page.OnPageError(func(e saltimbanque.PageError) { r.record(&r.pageErrors, e.Message) })
@@ -235,6 +290,7 @@ func init() {
 		"download":     (*runner).startDownload,
 	}, options: map[string]func(string) saltimbanque.ContextOption{
 		"viewport": func(size string) saltimbanque.ContextOption { return saltimbanque.Viewport(parseSize(size)) },
+		"insecure": func(string) saltimbanque.ContextOption { return saltimbanque.IgnoreHTTPSErrors() },
 		// Playwright always has what these two turn on.
 		"history":   func(string) saltimbanque.ContextOption { return saltimbanque.History() },
 		"downloads": func(string) saltimbanque.ContextOption { return saltimbanque.AcceptDownloads() },

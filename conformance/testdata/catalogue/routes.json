@@ -1,0 +1,512 @@
+[
+ {
+  "id": "ROU-01",
+  "priority": "P0",
+  "title": "A route sees a navigation, and passes it on",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-001, tests/page/page-request-continue.spec.ts RO-057, tests/page/interception.spec.ts RO-151"
+ },
+ {
+  "id": "ROU-02",
+  "priority": "P0",
+  "title": "The route that came last is asked, until it is taken away",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-002"
+ },
+ {
+  "id": "ROU-03",
+  "priority": "P1",
+  "title": "A question mark in a glob is only itself",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-003"
+ },
+ {
+  "id": "ROU-04",
+  "priority": "P0",
+  "title": "An address, a glob and a regular expression find a request",
+  "upstream": "playwright tests/page/interception.spec.ts RO-153, RO-156, RO-160, RO-161"
+ },
+ {
+  "id": "ROU-05",
+  "priority": "P1",
+  "title": "A glob with a brace too many is refused",
+  "upstream": "playwright tests/page/interception.spec.ts RO-154, RO-155"
+ },
+ {
+  "id": "ROU-06",
+  "priority": "P0",
+  "title": "Redirects of a document go on without a route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-004, RO-020"
+ },
+ {
+  "id": "ROU-07",
+  "priority": "P0",
+  "title": "Redirects of what a document loads go on without a route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-022, RO-011"
+ },
+ {
+  "id": "ROU-08",
+  "priority": "P0",
+  "title": "A form that is posted and redirected",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-004"
+ },
+ {
+  "id": "ROU-09",
+  "priority": "P0",
+  "title": "Headers that change, also with a redirect",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-005, tests/page/page-request-continue.spec.ts RO-058, RO-083, RO-087"
+ },
+ {
+  "id": "ROU-10",
+  "priority": "P0",
+  "title": "A header that is taken away, also with a redirect",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-006, tests/page/page-request-continue.spec.ts RO-060, RO-086"
+ },
+ {
+  "id": "ROU-11",
+  "priority": "P0",
+  "title": "A route knows the referer and the headers of the fetch",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-007, RO-018, RO-050"
+ },
+ {
+  "id": "ROU-12",
+  "priority": "P0",
+  "title": "The browser adds its cookies to a request that goes on",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-008, RO-009, tests/page/page-request-continue.spec.ts RO-079, RO-080"
+ },
+ {
+  "id": "ROU-13",
+  "priority": "P1",
+  "title": "The cookie that a redirect sets is sent",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-077, RO-081, RO-078"
+ },
+ {
+  "id": "ROU-14",
+  "priority": "P0",
+  "title": "What belongs to the browser stays",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-059, RO-075"
+ },
+ {
+  "id": "ROU-15",
+  "priority": "P0",
+  "title": "A script waits until its route has decided",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-012, RO-013"
+ },
+ {
+  "id": "ROU-16",
+  "priority": "P0",
+  "title": "A route aborts what a document loads",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-015"
+ },
+ {
+  "id": "ROU-17",
+  "priority": "P0",
+  "title": "The reason of an abort",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-016, RO-019"
+ },
+ {
+  "id": "ROU-18",
+  "priority": "P0",
+  "title": "The page gives up while the route decides",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-017, RO-030, tests/page/page-request-continue.spec.ts RO-064, tests/page/page-request-fulfill.spec.ts RO-100"
+ },
+ {
+  "id": "ROU-19",
+  "priority": "P0",
+  "title": "Equal requests are asked about one by one",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-023"
+ },
+ {
+  "id": "ROU-20",
+  "priority": "P1",
+  "title": "An address that is its own content has no route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-024, RO-025"
+ },
+ {
+  "id": "ROU-21",
+  "priority": "P1",
+  "title": "A route gets the address without its fragment",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-026"
+ },
+ {
+  "id": "ROU-22",
+  "priority": "P1",
+  "title": "Addresses that are encoded, well or not",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-027, RO-028, RO-029"
+ },
+ {
+  "id": "ROU-23",
+  "priority": "P0",
+  "title": "The first request of another process has a route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-031"
+ },
+ {
+  "id": "ROU-24",
+  "priority": "P0",
+  "title": "An answer that is a redirect",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-032"
+ },
+ {
+  "id": "ROU-25",
+  "priority": "P0",
+  "title": "An answer is open to the page of another site",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-034, RO-035"
+ },
+ {
+  "id": "ROU-26",
+  "priority": "P1",
+  "title": "An answer to a page without an address",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-036"
+ },
+ {
+  "id": "ROU-27",
+  "priority": "P0",
+  "title": "The answer itself says which site may read it",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-037, RO-043"
+ },
+ {
+  "id": "ROU-28",
+  "priority": "P0",
+  "title": "Requests of all methods to another site",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-040, RO-041, RO-044"
+ },
+ {
+  "id": "ROU-29",
+  "priority": "P1",
+  "title": "A request with the method OPTIONS is one like others",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-038, RO-039"
+ },
+ {
+  "id": "ROU-30",
+  "priority": "P0",
+  "title": "A route for a number of requests",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-045, RO-047, tests/library/browsercontext-route.spec.ts RO-173, RO-175"
+ },
+ {
+  "id": "ROU-31",
+  "priority": "P1",
+  "title": "A route with a number is taken away by another one",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-046, tests/library/browsercontext-route.spec.ts RO-174"
+ },
+ {
+  "id": "ROU-32",
+  "priority": "P0",
+  "title": "The second request does not feel the route of the first",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-048"
+ },
+ {
+  "id": "ROU-33",
+  "priority": "P0",
+  "title": "All headers can be read while the request waits",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-049"
+ },
+ {
+  "id": "ROU-34",
+  "priority": "P1",
+  "title": "The headers of a response with a route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-051, RO-052"
+ },
+ {
+  "id": "ROU-35",
+  "priority": "P0",
+  "title": "A route decides once",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-053"
+ },
+ {
+  "id": "ROU-36",
+  "priority": "P0",
+  "title": "A long body",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-054, tests/page/page-request-continue.spec.ts RO-071"
+ },
+ {
+  "id": "ROU-37",
+  "priority": "P0",
+  "title": "The page of a service worker",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-055, tests/page/interception.spec.ts RO-152"
+ },
+ {
+  "id": "ROU-38",
+  "priority": "P0",
+  "title": "Another method",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-061, RO-066"
+ },
+ {
+  "id": "ROU-39",
+  "priority": "P0",
+  "title": "Another address",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-062, RO-065"
+ },
+ {
+  "id": "ROU-40",
+  "priority": "P0",
+  "title": "The protocol of an address stays",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-063"
+ },
+ {
+  "id": "ROU-41",
+  "priority": "P0",
+  "title": "Another body",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-067, RO-068, RO-069, RO-070, RO-073"
+ },
+ {
+  "id": "ROU-42",
+  "priority": "P0",
+  "title": "A body that is made empty",
+  "upstream": "playwright tests/library/browsercontext-route.spec.ts RO-176, tests/page/page-request-continue.spec.ts RO-095"
+ },
+ {
+  "id": "ROU-43",
+  "priority": "P1",
+  "title": "A redirect to another site keeps the headers of the route",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-088, RO-089, RO-090, RO-094"
+ },
+ {
+  "id": "ROU-44",
+  "priority": "P1",
+  "title": "A redirect that keeps method and body",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-091"
+ },
+ {
+  "id": "ROU-45",
+  "priority": "P1",
+  "title": "Redirected requests report the headers of the route",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-085, RO-084"
+ },
+ {
+  "id": "ROU-46",
+  "priority": "P1",
+  "title": "What a style sheet loads",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-092, RO-076"
+ },
+ {
+  "id": "ROU-47",
+  "priority": "P1",
+  "title": "Files of a form are not touched",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-093"
+ },
+ {
+  "id": "ROU-48",
+  "priority": "P0",
+  "title": "An answer with a status, headers and a body",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-096, RO-097, RO-104"
+ },
+ {
+  "id": "ROU-49",
+  "priority": "P1",
+  "title": "A status without a name",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-098, RO-099"
+ },
+ {
+  "id": "ROU-50",
+  "priority": "P0",
+  "title": "An answer from a file",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-101, RO-103"
+ },
+ {
+  "id": "ROU-51",
+  "priority": "P1",
+  "title": "A picture that is text",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-102"
+ },
+ {
+  "id": "ROU-52",
+  "priority": "P1",
+  "title": "A route changes no header of its own",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-105, RO-106"
+ },
+ {
+  "id": "ROU-53",
+  "priority": "P0",
+  "title": "The cookies of an answer",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-111, RO-113, tests/library/browsercontext-route.spec.ts RO-169, RO-171"
+ },
+ {
+  "id": "ROU-54",
+  "priority": "P1",
+  "title": "A secure cookie needs a secure answer",
+  "upstream": "playwright tests/library/browsercontext-route.spec.ts RO-170"
+ },
+ {
+  "id": "ROU-55",
+  "priority": "P0",
+  "title": "An answer that is JSON",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-116"
+ },
+ {
+  "id": "ROU-56",
+  "priority": "P0",
+  "title": "The content of an answer with an error",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-118, RO-119"
+ },
+ {
+  "id": "ROU-57",
+  "priority": "P0",
+  "title": "Routes pass a request on, the last one first",
+  "upstream": "playwright tests/page/page-request-fallback.spec.ts RO-120, RO-121, RO-122"
+ },
+ {
+  "id": "ROU-58",
+  "priority": "P0",
+  "title": "What is decided goes to no other route",
+  "upstream": "playwright tests/page/page-request-fallback.spec.ts RO-123, RO-124, tests/library/browsercontext-route.spec.ts RO-179, RO-180"
+ },
+ {
+  "id": "ROU-59",
+  "priority": "P1",
+  "title": "A route that is asked once passes on once",
+  "upstream": "playwright tests/page/page-request-fallback.spec.ts RO-126"
+ },
+ {
+  "id": "ROU-60",
+  "priority": "P0",
+  "title": "The next route sees what changed",
+  "upstream": "playwright tests/page/page-request-fallback.spec.ts RO-127, RO-128, RO-129, RO-130, RO-131, RO-132, RO-133"
+ },
+ {
+  "id": "ROU-61",
+  "priority": "P0",
+  "title": "A changed address chooses the next route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-021, tests/library/browsercontext-route.spec.ts RO-178"
+ },
+ {
+  "id": "ROU-62",
+  "priority": "P0",
+  "title": "The routes of a page come before those of its context",
+  "upstream": "playwright tests/library/browsercontext-route.spec.ts RO-165, RO-167, RO-168, RO-177, RO-181, RO-182"
+ },
+ {
+  "id": "ROU-63",
+  "priority": "P0",
+  "title": "The first request of a popup has the routes of the context",
+  "upstream": "playwright tests/library/browsercontext-route.spec.ts RO-184"
+ },
+ {
+  "id": "ROU-64",
+  "priority": "P0",
+  "title": "Requests of a worker",
+  "upstream": "playwright tests/page/interception.spec.ts RO-157, RO-158, RO-159"
+ },
+ {
+  "id": "ROU-65",
+  "priority": "P1",
+  "title": "A worker of another site loads its scripts",
+  "upstream": "playwright tests/page/interception.spec.ts RO-162"
+ },
+ {
+  "id": "ROU-66",
+  "priority": "P1",
+  "title": "There is no cache while there is a route",
+  "upstream": "playwright tests/page/interception.spec.ts RO-163, tests/library/browsercontext-route.spec.ts RO-183"
+ },
+ {
+  "id": "ROU-67",
+  "priority": "P1",
+  "title": "A document in an iframe of another process",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-031, tests/page/interception.spec.ts RO-151"
+ },
+ {
+  "id": "ROU-68",
+  "priority": "P0",
+  "title": "A route that is taken away still decides what it has",
+  "upstream": "playwright tests/library/unroute-behavior.spec.ts RO-186, RO-192"
+ },
+ {
+  "id": "ROU-69",
+  "priority": "P0",
+  "title": "All routes go away, and those that run are waited for",
+  "upstream": "playwright tests/library/unroute-behavior.spec.ts RO-187, RO-188, RO-193, RO-194"
+ },
+ {
+  "id": "ROU-70",
+  "priority": "P0",
+  "title": "A page closes while a route decides",
+  "upstream": "playwright tests/library/unroute-behavior.spec.ts RO-190, RO-191, RO-196, RO-197, RO-198, RO-199"
+ },
+ {
+  "id": "ROU-71",
+  "priority": "P1",
+  "title": "The routes of a page ask about its icon nobody",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-148"
+ },
+ {
+  "id": "ROU-72",
+  "priority": "P1",
+  "title": "Requests of a page with a policy for its opener",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-074"
+ },
+ {
+  "id": "ROU-73",
+  "priority": "P0",
+  "title": "Requests of a service worker reach the routes of the context",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts and docs/src/service-workers-experimental-network-events-js.md"
+ },
+ {
+  "id": "ROU-74",
+  "priority": "P0",
+  "title": "A redirect to another site that the browser asks about first",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-042"
+ },
+ {
+  "id": "ROU-75",
+  "priority": "P1",
+  "title": "A request that was told of before there was a route",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-202"
+ },
+ {
+  "id": "ROU-76",
+  "priority": "P1",
+  "title": "A redirect takes a cookie away",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-082"
+ },
+ {
+  "id": "ROU-77",
+  "priority": "P1",
+  "title": "An answer for what is loaded ahead",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-115"
+ },
+ {
+  "id": "ROU-78",
+  "priority": "P0",
+  "title": "The body of a form with a file",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-147"
+ },
+ {
+  "id": "ROU-79",
+  "priority": "P1",
+  "title": "A body that is no text",
+  "upstream": "playwright tests/page/page-request-continue.spec.ts RO-072, tests/page/page-request-fallback.spec.ts RO-132"
+ },
+ {
+  "id": "ROU-80",
+  "priority": "P0",
+  "title": "A server with a certificate that nobody trusts",
+  "upstream": "playwright tests/library/browsercontext-route.spec.ts RO-172"
+ },
+ {
+  "id": "ROU-90",
+  "priority": "P2",
+  "title": "A URLPattern finds a request",
+  "upstream": "playwright tests/page/page-route.spec.ts RO-056, tests/library/browsercontext-route.spec.ts RO-185"
+ },
+ {
+  "id": "ROU-91",
+  "priority": "P2",
+  "title": "Requests that only WebKit gives to a route, or refuses to answer",
+  "upstream": "playwright tests/page/interception.spec.ts RO-164, tests/page/page-route.spec.ts RO-033"
+ },
+ {
+  "id": "ROU-92",
+  "priority": "P1",
+  "title": "All routes go away without a wait for those that run",
+  "upstream": "playwright tests/library/unroute-behavior.spec.ts RO-189, RO-195"
+ },
+ {
+  "id": "ROU-93",
+  "priority": "P1",
+  "title": "The last route goes away while it decides",
+  "upstream": "playwright tests/library/unroute-behavior.spec.ts RO-200, RO-201"
+ },
+ {
+  "id": "ROU-94",
+  "priority": "P1",
+  "title": "A handler throws and still passes the request on",
+  "upstream": "playwright tests/page/page-request-fallback.spec.ts RO-125"
+ }
+]

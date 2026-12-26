@@ -1,0 +1,601 @@
+=== HAR-01 P0 A recording answers by address and method, and its redirects are followed
+# playwright tests/library/browsercontext-har.spec.ts HA-068, HA-069, HA-078 (Apache-2.0)
+replay page har-fulfill.har
+goto http://no.playwright/
+want "foo" window.value
+want-on body "rgb(255, 0, 0)" e => getComputedStyle(e).backgroundColor
+
+=== HAR-02 P0 A recording answers all pages of a context
+# playwright tests/library/browsercontext-har.spec.ts HA-068 (Apache-2.0)
+replay context har-fulfill.har
+goto http://no.playwright/
+want "foo" window.value
+want-on body "rgb(255, 0, 0)" e => getComputedStyle(e).backgroundColor
+new-page
+goto http://no.playwright/
+want "foo" window.value
+
+=== HAR-03 P0 What is not in the recording fails, or goes on
+# playwright tests/library/browsercontext-har.spec.ts HA-070, HA-071 (Apache-2.0)
+replay context har-fulfill.har
+fails any goto /empty.html
+replay context har-fulfill.har fallback
+fails any goto /empty.html
+unroute-all context
+replay context har-fulfill.har fallback
+goto /one-style.html
+want-on body "rgb(255, 192, 203)" e => getComputedStyle(e).backgroundColor
+
+=== HAR-04 P1 A recording without entries answers nothing
+# playwright tests/library/browsercontext-har.spec.ts HA-072 (Apache-2.0)
+file empty.har {"log": {}}
+replay context empty.har fallback
+goto /one-style.html
+want-on body "rgb(255, 192, 203)" e => getComputedStyle(e).backgroundColor
+
+=== HAR-05 P0 A pattern keeps the other requests away from the recording
+# playwright tests/library/browsercontext-har.spec.ts HA-073, HA-074, HA-075 (Apache-2.0)
+repeat how=page,context <<
+  replay {how} har-fulfill.har url=**/*.js
+  mock context http://no.playwright/ fulfill {"type": "text/html", "body": "<script src='./script.js'></script><div>hello</div>"}
+  goto http://no.playwright/
+  want "foo" window.value
+  want-on body "rgba(0, 0, 0, 0)" e => getComputedStyle(e).backgroundColor
+  unroute-all page
+  unroute-all context
+>>
+
+=== HAR-06 P1 A regular expression chooses the requests
+# playwright tests/library/browsercontext-har.spec.ts HA-077 (Apache-2.0)
+replay context har-fulfill.har url="regex:/.*(\\.js|.*\\.css|no.playwright\\/)$/"
+goto http://no.playwright/
+want "foo" window.value
+want-on body "rgb(255, 0, 0)" e => getComputedStyle(e).backgroundColor
+
+=== HAR-07 P1 A route before the recording can change the address
+# playwright tests/library/browsercontext-har.spec.ts HA-076 (Apache-2.0)
+replay context har-fulfill.har url=**/*.js
+mock context http://no.playwright/my-script.js fallback {"url": "http://no.playwright/script2.js"}
+mock context http://test.example/ fulfill {"type": "text/html", "body": "<script src='http://no.playwright/my-script.js'></script><div>hello</div>"}
+goto http://test.example/
+want "foo" window.value
+
+=== HAR-08 P0 A page moves to where a recorded redirect ends
+# playwright tests/library/browsercontext-har.spec.ts HA-079 (Apache-2.0)
+replay context har-redirect.har
+goto https://theverge.com/ status=200 at=https://www.theverge.com/
+url https://www.theverge.com/
+want "https://www.theverge.com/" location.href
+
+=== HAR-09 P1 A click follows a recorded redirect
+# playwright tests/library/browsercontext-har.spec.ts HA-080 (Apache-2.0)
+replay context har-redirect.har url=regex:/.*theverge.*/
+goto /empty.html
+content <a href="https://theverge.com/">click me</a>
+click 'text=click me'
+wait-url https://www.theverge.com/
+want "https://www.theverge.com/" location.href
+
+=== HAR-10 P1 Back, forward and reload find the end of a recorded redirect
+# playwright tests/library/browsercontext-har.spec.ts HA-081, HA-082, HA-083 (Apache-2.0)
+options history
+replay context har-redirect.har url=regex:/.*theverge.*/
+goto https://theverge.com/
+reload at=https://www.theverge.com/
+want "https://www.theverge.com/" location.href
+goto /empty.html
+back at=https://www.theverge.com/
+want "https://www.theverge.com/" location.href
+forward
+url {PREFIX}/empty.html
+goto https://theverge.com/
+back
+url {PREFIX}/empty.html
+forward at=https://www.theverge.com/
+want "https://www.theverge.com/" location.href
+
+=== HAR-11 P1 A content can be in a file beside the recording
+# playwright tests/library/browsercontext-har.spec.ts HA-084 (Apache-2.0)
+replay context har-sha1.har
+goto http://no.playwright/
+has-content "<html><head></head><body>Hello, world</body></html>"
+
+=== HAR-12 P1 Removing the routes stops a recording
+# playwright tests/library/browsercontext-har.spec.ts HA-098, HA-099 (Apache-2.0)
+repeat who=page,context <<
+  replay {who} har-fulfill.har
+  fails any goto /empty.html
+  unroute-all {who}
+  goto /empty.html status=200
+>>
+
+=== HAR-13 P1 The entry with the most equal headers answers
+# playwright tests/library/browsercontext-har.spec.ts HA-090 (Apache-2.0)
+file made.har <<
+  {"log": {"entries": [
+    {"request": {"method": "GET", "url": "{PREFIX}/api", "headers": [{"name": "foo", "value": "x"}, {"name": "baz", "value": "1"}]},
+     "response": {"status": 200, "headers": [], "content": {"text": "one"}}},
+    {"request": {"method": "GET", "url": "{PREFIX}/api", "headers": [{"name": "foo", "value": "x"}, {"name": "baz", "value": "2"}]},
+     "response": {"status": 200, "headers": [], "content": {"text": "dHdv", "encoding": "base64"}}}
+  ]}}
+>>
+goto /empty.html
+replay page made.har
+want ["one", "two", "one"] <<
+  Promise.all(['1', '2', '3'].map(baz => fetch('/api', { headers: { foo: 'x', baz } }).then(r => r.text())))
+>>
+
+=== HAR-14 P1 A request without an answer in the recording gets none
+# playwright tests/library/browsercontext-har.spec.ts HA-100 (Apache-2.0)
+file made.har <<
+  {"log": {"entries": [{"request": {"method": "GET", "url": "{PREFIX}/x", "headers": []},
+    "response": {"status": -1, "headers": [], "content": {}}}]}}
+>>
+goto /empty.html
+replay page made.har
+want "open" <<
+  Promise.race([fetch('/x').then(() => 'answered', () => 'failed'), new Promise(f => setTimeout(() => f('open'), 300))])
+>>
+goto about:blank
+
+=== HAR-15 P1 Recorded redirects that go round in a circle fail
+# playwright server/harBackend.ts, no test (Apache-2.0)
+file made.har <<
+  {"log": {"entries": [
+    {"request": {"method": "GET", "url": "{PREFIX}/a", "headers": []},
+     "response": {"status": 302, "headers": [{"name": "Location", "value": "/b"}], "content": {}}},
+    {"request": {"method": "GET", "url": "{PREFIX}/b", "headers": []},
+     "response": {"status": 302, "headers": [{"name": "location", "value": "/a"}], "content": {}}}
+  ]}}
+>>
+goto /empty.html
+replay page made.har
+want "failed" fetch('/a').then(() => 'answered', () => 'failed')
+
+=== HAR-16 P1 Cookies of a recording are set
+# playwright tests/library/browsercontext-har.spec.ts HA-093, HA-094 (Apache-2.0)
+file made.har <<
+  {"log": {"entries": [{"request": {"method": "GET", "url": "{PREFIX}/empty.html", "headers": []},
+    "response": {"status": 200, "headers": [{"name": "set-cookie", "value": "first=foo"}, {"name": "Set-Cookie", "value": "second=bar"},
+      {"name": "content-type", "value": "text/html"}], "content": {"text": "ok"}}}]}}
+>>
+replay page made.har
+goto /empty.html
+want "first=foo; second=bar" document.cookie.split('; ').sort().join('; ')
+
+=== HAR-20 P0 A recording has the browser, the pages and the requests
+# playwright tests/library/har.spec.ts HA-001, HA-002, HA-003, HA-005, HA-007, HA-030, HA-031, HA-041, HA-062 (Apache-2.0)
+record page a.har
+goto /title.html
+new-page
+goto /empty.html
+close page
+recorded page
+har a.har <<
+  {"version": "1.2", "creator": {"name": "regex:."}, "browser": {"name": "regex:.", "version": "regex:^\\d+"},
+   "pages": [{"id": "regex:.", "title": "Woof-Woof", "startedDateTime": "regex:^20\\d\\d-.*Z$", "pageTimings": {"onContentLoad": "above:0", "onLoad": "above:0"}},
+             {"title": ""}],
+   "entries": [{}, {}]}
+>>
+entry a.har /title.html <<
+  {"pageref": "regex:.", "startedDateTime": "regex:^20\\d\\d-.*Z$", "time": "above:0", "timings": {"receive": "above:0"},
+   "serverIPAddress": "regex:^(127\\.0\\.0\\.1|\\[?::1\\]?)$", "_serverPort": {PORT}, "_resourceType": "document",
+   "request": {"method": "GET", "httpVersion": "HTTP/1.1", "bodySize": 0, "headers": {"some": [{"name": "regex:^user-agent$"}]}},
+   "response": {"status": 200, "statusText": "OK", "httpVersion": "HTTP/1.1", "headers": {"some": [{"name": "regex:^content-type$", "value": "regex:text/html"}]}}}
+>>
+
+=== HAR-21 P0 Redirects, and the parts of an address
+# playwright tests/library/har.spec.ts HA-008, HA-009, HA-043 (Apache-2.0)
+redirect /foo.html /har.html?name=value&n=a%20b
+record page a.har
+goto /foo.html
+recorded page
+har a.har {"entries": [{}, {}, {}]}
+entry a.har /foo.html {"_serverPort": {PORT}, "response": {"status": 302, "redirectURL": "{PREFIX}/har.html?name=value&n=a%20b", "content": {"text": null}}}
+entry a.har /har.html?name=value&n=a%20b <<
+  {"_serverPort": {PORT}, "request": {"queryString": [{"name": "name", "value": "value"}, {"name": "n", "value": "a b"}]}}
+>>
+
+=== HAR-22 P0 The body of a request
+# playwright tests/library/har.spec.ts HA-010, HA-011, HA-012, HA-036, HA-037 (Apache-2.0)
+record page a.har
+goto /empty.html
+eval fetch('/text', { method: 'POST', body: 'Hello' }).then(r => r.text())
+eval fetch('/bytes', { method: 'POST', body: new Uint8Array(Array.from(Array(16).keys())) }).then(r => r.text())
+eval fetch('/none', { method: 'POST', body: '' }).then(r => r.text())
+content <form method=POST action=/form><input name=foo value=bar><input type=number name=baz value=123><input type=submit></form>
+click input[type=submit]
+wait-url **/form
+recorded page
+entry a.har /text {"request": {"bodySize": 5, "postData": {"mimeType": "text/plain;charset=UTF-8", "params": [], "text": "Hello"}}}
+saltimbanque entry a.har /bytes {"request": {"bodySize": 16, "postData": {"mimeType": "application/octet-stream", "params": [], "text": "AAECAwQFBgcICQoLDA0ODw==", "encoding": "base64"}}}
+playwright entry a.har /bytes {"request": {"bodySize": 16, "postData": {"mimeType": "application/octet-stream", "params": [], "text": ""}}}
+entry a.har /none {"request": {"bodySize": 0}}
+entry a.har /form <<
+  {"request": {"postData": {"mimeType": "application/x-www-form-urlencoded", "text": "foo=bar&baz=123",
+    "params": [{"name": "foo", "value": "bar"}, {"name": "baz", "value": "123"}]}}}
+>>
+
+=== HAR-23 P1 The cookies of requests and answers
+# playwright tests/library/har.spec.ts HA-013, HA-014, HA-015, HA-016, HA-017, HA-018 (Apache-2.0)
+record page a.har
+add-cookies [{"name": "name1", "value": "\"value1\"", "url": "{PREFIX}"}, {"name": "name2", "value": "val=ue2", "url": "{PREFIX}"}, {"name": "name3", "value": "val,ue3", "url": "{PREFIX}"}]
+goto /empty.html
+route /1 "Set-Cookie: a=1; HttpOnly"
+route /2 "Set-Cookie: b=\"2\""
+route /3 "Set-Cookie: token; HttpOnly"
+route /4 "Set-Cookie: c=3; path=/; httponly; secure; samesite=Lax"
+route /5 "Set-Cookie: d=4;Expires=Sat Sep 14 01:02:27 CET 2024"
+route /6 "Set-Cookie: e=val, ue; Path=/; Domain=example.com; Expires=Tue, 01 Jan 2030 00:00:00 GMT"
+repeat n=1,2,3,4,5,6 <<
+  goto /{n}
+>>
+recorded page
+entry a.har /1 {"response": {"cookies": [{"name": "a", "value": "1", "httpOnly": true, "path": null, "secure": null}]}}
+entry a.har /2 {"response": {"cookies": [{"name": "b", "value": "\"2\""}]}}
+entry a.har /3 {"response": {"cookies": [{"name": "", "value": "token", "httpOnly": true}]}}
+entry a.har /4 {"response": {"cookies": [{"name": "c", "value": "3", "path": "/", "httpOnly": true, "secure": true, "sameSite": "Lax"}]}}
+entry a.har /5 {"response": {"cookies": [{"name": "d", "value": "4", "expires": null}]}}
+entry a.har /6 {"response": {"cookies": [{"name": "e", "value": "val, ue", "domain": "example.com", "expires": "2030-01-01T00:00:00.000Z"}]}}
+entry a.har /empty.html <<
+  {"request": {"cookies": [{"name": "name1", "value": "\"value1\""}, {"name": "name2", "value": "val=ue2"}, {"name": "name3", "value": "val,ue3"}]}}
+>>
+
+=== HAR-24 P1 What a route has changed, and requests that failed
+# playwright tests/library/har.spec.ts HA-020, HA-033, HA-034, HA-035, HA-044 (Apache-2.0)
+route /gone destroy
+record page a.har
+mock page **/foo fallback {"url": "{PREFIX}/echo", "method": "POST", "add": {"content-type": "text/plain", "cookie": "foo=bar", "custom": "value"}, "body": "Hi!"}
+goto /foo
+mock page **/bar fallback {"url": "{PREFIX}/gone", "method": "POST", "add": {"content-type": "text/plain", "cookie": "foo=bar", "custom": "value"}, "body": "Hi!"}
+fails navigation goto /bar
+recorded page
+repeat to=/echo,/gone <<
+  entry a.har {to} <<<
+    {"request": {"method": "POST", "headers": {"some": [{"name": "regex:^custom$", "value": "value"}]}, "cookies": [],
+      "postData": {"mimeType": "text/plain", "params": [], "text": "Hi!"}}}
+  >>>
+>>
+entry a.har /gone {"response": {"status": -1, "_failureText": "regex:.", "_transferSize": -1}}
+
+=== HAR-25 P0 The contents of a page, with their sizes
+# playwright tests/library/har.spec.ts HA-021, HA-028, HA-029, HA-032, HA-038, HA-113 (Apache-2.0)
+route /packed.json encoding=gzip "Content-Type: application/json" <<
+["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+>>
+record page a.har
+goto /har.html
+eval fetch('/pptr.png').then(r => r.arrayBuffer())
+eval fetch('/packed.json').then(r => r.text())
+eval fetch('/empty.html').then(r => r.text())
+recorded page
+entry a.har /har.html <<
+  {"request": {"headersSize": "above:99"}, "response": {"headersSize": "above:99", "bodySize": 96, "_transferSize": "above:195",
+    "content": {"encoding": null, "mimeType": "text/html; charset=utf-8", "text": "regex:HAR Page", "size": 96, "compression": 0}}}
+>>
+entry a.har /one-style.css {"response": {"content": {"encoding": null, "mimeType": "text/css; charset=utf-8", "text": "regex:pink", "size": "above:36", "compression": 0}}}
+entry a.har /pptr.png {"response": {"_transferSize": "above:6000", "content": {"encoding": "base64", "mimeType": "image/png", "text": "regex:^iVBOR", "size": "above:5999", "compression": 0}}}
+entry a.har /packed.json {"response": {"content": {"text": "regex:^\\[", "compression": "above:50"}}}
+entry a.har /empty.html {"response": {"bodySize": 0, "content": {"size": 0, "text": ""}}}
+
+=== HAR-26 P0 An archive has the contents in files
+# playwright tests/library/har.spec.ts HA-022, HA-025 (Apache-2.0)
+record page a.har.zip
+goto /har.html
+eval fetch('/pptr.png').then(r => r.arrayBuffer())
+recorded page
+entry a.har.zip /har.html {"response": {"content": {"text": null, "encoding": null, "_file": "75841480e2606c03389077304342fac2c58ccb1b.html", "size": 96, "compression": 0}}}
+entry a.har.zip /one-style.css {"response": {"content": {"text": null, "_file": "79f739d7bc88e80f55b9891a22bf13a2b4e18adb.css"}}}
+entry a.har.zip /pptr.png {"response": {"content": {"text": null, "encoding": null, "_file": "a4c3a18f0bb83f5d9fe7ce561e065c36205762fa.png"}}}
+
+=== HAR-27 P1 A recording without contents
+# playwright tests/library/har.spec.ts HA-023, HA-024 (Apache-2.0)
+record page a.har bodies=omit
+goto /har.html
+recorded page
+entry a.har /har.html {"response": {"status": 200, "content": {"text": null, "_file": null, "mimeType": "text/html; charset=utf-8"}}}
+
+=== HAR-28 P0 A pattern chooses what is recorded
+# playwright tests/library/har.spec.ts HA-026, HA-027, HA-060 (Apache-2.0)
+record page a.har url=**/*.css minimal
+goto /har.html
+recorded page
+har a.har {"entries": [{"request": {"url": "{PREFIX}/one-style.css", "bodySize": -1}}]}
+record page b.har url=regex:/HAR.X?HTML/i
+goto /har.html
+recorded page
+har b.har {"entries": [{"request": {"url": "{PREFIX}/har.html"}}]}
+
+=== HAR-29 P1 The requests of a popup name its page
+# playwright tests/library/har.spec.ts HA-039, HA-040 (Apache-2.0)
+record page a.har
+goto /empty.html
+content <a target=_blank rel=noopener href="/one-style.html">yo</a>
+popup click a
+wait-load load
+cookies []
+recorded page
+har a.har {"pages": [{}, {}], "entries": [{}, {}, {}]}
+entry a.har /one-style.html {"response": {"status": 200}}
+entry a.har /one-style.css {"response": {"status": 200}}
+
+=== HAR-30 P1 The certificate of the server
+# playwright tests/library/har.spec.ts HA-019, HA-042 (Apache-2.0)
+options insecure
+record page a.har
+goto {HTTPS}/empty.html
+recorded page
+entry a.har {HTTPS}/empty.html {"_securityDetails": {"protocol": "TLS 1.3", "validFrom": "above:0", "validTo": "above:0"}}
+
+=== HAR-31 P1 Requests of the client of a page
+# playwright tests/library/har.spec.ts HA-050, HA-061 (Apache-2.0)
+record page a.har
+goto /empty.html
+fetch GET /simple.json
+recorded page
+saltimbanque har a.har {"entries": [{"_apiRequest": null}, {"_apiRequest": true, "request": {"url": "{PREFIX}/simple.json"}}]}
+playwright har a.har {"entries": [{"request": {"url": "{PREFIX}/empty.html"}}]}
+record api b.har
+fetch POST /simple.json {"json": {"foo": "bar"}, "headers": {"cookie": "a=b; c=d"}}
+recorded api
+entry b.har /simple.json <<
+  {"time": "above:0", "timings": {"wait": "above:-1", "receive": "above:-1"}, "serverIPAddress": "regex:.", "_serverPort": {PORT},
+   "request": {"method": "POST", "httpVersion": "HTTP/1.1", "bodySize": 13, "cookies": [{"name": "a", "value": "b"}, {"name": "c", "value": "d"}],
+     "headers": {"some": [{"name": "regex:^user-agent$"}, {"name": "regex:^content-type$", "value": "application/json"}, {"name": "regex:^content-length$", "value": "13"}]}},
+   "response": {"status": 200, "headers": {"some": [{"name": "regex:^content-type$", "value": "regex:application/json"}]},
+     "bodySize": 15, "content": {"size": 15, "text": "{\"foo\": \"bar\"}\n"}}}
+>>
+
+=== HAR-32 P1 Requests of a client without a browser
+# playwright tests/library/har.spec.ts HA-051, HA-052, HA-053, HA-054, HA-063, HA-064, HA-065 (Apache-2.0)
+route /set "Set-Cookie: name=value; Expires=Tue, 01 Jan 2030 00:00:00 GMT" body=hello
+redirect /old /simple.json
+client {}
+record api a.har.zip bodies=attach
+fetch GET /simple.json {"headers": {"cookie": "nameless; token=abc=xyz"}}
+fetch GET /set
+fetch POST /old {"body": "{\"a\":1}", "headers": {"Content-Type": "application/json"}}
+recorded api
+har a.har.zip {"entries": [{}, {}, {}, {}]}
+entry a.har.zip /simple.json {"request": {"cookies": [{"name": "", "value": "nameless"}, {"name": "token", "value": "abc=xyz"}]}, "response": {"content": {"_file": "regex:\\.json$"}}}
+entry a.har.zip /set {"response": {"cookies": [{"name": "name", "expires": "2030-01-01T00:00:00.000Z"}]}}
+entry a.har.zip /old {"request": {"postData": {"mimeType": "application/json"}}, "response": {"status": 302, "bodySize": -1, "content": {"size": -1}}}
+record api b.har minimal
+fetch POST /simple.json {"json": {"foo": "bar"}, "headers": {"cookie": "a=b; c=d"}}
+recorded api
+har b.har <<
+  {"entries": [{"timings": {"receive": -1, "send": -1, "wait": -1}, "serverIPAddress": null, "_serverPort": null,
+    "request": {"cookies": [], "bodySize": -1}, "response": {"bodySize": -1}}]}
+>>
+
+=== HAR-33 P1 A recording does not wait for what never ends
+# playwright tests/library/har.spec.ts HA-055, HA-056 (Apache-2.0)
+route /one-style.css "Content-Type: text/css" "Cache-Control: public, max-age=10031518" body="body { background: red }"
+route /slow.txt endless body="[1," "Content-Type: application/json"
+record page a.har
+goto /har.html
+goto /har.html
+eval <<
+  () => new Promise(done => {
+    const x = new XMLHttpRequest();
+    x.open('GET', '/slow.txt');
+    x.onprogress = done;
+    x.send();
+  }).then(() => 1)
+>>
+recorded page
+har a.har {"entries": [{}, {}, {}, {}, {}]}
+entry a.har /slow.txt {"response": {"status": 200}}
+
+=== HAR-34 P2 The type of each request
+# playwright tests/library/har.spec.ts HA-059 (Apache-2.0)
+route /types.html "Content-Type: text/html" <<
+  <link rel=stylesheet href=/a.css><script src=/a.js></script><img src=/pptr.png>text
+>>
+route /a.css "Content-Type: text/css" body="@font-face { font-family: iconfont; src: url('/webfont/iconfont.woff2') format('woff2'); } body { font-family: iconfont; }"
+route /a.js "Content-Type: text/javascript" body="window.loaded = true"
+record page a.har
+goto /types.html
+eval document.fonts.load('10px iconfont').then(() => 1)
+eval fetch('/fetched').then(r => r.text())
+eval <<
+  () => new Promise(done => {
+    const x = new XMLHttpRequest();
+    x.open('GET', '/xhr');
+    x.onloadend = () => done(1);
+    x.send();
+  })
+>>
+recorded page
+entry a.har /types.html {"_resourceType": "document"}
+entry a.har /a.css {"_resourceType": "stylesheet"}
+entry a.har /a.js {"_resourceType": "script"}
+entry a.har /pptr.png {"_resourceType": "image"}
+entry a.har /webfont/iconfont.woff2 {"_resourceType": "font"}
+entry a.har /fetched {"_resourceType": "fetch"}
+entry a.har /xhr {"_resourceType": "xhr"}
+
+=== HAR-40 P0 A recording answers what it has recorded
+# playwright tests/library/browsercontext-har.spec.ts HA-085, HA-086, HA-087, HA-091, HA-095, HA-096, HA-097 (Apache-2.0)
+repeat file=a.har.ZIP/minimal,b.har/bodies=attach,c.har/minimal,d.har/bodies=embed <<
+  record page {file.0} {file.1}
+  goto /one-style.html
+  fresh
+  replay page {file.0}
+  goto /one-style.html
+  want "hello, world!" document.body.textContent.trim()
+  want-on body "rgb(255, 192, 203)" e => getComputedStyle(e).backgroundColor
+  fails any goto /title.html
+  fresh
+>>
+
+=== HAR-41 P0 A body chooses the entry
+# playwright tests/library/browsercontext-har.spec.ts HA-088 (Apache-2.0)
+record page a.zip minimal
+goto /empty.html
+want ["1", "2", "3"] <<
+  (async () => {
+    const got = [];
+    for (const body of ['1', '2', '3'])
+      got.push((await (await fetch('/echo', { method: 'POST', body })).json()).body);
+    return got;
+  })()
+>>
+fresh
+replay context a.zip
+goto /empty.html
+want ["3", "1", "2", "failed"] <<
+  Promise.all(['3', '1', '2', '4'].map(body => fetch('/echo', { method: 'POST', body }).then(async r => (await r.json()).body, () => 'failed')))
+>>
+
+=== HAR-42 P1 A recording has the changes of the routes
+# playwright tests/library/browsercontext-har.spec.ts HA-089 (Apache-2.0)
+record page a.zip minimal
+goto /empty.html
+mock page **/redir fallback {"url": "{PREFIX}/echo", "body": "11"}
+want "11" fetch('/redir', { method: 'POST', body: '1' }).then(r => r.json()).then(r => r.body)
+fresh
+replay context a.zip
+goto /empty.html
+want "11" fetch('/echo', { method: 'POST', body: '11' }).then(r => r.json()).then(r => r.body)
+
+=== HAR-43 P1 The boundary of a form does not count
+# playwright tests/library/browsercontext-har.spec.ts HA-092 (Apache-2.0)
+route /files.html "Content-Type: text/html" <<
+  <form action=/form.html enctype=multipart/form-data method=POST><input name=a value=1><input type=file name=f><button>Upload</button></form>
+>>
+route /form.html "Content-Type: text/html" body=<div>done</div>
+record page a.zip minimal
+goto /files.html
+click button
+expect div text done
+fresh
+replay page a.zip
+goto /files.html
+click button
+expect div text done
+requests /form.html 1
+
+=== HAR-44 P1 A recording has all cookies that an answer sets
+# playwright tests/library/browsercontext-har.spec.ts HA-093, HA-094 (Apache-2.0)
+route /set "Set-Cookie: first=foo\nsecond=bar" "Content-Type: text/html" body=ok
+record page a.zip minimal
+goto /set
+want "first=foo; second=bar" document.cookie.split('; ').sort().join('; ')
+fresh
+replay page a.zip
+goto /set
+want "first=foo; second=bar" document.cookie.split('; ').sort().join('; ')
+
+=== HAR-45 P1 A request that failed fails again
+# playwright tests/library/browsercontext-har.spec.ts HA-100 (Apache-2.0)
+route /x destroy
+record page a.har minimal
+goto /empty.html
+want "failed" fetch('/x').then(() => 'answered', () => 'failed')
+fresh
+route /x body=text
+replay page a.har
+goto /empty.html
+saltimbanque want "failed" fetch('/x').then(() => 'answered', () => 'failed')
+playwright want "open" <<
+  Promise.race([fetch('/x').then(() => 'answered', () => 'failed'), new Promise(f => setTimeout(() => f('open'), 300))])
+>>
+goto about:blank
+
+=== HAR-50 P0 A WebSocket has one entry, with its handshake and its messages
+# playwright tests/library/har-websocket.spec.ts HA-101, HA-102, HA-103 (Apache-2.0)
+record page a.har
+goto /sockets.html
+eval open('/ws', 'chat.v1')
+soon ["open", "incoming"] log
+eval ws.send('outgoing')
+soon 3 log.length
+eval ws.send(new Uint8Array([1, 2, 255]))
+soon 4 log.length
+eval ws.send('long 70000')
+soon 5 log.length
+eval ws.close()
+soon "close 1005  true" log.at(-1)
+recorded page
+har a.har {"entries": [{}, {"_resourceType": "websocket", "pageref": "regex:."}]}
+entry a.har ws://{HOST}/ws <<
+  {"time": "above:0", "startedDateTime": "regex:^20", "request": {"method": "GET", "headersSize": "above:100", "bodySize": "regex:.*",
+     "headers": {"some": [{"name": "regex:^upgrade$", "value": "websocket"}, {"name": "regex:^connection$"}, {"name": "regex:^sec-websocket-key$"}, {"name": "regex:^sec-websocket-version$"}]}},
+   "response": {"status": 101, "statusText": "Switching Protocols", "headersSize": "above:100", "_transferSize": "above:70140",
+     "headers": {"some": [{"name": "regex:^upgrade$", "value": "websocket"}, {"name": "regex:^sec-websocket-accept$"}, {"name": "regex:^sec-websocket-protocol$", "value": "chat.v1"}]}}}
+>>
+messages a.har ws://{HOST}/ws <<
+  [{"type": "receive", "opcode": 1, "data": "incoming", "time": "above:1700000000000"},
+   {"type": "send", "opcode": 1, "data": "outgoing", "time": "above:1700000000000"},
+   {"type": "receive", "opcode": 1, "data": "outgoing"},
+   {"type": "send", "opcode": 2, "data": "AQL/"},
+   {"type": "receive", "opcode": 2, "data": "AQL/"},
+   {"type": "send", "opcode": 1, "data": "long 70000"},
+   {"type": "receive", "opcode": 1, "data": "regex:^x{999}"}]
+>>
+
+=== HAR-51 P1 The messages of a WebSocket that is still open are in a file of their own
+# playwright tests/library/har-websocket.spec.ts HA-104, HA-105 (Apache-2.0)
+record page a.zip bodies=attach
+goto /sockets.html
+eval open('/ws')
+soon ["open", "incoming"] log
+eval ws.send('outgoing')
+soon ["open", "incoming", "outgoing"] log
+recorded page
+entry a.zip ws://{HOST}/ws {"_webSocketMessages": null, "response": {"status": 101, "content": {"_file": "regex:."}}}
+messages a.zip ws://{HOST}/ws [{"type": "receive", "data": "incoming"}, {"type": "send", "data": "outgoing"}, {"type": "receive", "data": "outgoing"}]
+want 1 ws.readyState
+
+=== HAR-52 P1 A recording without contents has none of the messages
+# playwright tests/library/har-websocket.spec.ts HA-106 (Apache-2.0)
+record page a.har bodies=omit
+goto /sockets.html
+eval open('/ws')
+soon ["open", "incoming"] log
+eval ws.close()
+soon 3 log.length
+recorded page
+entry a.har ws://{HOST}/ws {"_webSocketMessages": null, "time": "above:-1", "response": {"status": 101, "_transferSize": "above:100", "content": {"_file": null}}}
+
+=== HAR-53 P1 A WebSocket that fails has a reason
+# playwright tests/library/har-websocket.spec.ts HA-107, HA-108 (Apache-2.0)
+route /refused status=403
+record page a.har
+goto /sockets.html
+eval open('ws://localhost:{CLOSED}/')
+soon ["error", "close 1006  false"] log
+eval open('/refused')
+soon ["error", "close 1006  false"] log
+recorded page
+entry a.har ws://localhost:{CLOSED}/ {"_resourceType": "websocket", "response": {"status": -1, "_failureText": "regex:ERR_CONNECTION_REFUSED"}}
+entry a.har ws://{HOST}/refused {"response": {"_failureText": "regex:Unexpected response code: 403"}}
+
+=== HAR-54 P1 A recording has what goes over the network beside a route
+# playwright tests/library/har-websocket.spec.ts HA-109, HA-110, HA-111 (Apache-2.0)
+mock-socket page **/mock name="x" messages page {"*": "page pong"}
+mock-socket page **/ws?quiet name="y" <<
+  connect
+  messages page {"*": "server changed"}
+  messages server {"*": "page seen"}
+>>
+record page a.har
+goto /sockets.html
+eval void (open('/mock'), ws.onopen = () => ws.send('ping'))
+soon ["open", "pong"] log
+eval void (open('/ws?quiet'), ws.onopen = () => ws.send('hello'))
+soon ["open", "seen"] log
+recorded page
+har a.har {"entries": [{}, {}]}
+messages a.har ws://{HOST}/ws?quiet [{"type": "send", "data": "changed"}, {"type": "receive", "data": "changed"}]
+
+=== HAR-55 P1 A small recording has the messages, without their times
+# saltimbanque, measured on Playwright 1.66.1
+record page a.har minimal
+goto /sockets.html
+eval open('/ws')
+soon ["open", "incoming"] log
+recorded page
+entry a.har ws://{HOST}/ws {"time": -1}
+messages a.har ws://{HOST}/ws [{"type": "receive", "data": "incoming", "time": -1}]

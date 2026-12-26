@@ -9,9 +9,11 @@
 //   covered    another element would get the click
 //   detached   the held element left the page: look it up again
 //   unmet      an expectation does not hold yet
+//   overlaid   one of the overlays of the query is visible: nothing was done
 //   failed     final: a wrong selector or the wrong kind of element
-(injected, relay) => {
+(injected, relay, page) => {
   'use strict';
+  const { mobile } = page;
   const { builtins, getAriaRole, getElementAccessibleNameText, isElementVisible, normalizeWhiteSpace } = injected.utils;
   const { document, window } = injected;
   const now = () => builtins.performance.now();
@@ -35,6 +37,7 @@
   const textContent = getter(Node.prototype, 'textContent');
   const rootOf = method(Node.prototype, 'getRootNode');
   const localName = getter(Element.prototype, 'localName');
+  const classList = getter(Element.prototype, 'classList');
   const attributes = getter(Element.prototype, 'attributes');
   const assignedSlot = getter(Element.prototype, 'assignedSlot');
   const clientLeft = getter(Element.prototype, 'clientLeft');
@@ -167,17 +170,17 @@
   });
 
   // ------------------------------------------------------------------- polling
-  // In a sandbox without scripts setTimeout never calls us, but a task does run.
-  const setTimer = window.matchMedia('(scripting: none)').matches
-    ? (fn, ms) => window.scheduler.postTask(fn, { delay: ms })
-    : builtins.setTimeout;
-  const sleep = ms => new Promise(done => setTimer(done, ms));
+  // Where the scripts of the page are off, timers never fire, but the end of a signal does.
+  const after = window.matchMedia('(scripting: none)').matches
+    ? (ms, fn) => { AbortSignal.timeout(ms).onabort = () => fn(); }
+    : (ms, fn) => builtins.setTimeout(fn, ms);
+  const sleep = ms => new Promise(done => after(ms, done));
   // Animation frames stop in hidden and throttled frames, so a timer races them.
   // document.timeline goes on without a picture, so it does not tell frames apart.
   let drawn = 0; // the time of the last frame
   const frame = maxMs => new Promise(done => {
     builtins.requestAnimationFrame(time => done(drawn = time));
-    setTimer(done, maxMs);
+    after(maxMs, done);
   });
   // The pause grows with the cost of a look, so polling uses at most a sixth of
   // the main thread of a heavy page.
@@ -203,11 +206,12 @@
     }
   }
 
-  async function repeat({ budgetMs, yield: yields }, state, step) {
+  async function repeat({ budgetMs, yield: yields, overlays }, state, step) {
     const deadline = now() + budgetMs;
+    const watched = (overlays || []).map(({ id, selector, wait }) => ({ id, wait, parsed: injected.parseSelector(selector) }));
     for (;;) {
       const began = now();
-      const look = await step();
+      const look = watched.length && lookAtOverlays(watched) || await step();
       state.result = look.result;
       if (look.done || state.stopped || yields && look.blocked)
         return look.result;
@@ -224,6 +228,15 @@
     }
   }
 
+  // One that is on its way out counts last: another one may have to be closed first.
+  function lookAtOverlays(watched) {
+    const visible = watched.filter(({ parsed }) => injected.querySelectorAll(parsed, document).some(el => isElementVisible(el)));
+    if (!visible.length)
+      return null;
+    const { id, wait } = visible.find(({ wait }) => !wait) || visible[0];
+    return { done: !wait, result: { status: 'overlaid', id }, blocked: true };
+  }
+
   // Go gave up on a call: nothing may change in the page after that. The answer is
   // what the last look has found.
   function abort(call) {
@@ -238,6 +251,19 @@
   const done = result => ({ done: true, result });
 
   // ----------------------------------------------------------------- resolving
+  // The text that a person reads together with that of the element, if it is short. Go finds a
+  // secret in it of which the element has only a part.
+  function textAround(el) {
+    let around = '';
+    for (let e = el, up = 0; e && up < 4; e = e.parentElement, up++) {
+      const text = textContent(e);
+      if (text.length > 2000)
+        break;
+      around = text;
+    }
+    return around;
+  }
+
   function candidates(elements) {
     injected._evaluator.begin();
     try {
@@ -245,6 +271,7 @@
         selector: injected.generateSelectorSimple(el),
         preview: preview(el),
         note: isElementVisible(el) ? '' : 'hidden',
+        around: textAround(el),
       }));
     } finally {
       injected._evaluator.end();
@@ -518,12 +545,24 @@
 
   // ------------------------------------------------------------- where to click
   const area = box => (box.right - box.left) * (box.bottom - box.top);
-  const inViewport = box => ({
-    left: Math.max(0, box.left),
-    top: Math.max(0, box.top),
-    right: Math.max(0, Math.min(window.innerWidth, box.right)),
-    bottom: Math.max(0, Math.min(window.innerHeight, box.bottom)),
-  });
+  // What the device shows of this document. On a phone the page can be larger than the
+  // screen, which then moves over it: that scrolls nothing.
+  const viewport = () => {
+    const screen = mobile && window.visualViewport;
+    if (!screen)
+      return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const { offsetLeft: left, offsetTop: top, width, height } = screen;
+    return { left, top, right: left + width, bottom: top + height };
+  };
+  const inViewport = box => {
+    const seen = viewport();
+    return {
+      left: Math.max(seen.left, box.left),
+      top: Math.max(seen.top, box.top),
+      right: Math.max(seen.left, Math.min(seen.right, box.right)),
+      bottom: Math.max(seen.top, Math.min(seen.bottom, box.bottom)),
+    };
+  };
   const isUsable = box => box.right > box.left && box.bottom > box.top && area(box) > 0.99;
   const between = (box, fx, fy) => ({
     x: Math.trunc((box.left + (box.right - box.left) * fx) * 100) / 100,
@@ -706,12 +745,11 @@
 
   // Brings one point of an element that is larger than its scroll area into view.
   function reveal(el, position) {
-    const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
     for (const e of selfAndAbove(el)) {
       if (e === el)
         continue;
       const [point] = pointsOf(el, position);
-      const box = e === document.scrollingElement ? viewport : boxOf(e);
+      const box = e === document.scrollingElement ? viewport() : boxOf(e);
       if (!contains(box, point))
         scrollBy(e, { left: point.x - (box.left + box.right) / 2, top: point.y - (box.top + box.bottom) / 2, behavior: 'instant' });
     }
@@ -737,10 +775,10 @@
   function aimAt(el, aim, rest, mayScroll) {
     const target = retarget(el, 'button-link');
     let miss = { status: 'notready', state: 'in viewport', reason: 'outside of the viewport' };
-    const avoidsControls = !aim.position && (aim.guard === 'mouse' || aim.guard === 'hover');
+    const avoidsControls = !aim.position && guards.includes(aim.guard);
     const attempt = () => {
       for (const point of pointsOf(el, aim.position, rest)) {
-        if (!contains({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }, point))
+        if (!contains(viewport(), point))
           continue;
         const hit = aim.guard ? missAt(target, point) : null;
         if (!hit)
@@ -781,16 +819,18 @@
           intersectionRatio > 0 && x > shown.left && x < shown.right && y > shown.top && y < shown.bottom);
       });
       observer.observe(el);
-      setTimer(() => {
+      after(200, () => {
         observer.disconnect();
         answer(false);
-      }, 200);
+      });
     });
   }
 
   // --------------------------------------------------------------- click guard
   const pressEvents = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
   const clickEvents = ['click', 'auxclick', 'contextmenu'];
+  const touchEvents = ['touchstart', 'touchend', 'touchcancel'];
+  const guards = ['mouse', 'touch', 'hover'];
   let guard = null;
   let lastGuard = 0;
 
@@ -875,7 +915,11 @@
       changes: watchChanges(),
       mayHitControl: !!position || !!controlAt(target, point), // there was no better point
       framed: !!hit && matches(hit, framed), // its events go to another document
-      types: kind === 'hover' ? ['mousemove'] : pressEvents,
+      types: kind === 'hover' ? ['mousemove'] : kind === 'touch' ? [...touchEvents, 'mousemove', ...pressEvents] : pressEvents,
+      isTouch: kind === 'touch',
+      touches: [], // the touch events that came
+      follows: false, // the mouse events and the click that the browser makes of a tap have begun
+      onFollow: null, // called then
       trial,
       miss: null,
       swallowed: false,
@@ -907,10 +951,13 @@
     if (!guard.types.includes(type))
       return;
     // A dialog can take the press and leave the release. The page must not see half of it.
-    if (!guard.events.length && ['pointerup', 'mouseup'].includes(type)) {
+    if (!guard.events.length && ['pointerup', 'mouseup', 'touchend', 'touchcancel'].includes(type)) {
       hide(event, true);
       return;
     }
+    const follows = guard.isTouch && !type.startsWith('pointer') && !touchEvents.includes(type);
+    if (follows && (!guard.events.length || guard.down))
+      return; // a move of the mouse before the tap
     if (!guard.events.length) {
       guard.miss = guard.leaves ? { reason: 'the page began to leave before the press' } : judge(event, guard);
       if (guard.miss)
@@ -927,15 +974,25 @@
       hide(event, true);
       return;
     }
-    if (type === 'pointerdown' && !guard.strayed)
-      guard.finishing = false;
-    if (guard.finishing && ['pointerdown', 'mousedown', 'contextmenu'].includes(type) && seen) {
-      // Cancelled, pointerdown would also cancel the mouse events that follow it.
-      hide(event, type !== 'pointerdown' || guard.pointerOnly);
+    if (type === 'pointerdown') {
+      guard.follows = false;
+      if (!guard.strayed)
+        guard.finishing = false;
+    }
+    if (guard.finishing && (guard.isTouch ? !follows : ['pointerdown', 'mousedown', 'contextmenu'].includes(type)) && seen) {
+      // Cancelled, pointerdown would also cancel the mouse events that follow it, and a
+      // touch event the click.
+      hide(event, type === 'pointerdown' ? guard.pointerOnly : !guard.isTouch);
       return;
     }
-    if (type === 'pointerup')
+    if (touchEvents.includes(type))
+      guard.touches.push(event);
+    if (guard.isTouch ? follows && !guard.follows : type === 'pointerup')
       guard.strayed = strays(event);
+    if (follows && !guard.follows) {
+      guard.follows = true;
+      guard.onFollow?.();
+    }
     if (guard.strayed) {
       hide(event, true);
       return;
@@ -995,18 +1052,35 @@
     return !!link && (link.protocol === 'data:' || link.origin === window.location.origin);
   }
 
+  // The browser makes the mouse events and the click of a tap when the page has let the touch
+  // pass, and sends them after its answer to the tap. They have always been here by then, but
+  // nothing promises it. Without them, such as for a touch that an iframe got, the wait ends.
+  const clickLimit = 500;
+  const isDeclined = () => guard.touches.some(event => event.defaultPrevented);
+  async function stop(args) {
+    if (guard && guard.isTouch && !args.drop && guard.arrived && !guard.follows && !isDeclined()) {
+      await new Promise(done => {
+        guard.onFollow = () => after(0, done); // the click is in the same task
+        after(clickLimit, done);
+      });
+    }
+    return verdict(args);
+  }
+
   // The guard of a gesture that strayed stays, for finish, and so does one that has
   // seen nothing or no release, for another one.
-  function stop({ guard: id, keep, drop }) {
+  function verdict({ guard: id, keep, drop }) {
     if (!guard || guard.id !== id)
       return { status: 'missing', reason: 'the guard is gone' };
-    const { swallowed, arrived, clicked, strayed, down, miss, count, events, target, framed, last } = guard;
+    const { swallowed, arrived, clicked, strayed, isTouch, miss, count, events, target, framed, last } = guard;
     const silent = count === guard.told;
+    const held = guard.down && !isTouch;
+    const declined = isDeclined();
     guard.told = count;
-    if (drop || !keep && !strayed && !silent && !down)
+    if (drop || !keep && !strayed && !silent && !held)
       disarm();
     return {
-      status: 'ok', swallowed, arrived, clicked, strayed, silent, held: down, events, framed,
+      status: 'ok', swallowed, arrived, clicked, declined, strayed, silent, held, events, framed,
       disabled: matches(target, ':disabled'),
       missed: !!miss,
       stale: !!miss && !!miss.stale,
@@ -1096,7 +1170,7 @@
       }
       if (!point)
         return blocked(miss);
-      const armed = aim.guard === 'mouse' || aim.guard === 'hover' ? arm(el, aim, point, args, lookup.parsed) : 0;
+      const armed = guards.includes(aim.guard) ? arm(el, aim, point, args, lookup.parsed) : 0;
       return done({ status: 'ok', id, count: lookup.elements.length, point, guard: armed, moving: !!rest, scrolled: hasScrolled });
     };
 
@@ -1560,28 +1634,55 @@
   }
 
   const given = value => value !== null && value !== undefined;
-  function fits(option, index, { label, value, index: wantedIndex }) {
-    return (!given(label) || option.label === label || normalizeWhiteSpace(option.label) === normalizeWhiteSpace(label)) &&
+  function fits(option, index, { option: either, label, value, index: wantedIndex }) {
+    const hasLabel = text => option.label === text || normalizeWhiteSpace(option.label) === normalizeWhiteSpace(text);
+    return (!given(either) || option.value === either || hasLabel(either)) &&
+      (!given(label) || hasLabel(label)) &&
       (!given(value) || option.value === value) &&
       (!given(wantedIndex) || index === wantedIndex);
   }
-  const describeChoice = ({ label, value, index }) =>
-    [given(label) && `label "${label}"`, given(value) && `value "${value}"`, given(index) && `index ${index}`].filter(Boolean).join(' and ');
+  const describeChoice = ({ option, label, value, index }) =>
+    [given(option) && `value or label "${option}"`, given(label) && `label "${label}"`, given(value) && `value "${value}"`, given(index) && `index ${index}`].filter(Boolean).join(' and ');
+
+  function selectTextLook(el, args) {
+    const problem = args.force ? null : firstUnmet(el, ['visible'], args);
+    const id = hold(el);
+    if (problem)
+      return { result: { ...problem, id }, blocked: true };
+    injected.selectText(el);
+    return done({ status: 'ok', id });
+  }
 
   // -------------------------------------------------------------------- upload
   // Checks a file input before Go hands files to it, and watches how many files
   // the page sees: many pages clear the input in their change handler.
   const uploads = new Map();
+  function checkFiles(input, { count, directory }) {
+    if (count > 1 && !input.multiple && !input.webkitdirectory)
+      throw new Error(`${preview(input)} takes one file, not ${count}`);
+    if (directory && !input.webkitdirectory)
+      throw new Error(`${preview(input)} takes files, not a directory`);
+    if (!directory && count && input.webkitdirectory)
+      throw new Error(`${preview(input)} takes a directory, not files`);
+  }
+
+  // The input of a file chooser, which can be outside of the document.
+  function choose(input, args) {
+    try {
+      checkFiles(input, args);
+      if (args.set)
+        giveFiles(input, args.files);
+      return { status: 'ok', count: input.files.length };
+    } catch (error) {
+      return { status: 'failed', reason: String(error && error.message || error) };
+    }
+  }
+
   function uploadLook(el, args) {
     const input = retarget(el, 'follow-label');
     if (localName(input) !== 'input' || input.type !== 'file')
       throw new Error(`${preview(input)} is not an <input type="file">`);
-    if (args.count > 1 && !input.multiple && !input.webkitdirectory)
-      throw new Error(`${preview(input)} takes one file, not ${args.count}`);
-    if (args.directory && !input.webkitdirectory)
-      throw new Error(`${preview(input)} takes files, not a directory`);
-    if (!args.directory && args.count && input.webkitdirectory)
-      throw new Error(`${preview(input)} takes a directory, not files`);
+    checkFiles(input, args);
     const id = hold(input);
     if (!args.force && matches(input, ':disabled'))
       return { result: { status: 'notready', state: 'enabled', reason: whyDisabled(input), id } };
@@ -1604,6 +1705,14 @@
     const input = heldElement(id);
     if (!input)
       return detached();
+    const count = giveFiles(input, files);
+    const upload = uploads.get(id);
+    if (upload)
+      upload.count = count;
+    return { status: 'ok', count };
+  }
+
+  function giveFiles(input, files) {
     const transfer = new DataTransfer();
     for (const file of files || []) {
       const bytes = Uint8Array.from(atob(file.base64 || ''), c => c.charCodeAt(0));
@@ -1613,10 +1722,7 @@
     const count = input.files.length;
     input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    const upload = uploads.get(id);
-    if (upload)
-      upload.count = count;
-    return { status: 'ok', count };
+    return count;
   }
 
   function uploaded({ id }) {
@@ -1653,13 +1759,15 @@
         normalizeWhiteSpace: t.normalizeWhiteSpace,
       };
     };
+    const isIndeterminate = args.expression === 'to.be.indeterminate';
     return {
-      expression: args.expression,
+      expression: isIndeterminate ? 'to.be.checked' : args.expression,
       expressionArg: args.expressionArg,
       isNot: args.isNot,
       expectedText: args.expectedText ? args.expectedText.map(text) : undefined,
       expectedNumber: args.expectedNumber,
-      expectedValue: {}, // to.be.checked reads it: neither unchecked nor mixed
+      expectedValue: { indeterminate: isIndeterminate }, // to.be.checked reads it
+      pseudo: args.pseudo || undefined,
       useInnerText: args.useInnerText,
     };
   }
@@ -1667,10 +1775,100 @@
   // An observer never answers in a frame that is not drawn. The value then makes
   // the check fail, inverted or not.
   function compareOne(el, options, frameVisible) {
-    const check = injected.expectSingleElement(el, options, frameVisible);
+    if (options.expression === 'to.have.css' && !hasStyle(el, options))
+      return { matches: options.isNot, received: null };
+    const check = injected.expectSingleElement(asRead(el, options), options, frameVisible);
     if (options.expression !== 'to.be.in.viewport')
       return check;
     return Promise.race([check, sleep(500).then(() => ({ matches: options.isNot, received: 'unknown: the frame is not drawn' }))]);
+  }
+
+  // The accessible content of an element. The refs of the last snapshot stay as they are.
+  function ariaTree(el, options) {
+    const kept = injected._lastAriaSnapshotForQuery;
+    try {
+      const { json } = injected.ariaSnapshotJSON(el, options);
+      return { json, root: injected._lastAriaSnapshotForQuery.root };
+    } finally {
+      injected._lastAriaSnapshotForQuery = kept;
+    }
+  }
+
+  // Compares with a template of package aria. Adapted from Playwright,
+  // packages/injected/src/ariaSnapshot.ts, which passes over /placeholder. There "/children:
+  // equal" at the top also holds for any element deep inside; here it is about all of el.
+  function matchAria(el, template) {
+    const { json, root } = ariaTree(el, { mode: 'default' });
+    const isPattern = raw => raw.length > 1 && raw.startsWith('/') && raw.endsWith('/');
+    const sameText = (text, { raw, normalized }) => !!text && (text === normalized || text === raw || isPattern(raw) && new RegExp(raw.slice(1, -1)).test(text));
+    // An address can look like a pattern that is wrong: /a(b/
+    const sameURL = (url, wanted) => {
+      try {
+        return sameText(url, wanted);
+      } catch {
+        return false;
+      }
+    };
+    const sameName = (name, wanted) => wanted === undefined || (typeof wanted === 'string' ? name === wanted : !!name && new RegExp(wanted.pattern).test(name));
+    // The tree has an address as the page writes it.
+    const sameProp = (key, value, wanted) => key !== 'url' ? sameText(value, wanted) :
+      sameURL(value, wanted) || URL.canParse(value, document.baseURI) && sameURL(new URL(value, document.baseURI).href, wanted);
+    const states = ['checked', 'disabled', 'expanded', 'invalid', 'level', 'pressed', 'required', 'selected'];
+    const same = (node, wanted, deep) => {
+      if (typeof node === 'string' || wanted.kind === 'text')
+        return typeof node === 'string' && wanted.kind === 'text' && sameText(node, wanted.text);
+      const { props = {}, children = [], containerMode: mode } = wanted;
+      if (wanted.role !== 'fragment' && wanted.role !== node.role || !sameName(node.name, wanted.name))
+        return false;
+      if (states.some(state => state in wanted && wanted[state] !== node[state]) || Object.keys(props).some(key => !sameProp(key, node.props[key], props[key])))
+        return false;
+      const isDeep = mode ? mode === 'deep-equal' : deep;
+      if (isDeep || mode === 'equal')
+        return children.length === node.children.length && children.every((child, i) => same(node.children[i], child, isDeep));
+      let next = 0;
+      return children.every(child => {
+        while (next < node.children.length) {
+          if (same(node.children[next++], child, false))
+            return true;
+        }
+        return false;
+      });
+    };
+    const anywhere = node => same(node, template, false) || typeof node !== 'string' && node.children.some(anywhere);
+    const isWhole = template.role === 'fragment' && template.containerMode && template.containerMode !== 'contain';
+    const [only, second] = root.children;
+    const matches = isWhole ? same(root, template, false) || second === undefined && typeof only === 'object' && same(only, template, false) : anywhere(root);
+    return { matches, received: json };
+  }
+
+  // The style of a part that is not there, and an unknown property, have a value too, so
+  // the check would compare nothing: an inverted one would always pass.
+  function hasStyle(el, { expressionArg: property, pseudo }) {
+    if (!property.startsWith('--') && !CSS.supports(property, 'inherit')) {
+      const dashed = property.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+      const hint = dashed !== property && CSS.supports(dashed, 'inherit') ? `: write ${dashed}` : '';
+      throw new Error(`the browser knows no CSS property ${property}${hint}`);
+    }
+    return !pseudo || property === 'content' || getComputedStyle(el, '::' + pseudo).content !== 'none';
+  }
+
+  // What the matchers read of an element. A form shows its controls under their names, so
+  // <input name=id> hides the id of the form.
+  function asRead(el, { expression, useInnerText }) {
+    if (useInnerText) {
+      if (!isHTML(el))
+        throw new Error(`${preview(el)} is not an HTML element, so it has no inner text`);
+      return { innerText: innerText(el) };
+    }
+    if (localName(el) !== 'form')
+      return el;
+    if (expression === 'to.have.id')
+      return { id: getAttribute(el, 'id') || '' };
+    if (expression.includes('.class'))
+      return { classList: classList(el) };
+    if (expression.startsWith('to.have.attribute'))
+      return { hasAttribute: name => hasAttribute(el, name), getAttribute: name => getAttribute(el, name) };
+    return el;
   }
 
   function expect(args) {
@@ -1688,7 +1886,8 @@
       }
       if (!isList && !found.el)
         return found;
-      const { matches, received } = isList ? injected.expectArray(elements, options) : await compareOne(found.el, options, args.frameVisible);
+      const { matches, received } = isList ? injected.expectArray(elements.map(el => asRead(el, options)), options) :
+        args.template ? matchAria(found.el, args.template) : await compareOne(found.el, options, args.frameVisible);
       const result = { status: matches !== args.isNot ? 'ok' : 'unmet', holds: matches, count, received, missing: false };
       return matches !== args.isNot ? done(result) : { result: { ...result, snapshot: snapshotOf(args, found.el) } };
     });
@@ -1720,7 +1919,6 @@
     },
     'attribute': (el, name) => getAttribute(el, name),
     'box': el => boxesOf(el).length ? plainBox(boxOf(el)) : null,
-    'aria snapshot': el => injected.ariaSnapshot(el, { mode: 'default' }),
     'preview': el => preview(el),
     'radio': el => {
       const control = retarget(el, 'follow-label');
@@ -1729,6 +1927,7 @@
   };
   const listReaders = {
     'count': elements => elements.length,
+    'text contents': elements => elements.map(el => textContent(el)),
     'inner texts': elements => elements.map(el => isHTML(el) ? innerText(el) : textContent(el)),
     'boxes': elements => elements.filter(el => isElementVisible(el)).map(el => plainBox(boxOf(el))),
   };
@@ -1755,6 +1954,25 @@
       const value = readers[what] ? readers[what](el, args.name) : stateOf(el, what, args.frameVisible);
       return done({ status: 'ok', id: hold(el), count: 1, value });
     }).then(result => isVisibility && result.status === 'missing' ? { status: 'ok', count: 0, value: what === 'hidden' } : result);
+  }
+
+  // Only a snapshot for GetByRef may take the place of the last one, which GetByRef reads.
+  let documentNumber;
+  function aria({ forAI, boxes, depth, number, ...query }) {
+    return withElement(query, el => {
+      const result = { status: 'ok', id: hold(el), count: 1, number, iframes: [] };
+      const options = { boxes, depth: depth > 0 ? depth : undefined };
+      if (!forAI)
+        return done({ ...result, tree: ariaTree(el, { ...options, mode: 'default' }).json });
+      documentNumber = documentNumber === undefined ? number : documentNumber;
+      injected._frameSeq = documentNumber;
+      const { json, iframeDepths, baseURI } = injected.ariaSnapshotJSON(el, { ...options, mode: 'ai' });
+      if (depth === 0) // Playwright takes this for no limit
+        json.forEach(node => delete node.children);
+      const isWithin = level => depth < 0 || level < depth;
+      const iframes = Object.entries(iframeDepths).filter(([, level]) => isWithin(level)).map(([ref, level]) => ({ ref, depth: level }));
+      return done({ ...result, tree: json, baseURI, number: documentNumber, iframes });
+    });
   }
 
   function resolve(args) {
@@ -1892,8 +2110,136 @@
     return { status: 'missing', count: 0, prefix, prefixCount, matches: matches.filter((m, i) => matches.findIndex(o => o.selector === m.selector) === i) };
   }
 
+  // ---------------------------------------------------------------- highlights
+  // The pane is Playwright's, but it would write the locators as JavaScript.
+  let drawing = null;
+  function highlight({ list }) {
+    const parsed = (list || []).map(({ selector, css, text }) => ({ parsed: injected.parseSelector(selector), css, text }));
+    const isNew = !drawing;
+    if (!parsed.length) {
+      if (drawing)
+        drawing.pane.uninstall();
+      drawing = null;
+      return { status: 'ok' };
+    }
+    drawing = drawing || { pane: injected.createHighlight() };
+    drawing.list = parsed;
+    drawing.pane.install(); // again: the page can have thrown it away, or put something over it
+    draw(drawing);
+    if (isNew)
+      keepDrawing(drawing);
+    return { status: 'ok' };
+  }
+
+  function draw({ pane, list }) {
+    pane.updateHighlight(list.flatMap(({ parsed, css, text }) => {
+      const elements = injected.querySelectorAll(parsed, document).filter(el => localName(el) !== 'x-pw-glass');
+      const isOne = elements.length === 1;
+      return elements.map((element, i) => ({
+        element, cssStyle: css, color: isOne ? '#6fa8dc7f' : '#f6b26b7f', tooltipText: isOne ? text : `${text} [${i + 1} of ${elements.length}]`,
+      }));
+    }));
+  }
+
+  async function keepDrawing(state) {
+    let cost = 0;
+    while (drawing === state) {
+      await sleep(pauseAfter(cost));
+      await frame(1000);
+      const began = now();
+      if (drawing === state)
+        draw(state);
+      cost = now() - began;
+    }
+  }
+
+  // ------------------------------------------------------- overlays and cursors
+  // They have a pane of their own, so that they and the highlights come and go alone.
+  let stage = null;
+  // A policy of the page can forbid the styles in a text, but not these.
+  function addLayer(pane, { id, html }) {
+    // As pane.addUserOverlay, which a page that wants trusted types does not allow.
+    const layer = document.createElement('div');
+    pane._userOverlays.set(id, layer);
+    pane._userOverlayContainer.append(layer);
+    pane._ensureUserOverlayTimer();
+    const root = layer.attachShadow({ mode: 'closed' });
+    // In the document of a template nothing loads and runs.
+    const holder = document.createElement('template').content.ownerDocument.createElement('div');
+    try {
+      holder.innerHTML = html;
+    } catch (error) {
+      if (!holder.setHTML)
+        throw error;
+      holder.setHTML(html, { sanitizer: {} }); // the page wants trusted types, and this is one way
+    }
+    for (const el of holder.querySelectorAll('script'))
+      el.remove();
+    for (const el of holder.querySelectorAll('style')) {
+      const sheet = new window.CSSStyleSheet();
+      sheet.replaceSync(textContent(el));
+      root.adoptedStyleSheets.push(sheet);
+      el.remove();
+    }
+    for (const el of holder.querySelectorAll('*')) {
+      for (const { name } of [...attributes(el)]) {
+        if (name.startsWith('on'))
+          el.removeAttribute(name);
+      }
+    }
+    root.append(...childNodes(holder));
+    for (const el of root.querySelectorAll('[style]'))
+      el.style.cssText = getAttribute(el, 'style');
+  }
+  async function decorate({ overlays, hidden, cursor, mark }) {
+    overlays = overlays || [];
+    if (!overlays.length && !cursor && !mark) {
+      if (stage)
+        stage.pane.uninstall();
+      stage = null;
+      return { status: 'ok' };
+    }
+    while (!rootElementOf(document)) // it has just begun
+      await sleep(10);
+    stage = stage || { pane: injected.createHighlight(), overlays: new Set(), mark: 0 };
+    const { pane } = stage;
+    for (const id of stage.overlays) {
+      if (!overlays.some(o => o.id === id)) {
+        pane.removeUserOverlay(id);
+        stage.overlays.delete(id);
+      }
+    }
+    for (const layer of overlays) {
+      if (!stage.overlays.has(layer.id))
+        addLayer(pane, layer);
+      stage.overlays.add(layer.id);
+    }
+    pane.setUserOverlaysVisible(!hidden);
+    if (cursor)
+      pane.restoreActionCursor(cursor.x, cursor.y);
+    else
+      pane.hideActionCursor();
+    pane.install(); // again: the page can have thrown it away, or put something over it
+    if (stage.mark === (mark ? mark.id : 0))
+      return { status: 'ok' };
+    stage.mark = mark ? mark.id : 0;
+    pane.hideScreencastDecorations();
+    pane.hideActionTitle();
+    if (!mark)
+      return { status: 'ok' };
+    const { box, point, durationMs } = mark;
+    if (box && mark.highlightCss)
+      pane.showScreencastHighlight(box, mark.highlightCss, durationMs);
+    if (point && mark.moves)
+      pane.moveActionCursor(point.x, point.y, durationMs);
+    if (point && mark.pointCss)
+      pane.showScreencastPoint(point.x, point.y, mark.pointCss, durationMs);
+    pane.showActionTitle(mark.title, durationMs, mark.position, mark.titleCss);
+    return { status: 'ok' };
+  }
+
   // ----------------------------------------------------------------- interface
-  const query = ['selector', 'id', 'strict', 'frameVisible', 'frameInert', 'budgetMs', 'ambiguityMs', 'yield'];
+  const query = ['selector', 'id', 'strict', 'frameVisible', 'frameInert', 'budgetMs', 'ambiguityMs', 'yield', 'overlays'];
   const looks = act => args => withElement(args, (el, { parsed }) => act(el, args, parsed));
   const functions = {
     resolve: [resolve, [...query, 'iframe']],
@@ -1908,6 +2254,7 @@
     fill: [looks(fillLook), [...query, 'value', 'force']],
     filled: [filled, ['id', 'selector']],
     select: [looks(selectLook), [...query, 'choices', 'force', 'trial']],
+    selectText: [looks(selectTextLook), [...query, 'force']],
     upload: [looks(uploadLook), [...query, 'count', 'directory', 'force']],
     setFiles: [setFiles, ['id', 'files']],
     uploaded: [uploaded, ['id']],
@@ -1915,9 +2262,13 @@
     finish: [finish, ['guard']],
     stop: [stop, ['guard', 'keep', 'drop']],
     stray: [stray, ['selector']],
-    expect: [expect, [...query, 'expression', 'expressionArg', 'isNot', 'expectedText', 'expectedNumber', 'useInnerText', 'snapshot']],
+    expect: [expect, [...query, 'expression', 'expressionArg', 'isNot', 'expectedText', 'expectedNumber', 'useInnerText', 'pseudo', 'snapshot', 'template']],
     read: [read, [...query, 'what', 'name']],
+    aria: [aria, [...query, 'forAI', 'boxes', 'depth', 'number']],
     explain: [explain, ['selector']],
+    normalize: [looks(el => done({ status: 'ok', id: hold(el), selector: injected.generateSelectorSimple(el) })), query],
+    highlight: [highlight, ['list']],
+    decorate: [decorate, ['overlays', 'hidden', 'cursor', 'mark']],
   };
 
   const adapter = {
@@ -1926,6 +2277,7 @@
     element: id => heldElement(id),
     elements: selector => injected.querySelectorAll(injected.parseSelector(selector), document),
     hold: node => ({ status: 'ok', id: hold(node) }),
+    choose,
   };
   for (const [name, [fn, fields]] of Object.entries(functions)) {
     adapter[name] = async (args, call = 0) => {

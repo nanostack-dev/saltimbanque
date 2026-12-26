@@ -1,0 +1,287 @@
+=== CDP-01 P0 A session changes the page
+# playwright tests/library/chromium/session.spec.ts CD-037, CD-044 (Apache-2.0)
+protocol s page
+protocol s send Runtime.enable
+protocol s send Runtime.evaluate {"expression": "window.foo = 'bar'"}
+want "bar" foo
+protocol t frame 0
+protocol t answers {"result": {"value": 3}} Runtime.evaluate {"expression": "1 + 2", "returnByValue": true}
+
+=== CDP-02 P0 A command ends with its time
+# playwright tests/library/chromium/session.spec.ts CD-038 (Apache-2.0)
+protocol s page
+start protocol s send Runtime.evaluate {"expression": "new Promise(() => {})", "awaitPromise": true}
+protocol s answers {"result": {"value": 3}} Runtime.evaluate {"expression": "1 + 2", "returnByValue": true}
+pending
+close page
+fails closed finish
+
+=== CDP-03 P0 Events, one kind or all
+# playwright tests/library/chromium/session.spec.ts CD-039, CD-049 (Apache-2.0)
+protocol s page
+protocol t page
+protocol s hear Network.requestWillBeSent
+protocol t hear all
+protocol s send Network.enable
+protocol t send Network.enable
+goto /empty.html
+protocol s heard [{"method": "Network.requestWillBeSent", "params": {"request": {"url": "regex:/empty.html$"}}}]
+protocol t heard {"some": [{"method": "Network.requestWillBeSent", "params": {"request": {"url": "regex:/empty.html$"}}}, {"method": "Network.loadingFinished"}]}
+
+=== CDP-04 P0 What the library turns off stays on for others
+# playwright tests/library/chromium/session.spec.ts CD-041 (Apache-2.0)
+protocol s page
+protocol s hear Debugger.scriptParsed
+protocol s send Runtime.enable
+protocol s send Debugger.enable
+coverage start js
+coverage stop {}
+eval //# sourceURL=foo.js
+protocol s heard {"some": [{"params": {"url": "foo.js"}}]}
+
+=== CDP-05 P0 A session that was ended
+# playwright tests/library/chromium/session.spec.ts CD-042, CD-046, CD-050 (Apache-2.0)
+protocol s page
+protocol s send Runtime.enable
+protocol s detach
+protocol s over
+fails closed protocol s send Runtime.evaluate {"expression": "3 + 1"}
+eval 1
+close page
+closed true
+
+=== CDP-06 P0 The browser refuses a command
+# playwright tests/library/chromium/session.spec.ts CD-043 (Apache-2.0)
+protocol s page
+fails any text=ThisCommand.DoesNotExist protocol s send ThisCommand.DoesNotExist
+
+=== CDP-07 P0 An iframe in the process of the page
+# playwright tests/library/chromium/session.spec.ts CD-045 (Apache-2.0)
+goto /frames/one-frame.html
+fails any protocol s frame 1
+
+=== CDP-08 P0 An iframe with a process of its own
+# playwright tests/library/chromium/oopif.spec.ts OO-022 (Apache-2.0)
+options args=--site-per-process
+goto /dynamic-oopif.html
+count iframe 1
+protocol s frame 1
+protocol s answers {"result": {"value": "/grid.html"}} Runtime.evaluate {"expression": "location.pathname"}
+eval document.querySelector('iframe').remove()
+protocol s over
+fails closed protocol s send Runtime.evaluate {"expression": "1"}
+want 1 1
+
+=== CDP-09 P0 The page closes before the session
+# playwright tests/library/chromium/session.spec.ts CD-047, CD-048, CD-051 (Apache-2.0)
+new-page
+protocol s page
+close page
+protocol s over
+fails closed protocol s send Runtime.evaluate {"expression": "1"}
+fails any protocol s detach
+
+=== CDP-10 P0 A session of the browser
+# playwright tests/library/chromium/session.spec.ts CD-052 (Apache-2.0)
+protocol s browser
+protocol s answers {"userAgent": "regex:chrome"} Browser.getVersion
+protocol s hear Target.targetCreated
+protocol s send Target.setDiscoverTargets {"discover": true}
+new-page
+protocol s heard {"some": [{"params": {"targetInfo": {"type": "page"}}}]}
+close page
+protocol s detach
+
+=== CDP-11 P1 A session goes on when the page changes its process
+goto /empty.html
+protocol s page
+protocol s hear Page.frameNavigated
+protocol s send Page.enable
+goto {CROSS}/empty.html
+protocol s heard {"some": [{"params": {"frame": {"url": "regex:/empty.html$"}}}]}
+protocol s answers {"result": {"value": 3}} Runtime.evaluate {"expression": "1 + 2"}
+
+=== COV-01 P0 Scripts and how often their functions ran
+# playwright tests/library/chromium/js-coverage.spec.ts CV-001 (Apache-2.0)
+coverage start js
+goto /jscoverage/simple.html
+coverage stop {"js": [{"url": "regex:/jscoverage/simple.html$", "source": "regex:function foo", "functions": {"some": [{"functionName": "foo", "ranges": [{"count": 1}]}, {"functionName": "bar", "ranges": [{"count": 0}]}]}}]}
+
+=== COV-02 P0 The names that scripts and style sheets give themselves
+# playwright tests/library/chromium/js-coverage.spec.ts CV-002, css-coverage.spec.ts CV-009 (Apache-2.0)
+coverage start
+goto /jscoverage/sourceurl.html
+coverage stop {"js": [{"url": "nicename.js"}], "css": []}
+coverage start
+goto /csscoverage/sourceurl.html
+coverage stop {"js": [], "css": [{"url": "nicename.css"}]}
+
+=== COV-03 P0 Scripts of eval
+# playwright tests/library/chromium/js-coverage.spec.ts CV-003, CV-004 (Apache-2.0)
+coverage start js
+goto /jscoverage/eval.html
+coverage stop {"js": [{"url": "regex:/jscoverage/eval.html$"}]}
+coverage start js anonymous
+goto /jscoverage/eval.html
+coverage stop {"js": {"some": [{"url": "", "source": "console.log(\"foo\")"}]}}
+
+=== COV-04 P0 Several files
+# playwright tests/library/chromium/js-coverage.spec.ts CV-005, css-coverage.spec.ts CV-010 (Apache-2.0)
+coverage start
+goto /jscoverage/multiple.html
+coverage stop {"js": [{"url": "regex:/script1.js$"}, {"url": "regex:/script2.js$"}]}
+coverage start
+goto /csscoverage/multiple.html
+coverage stop {"css": {"some": [{"url": "regex:/stylesheet1.css$", "text": "regex:color: red"}, {"url": "regex:/stylesheet2.css$"}]}}
+
+=== COV-05 P0 The documents before
+# playwright tests/library/chromium/js-coverage.spec.ts CV-006, css-coverage.spec.ts CV-016 (Apache-2.0)
+coverage start
+goto /jscoverage/multiple.html
+goto /csscoverage/multiple.html
+goto /empty.html
+coverage stop {"js": [], "css": []}
+
+=== COV-06 P0 A debugger statement stops nothing
+# playwright tests/library/chromium/js-coverage.spec.ts CV-007 (Apache-2.0)
+coverage start js
+goto /empty.html
+eval () => { debugger; }
+coverage stop {}
+
+=== COV-07 P0 The rules that apply
+# playwright tests/library/chromium/css-coverage.spec.ts CV-008, CV-011, CV-012, CV-013 (Apache-2.0)
+coverage start css
+goto /csscoverage/simple.html
+coverage stop {"css": [{"url": "regex:/csscoverage/simple.html$", "ranges": [[1, 22]], "used": ["div { color: green; }"]}]}
+coverage start css
+goto /csscoverage/unused.html
+coverage stop {"css": [{"url": "unused.css", "ranges": []}]}
+coverage start css
+goto /csscoverage/media.html
+coverage stop {"css": [{"ranges": [[8, 15], [17, 38]]}]}
+coverage start css
+goto /csscoverage/involved.html
+coverage stop {"css": [{"ranges": [[149, 297], [306, 323], [327, 433]]}]}
+
+=== COV-08 P0 Style sheets that a script adds
+# playwright tests/library/chromium/css-coverage.spec.ts CV-014, CV-017 (Apache-2.0)
+goto /empty.html
+coverage start css
+eval () => { const s = document.createElement('style'); s.textContent = 'body { margin: 10px }'; document.head.append(s); }
+want "10px" getComputedStyle(document.body).margin
+eval url => new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/csscoverage/stylesheet1.css'; l.onload = () => requestAnimationFrame(ok); document.head.append(l); })
+coverage stop {"css": [{"url": "regex:/stylesheet1.css$"}]}
+
+=== PRF-01 P0 A performance trace of a page
+# playwright tests/library/chromium/tracing.spec.ts TR-043, TR-048, TR-049 (Apache-2.0)
+options own
+performance start page pictures
+goto /grid.html
+frames 20
+performance stop {"traceEvents": {"some": [{"name": "Screenshot"}, {"name": "ParseHTML"}]}}
+performance start page
+goto /grid.html
+performance stop {"traceEvents": {"some": [{"name": "ParseHTML"}]}}
+
+=== PRF-02 P1 Other categories
+# playwright tests/library/chromium/tracing.spec.ts TR-045 (Apache-2.0)
+options own
+performance start page categories=blink.user_timing
+goto /empty.html
+eval () => { performance.mark('here'); }
+performance stop {"traceEvents": {"some": [{"name": "here", "cat": "blink.user_timing"}]}}
+
+=== PRF-03 P0 One trace at a time
+# playwright tests/library/chromium/tracing.spec.ts TR-046 (Apache-2.0)
+options own
+performance start page
+fails any performance start browser
+performance stop {}
+performance start browser
+goto /grid.html
+performance stop {"traceEvents": {"some": [{"name": "ParseHTML"}]}}
+
+=== WMC-01 P1 The tools of a page, and a call
+# playwright tests/library/webmcp.spec.ts:78 WM-001, WM-002, WM-003, WM-004, WM-006, WM-008, WM-009 (Apache-2.0)
+options args=--enable-features=WebMCP
+goto /empty.html
+webmcp tools []
+fails any webmcp call add {"a": 1}
+eval <<
+  () => {
+    const modelContext = document.modelContext || navigator.modelContext;
+  modelContext.registerTool({ name: 'add', description: 'Adds two numbers', annotations: { readOnlyHint: true },
+    inputSchema: { type: 'object', properties: { a: { type: 'number' } }, required: ['a'] },
+    async execute(input) { return { content: [{ type: 'text', text: String(input.a + input.b) }] }; } });
+  }
+>>
+webmcp tools [{"name": "add", "description": "Adds two numbers", "readOnly": true, "untrustedContent": false, "consequential": false, "inputSchema": {"type": "object", "properties": {"a": {"type": "number"}}, "required": ["a"]}}]
+eval <<
+  () => {
+    const modelContext = document.modelContext || navigator.modelContext;
+    modelContext.registerTool({ name: 'broken', description: 'Always fails', async execute() { return { content: [{ type: 'text', text: 'nope' }], isError: true }; } });
+    modelContext.registerTool({ name: 'nothing', description: 'Does nothing', async execute() {} });
+  }
+>>
+webmcp tools [{"name": "add"}, {"name": "broken", "description": "Always fails", "inputSchema": null, "readOnly": false}, {"name": "nothing"}]
+webmcp call add {"a": 2, "b": 40}
+webmcp answer {"content": [{"type": "text", "text": "42"}]}
+webmcp call broken
+webmcp answer {"content": [{"type": "text", "text": "nope"}], "isError": true}
+webmcp call nothing
+webmcp answer null
+fails any text="missing" text="add, broken, nothing" webmcp call missing
+goto /empty.html
+webmcp tools []
+
+=== WMC-02 P1 Tools that throw or do not end
+# playwright tests/library/webmcp.spec.ts:145 WM-005, WM-007, WM-010 (Apache-2.0)
+options args=--enable-features=WebMCP
+goto /empty.html
+eval <<
+  () => {
+    const modelContext = document.modelContext || navigator.modelContext;
+    modelContext.registerTool({ name: 'throwing', description: 'Throws', async execute() { throw new Error('boom'); } });
+    modelContext.registerTool({ name: 'stuck', description: 'Never ends', execute() { return new Promise(() => {}); } });
+    modelContext.registerTool({ name: 'gated', description: 'Waits', execute() { return new Promise(done => window.release = () => done('released')); } });
+  }
+>>
+fails any webmcp call throwing
+fails timeout webmcp call stuck timeout="500ms"
+start webmcp call gated
+want true new Promise(done => { const look = () => window.release ? done(true) : setTimeout(look, 10); look(); })
+webmcp tools [{"name": "gated"}, {"name": "stuck"}, {"name": "throwing"}]
+eval release()
+finish
+webmcp answer "released"
+
+=== WMC-03 P2 A form is a tool
+# playwright tests/library/webmcp.spec.ts:221 WM-011 (Apache-2.0)
+options args=--enable-features=WebMCP
+goto /empty.html
+content <form toolname=subscribe tooldescription="Subscribes to the newsletter"><input name=email type=email><button>Subscribe</button></form>
+webmcp tools [{"name": "subscribe", "description": "Subscribes to the newsletter", "inputSchema": {"type": "object", "properties": {"email": {"type": "string"}}}}]
+fails timeout webmcp call subscribe timeout="500ms" {"email": "me@example.com"}
+
+=== WMC-04 P1 Each frame has its own
+# playwright tests/library/webmcp.spec.ts:243 WM-012, WM-013, WM-014 (Apache-2.0)
+options args=--enable-features=WebMCP
+goto /empty.html
+content <iframe name=near src="{PREFIX}/empty.html"></iframe><iframe name=far allow=tools src="{CROSS}/empty.html"></iframe>
+eval () => { (document.modelContext || navigator.modelContext).registerTool({ name: 'echo', description: 'Echoes', async execute() { return 'main'; } }) }
+in near eval () => { (document.modelContext || navigator.modelContext).registerTool({ name: 'echo', description: 'Echoes', async execute() { return 'near'; } }) }
+in far eval () => { (document.modelContext || navigator.modelContext).registerTool({ name: 'echo', description: 'Echoes', async execute() { return 'far'; } }) }
+webmcp call echo
+webmcp answer "main"
+in near webmcp tools [{"name": "echo"}]
+in near webmcp call echo
+in near webmcp answer "near"
+in far webmcp tools [{"name": "echo"}]
+in far webmcp call echo
+in far webmcp answer "far"
+
+=== WMC-05 P1 A browser without WebMCP
+# playwright tests/library/webmcp-disabled.spec.ts:22 WM-015 (Apache-2.0)
+goto /empty.html
+fails any text="--enable-features=WebMCP" webmcp tools []

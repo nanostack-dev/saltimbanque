@@ -3,6 +3,7 @@ package saltimbanque
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,6 +23,7 @@ type inputState struct {
 	modifiers driver.Modifiers
 	at        point
 	buttons   []driver.Buttons // pressed, in order
+	keys      []*key           // pressed, in order, with the modifiers
 }
 
 // event returns an event with the state of the hands as it is.
@@ -59,7 +61,7 @@ func (p *Page) withInput(ctx context.Context, fn func(s *inputState) error) erro
 	}
 	runHook(p.hooks.beforeInput)
 	err := fn(&p.input)
-	if err != nil {
+	if err != nil && !errors.Is(err, errNotRouted) { // then nothing was sent
 		p.releaseLocked(&p.input)
 	}
 	return err
@@ -81,10 +83,8 @@ func (p *Page) releaseLocked(s *inputState) {
 	for _, b := range slices.Clone(s.buttons) {
 		events = append(events, s.release(b, 1))
 	}
-	for _, name := range []string{"Shift", "Control", "Alt", "Meta"} {
-		if s.modifiers&modifierBits[name] != 0 {
-			events = append(events, s.keyUp(keyboardLayout[name]))
-		}
+	for _, k := range slices.Backward(slices.Clone(s.keys)) {
+		events = append(events, s.keyUp(k))
 	}
 	p.driver.LetGo(events...)
 }
@@ -109,14 +109,18 @@ func findButton(name string) (driver.Buttons, error) {
 // together, which leaves the page no idle moment between move and press, and the
 // release is always sent. It returns when the page has handled all of them: only
 // then read a verdict. f is the frame of the target, or nil. After errNotRouted
-// nothing was pressed: measure and try again.
-func (p *Page) clickAt(ctx context.Context, f *Frame, at point, button string, count int) error {
+// nothing was pressed: measure and try again. delay splits the events: it passes with the
+// button down, and between two clicks.
+func (p *Page) clickAt(ctx context.Context, f *Frame, at point, button string, count int, delay time.Duration) error {
 	b, err := findButton(button)
 	if err != nil {
 		return err
 	}
 	return p.withInput(ctx, func(s *inputState) error {
 		s.at = at
+		if delay > 0 {
+			return p.clickSlowly(ctx, f, s, b, count, delay)
+		}
 		events := []driver.InputEvent{s.event(driver.MouseMove)}
 		for n := 1; n <= max(count, 1); n++ {
 			events = append(events, s.press(b, n), s.release(b, n))
@@ -125,12 +129,62 @@ func (p *Page) clickAt(ctx context.Context, f *Frame, at point, button string, c
 	})
 }
 
+func (p *Page) clickSlowly(ctx context.Context, f *Frame, s *inputState, b driver.Buttons, count int, delay time.Duration) error {
+	err := p.dispatch(ctx, f, s.event(driver.MouseMove), s.press(b, 1))
+	if err != nil {
+		return err
+	}
+	for n := 1; ; n++ {
+		if err = linger(ctx, delay); err == nil {
+			err = p.dispatch(ctx, nil, s.release(b, n))
+		}
+		if err == nil && n >= count {
+			return nil
+		}
+		if err == nil {
+			err = linger(ctx, delay)
+		}
+		if err == nil {
+			err = p.dispatch(ctx, nil, s.press(b, n+1))
+		}
+		if err != nil {
+			return &sentError{Err: err}
+		}
+	}
+}
+
 // pressAt presses and releases a button without moving the mouse first. n is the
 // number of the click in a double or triple click.
-func (p *Page) pressAt(ctx context.Context, at point, button string, n int) error {
+func (p *Page) pressAt(ctx context.Context, at point, button string, n int, delay time.Duration) error {
 	return p.withInput(ctx, func(s *inputState) error {
 		s.at = at
-		return p.dispatch(ctx, nil, s.press(buttonBits[button], n), s.release(buttonBits[button], n))
+		if delay == 0 {
+			return p.dispatch(ctx, nil, s.press(buttonBits[button], n), s.release(buttonBits[button], n))
+		}
+		err := linger(ctx, delay)
+		if err == nil {
+			err = p.dispatch(ctx, nil, s.press(buttonBits[button], n))
+		}
+		if err == nil {
+			err = linger(ctx, delay)
+		}
+		if err == nil {
+			err = p.dispatch(ctx, nil, s.release(buttonBits[button], n))
+		}
+		if err != nil {
+			return &sentError{Err: err} // the click before it
+		}
+		return nil
+	})
+}
+
+// tapAt touches a point of the main viewport with one finger. The mouse stays where it is.
+// f is the frame of the target, or nil: for that and for errNotRouted see clickAt.
+func (p *Page) tapAt(ctx context.Context, f *Frame, at point) error {
+	return p.withInput(ctx, func(s *inputState) error {
+		e := s.event(driver.TouchTap)
+		e.At = driver.Point(at)
+		return p.dispatch(ctx, f, e)
 	})
 }
 
@@ -223,14 +277,22 @@ func (s *inputState) current(k *key) driver.Key {
 
 func (s *inputState) keyDown(k *key) driver.InputEvent {
 	now := s.current(k)
+	now.Repeat = slices.ContainsFunc(s.keys, k.isSame)
+	if !now.Repeat {
+		s.keys = append(s.keys, k)
+	}
 	s.modifiers |= modifierBits[now.Name]
 	e := s.event(driver.KeyDown)
 	e.Key = now
 	return e
 }
 
+// isSame compares keys, not what they type: a and A are the same one.
+func (k *key) isSame(other *key) bool { return k.code == other.code }
+
 func (s *inputState) keyUp(k *key) driver.InputEvent {
 	now := s.current(k)
+	s.keys = slices.DeleteFunc(s.keys, k.isSame)
 	s.modifiers &^= modifierBits[now.Name]
 	e := s.event(driver.KeyUp)
 	e.Key = now
@@ -238,30 +300,60 @@ func (s *inputState) keyUp(k *key) driver.InputEvent {
 }
 
 // pressKeys presses a key or a chord such as "Control+Shift+KeyA" in the element
-// that has the focus. The releases are always sent.
-func (p *Page) pressKeys(ctx context.Context, chord string) error {
+// that has the focus. The releases are always sent. delay passes before them.
+func (p *Page) pressKeys(ctx context.Context, chord string, delay time.Duration) error {
 	keys, err := findKeys(chord)
 	if err != nil {
 		return err
 	}
 	return p.withInput(ctx, func(s *inputState) error {
 		if p.driver.Dragging() && keys[len(keys)-1].code == "Escape" {
-			p.releaseLocked(s)
-			return nil
+			return p.driverError(p.driver.CancelDrag(ctx)) // the button stays down
 		}
-		return p.dispatch(ctx, nil, s.chord(keys)...)
+		return p.chord(ctx, s, keys, delay)
 	})
 }
 
-func (s *inputState) chord(keys []*key) []driver.InputEvent {
+func (p *Page) chord(ctx context.Context, s *inputState, keys []*key, delay time.Duration) error {
 	events := make([]driver.InputEvent, 0, 2*len(keys))
 	for _, k := range keys {
 		events = append(events, s.keyDown(k))
 	}
+	if delay > 0 {
+		if err := p.dispatch(ctx, nil, events...); err != nil {
+			return err
+		}
+		if err := linger(ctx, delay); err != nil {
+			return err
+		}
+		events = events[:0]
+	}
 	for _, k := range slices.Backward(keys) {
 		events = append(events, s.keyUp(k))
 	}
-	return events
+	return p.dispatch(ctx, nil, events...)
+}
+
+// keyDown presses a key until keyUp.
+func (p *Page) keyDown(ctx context.Context, name string) error {
+	k, err := findKey(name)
+	if err != nil {
+		return err
+	}
+	return p.withInput(ctx, func(s *inputState) error {
+		if p.driver.Dragging() && k.code == "Escape" {
+			return p.driverError(p.driver.CancelDrag(ctx))
+		}
+		return p.dispatch(ctx, nil, s.keyDown(k))
+	})
+}
+
+func (p *Page) keyUp(ctx context.Context, name string) error {
+	k, err := findKey(name)
+	if err != nil {
+		return err
+	}
+	return p.withInput(ctx, func(s *inputState) error { return p.dispatch(ctx, nil, s.keyUp(k)) })
 }
 
 func (s *inputState) insert(text string) driver.InputEvent {
@@ -271,14 +363,16 @@ func (s *inputState) insert(text string) driver.InputEvent {
 }
 
 // typeText types each character: as a key when the keyboard has it, else as text.
-func (p *Page) typeText(ctx context.Context, text string) error {
+func (p *Page) typeText(ctx context.Context, text string, delay time.Duration) error {
 	return p.withInput(ctx, func(s *inputState) error {
 		for _, r := range strings.ReplaceAll(text, "\r\n", "\n") {
-			events := []driver.InputEvent{s.insert(string(r))}
+			var err error
 			if k := keyboardLayout[string(r)]; k != nil {
-				events = s.chord([]*key{k})
+				err = p.chord(ctx, s, []*key{k}, delay)
+			} else if err = linger(ctx, delay); err == nil {
+				err = p.dispatch(ctx, nil, s.insert(string(r)))
 			}
-			if err := p.dispatch(ctx, nil, events...); err != nil {
+			if err != nil {
 				return err
 			}
 		}
@@ -307,8 +401,8 @@ func findModifiers(names []string) ([]*key, error) {
 }
 
 // withModifiers holds exactly these modifiers while fn runs, for example around
-// clickAt. Names are Alt, Control, Meta, Shift and ControlOrMeta. They are released
-// in every case.
+// clickAt. Names are Alt, Control, Meta, Shift and ControlOrMeta. Those that the keyboard
+// held before are down again afterwards, in every case.
 func (p *Page) withModifiers(ctx context.Context, names []string, fn func() error) error {
 	if len(names) == 0 {
 		return fn()
@@ -317,29 +411,53 @@ func (p *Page) withModifiers(ctx context.Context, names []string, fn func() erro
 	if err != nil {
 		return err
 	}
+	var before []*key
 	err = p.withInput(ctx, func(s *inputState) error {
-		events := make([]driver.InputEvent, len(keys))
-		for i, k := range keys {
-			events[i] = s.keyDown(k)
-		}
-		return p.dispatch(ctx, nil, events...)
+		before = slices.DeleteFunc(slices.Clone(s.keys), func(k *key) bool { return modifierBits[k.key] == 0 })
+		return p.dispatch(ctx, nil, s.turnTo(keys)...)
 	})
 	if err != nil {
 		return err
 	}
-	defer p.releaseInput() // whatever happens
-	if err := fn(); err != nil {
-		return err
+	err = fn()
+	if err == nil {
+		// The step is done, so its page may be gone: an error here is not one of the step.
+		_ = p.withInput(ctx, func(s *inputState) error { return p.dispatch(ctx, nil, s.turnTo(before)...) })
 	}
-	// The step is done, so its page may be gone: an error here is not one of the step.
-	_ = p.withInput(ctx, func(s *inputState) error {
-		var events []driver.InputEvent
-		for _, k := range slices.Backward(keys) {
+	p.letGoTo(before) //nolint:contextcheck // whatever happens
+	return err
+}
+
+// letGoTo is turnTo without a wait, also after the end of a step's context.
+func (p *Page) letGoTo(modifiers []*key) {
+	ctx, cancel := context.WithTimeout(context.Background(), closeLimit)
+	defer cancel()
+	if p.input.turn.take(ctx) == nil {
+		if events := p.input.turnTo(modifiers); len(events) > 0 {
+			p.driver.LetGo(events...)
+		}
+		p.input.turn.give()
+	}
+}
+
+// turnTo returns the events after which exactly these modifiers are down.
+func (s *inputState) turnTo(modifiers []*key) []driver.InputEvent {
+	var want driver.Modifiers
+	for _, k := range modifiers {
+		want |= modifierBits[k.key]
+	}
+	var events []driver.InputEvent
+	for _, k := range slices.Backward(slices.Clone(s.keys)) {
+		if modifierBits[k.key]&^want != 0 {
 			events = append(events, s.keyUp(k))
 		}
-		return p.dispatch(ctx, nil, events...)
-	})
-	return nil
+	}
+	for _, k := range modifiers {
+		if modifierBits[k.key]&^s.modifiers != 0 {
+			events = append(events, s.keyDown(k))
+		}
+	}
+	return events
 }
 
 // frameLimit bounds a helper script that runs in every frame.

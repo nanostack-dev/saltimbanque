@@ -1,0 +1,47 @@
+=== STX-01 P0 The content of a field, and the text of an element
+# playwright tests/page/elementhandle-select-text.spec.ts:20 EH-102, EH-103, EH-104 (Apache-2.0)
+goto /input/textarea.html
+eval () => { document.querySelector('textarea').value = 'some value'; document.querySelector('input').value = 'other value'; }
+act select-text textarea
+want "some value" getSelection().toString()
+act select-text input
+want "other value" getSelection().toString()
+act select-text div.plain
+want "Plain div" getSelection().toString()
+
+=== STX-02 P0 Wait until the element is visible
+# playwright tests/page/elementhandle-select-text.spec.ts:44 EH-105, EH-106 (Apache-2.0)
+goto /input/textarea.html
+eval () => { const t = document.querySelector('textarea'); t.value = 'some value'; t.style.display = 'none'; }
+fails notready,timeout act select-text textarea timeout=500ms
+start act select-text textarea
+pending
+eval () => { document.querySelector('textarea').style.display = 'block'; }
+finish
+want "some value" getSelection().toString()
+
+=== STX-03 P0 All elements at once
+# playwright tests/page/locator-evaluate.spec.ts:35 LO-086, LO-087, LO-088 (Apache-2.0)
+content <div class=a>no</div><div id=my><div class=a>100</div><div class=a>10</div></div>
+want-all "#my .a" ["100", "10"] nodes => nodes.map(n => n.innerText)
+want-all "#other .a" 0 nodes => nodes.length
+want-all frameLocator('#none').locator('.a') 0 nodes => nodes.length
+
+=== STX-04 P0 All texts
+# playwright tests/page/locator-convenience.spec.ts:175 LO-069 (Apache-2.0)
+content <div>A</div><div style="display: none">B</div><div>C</div>
+texts div ["A", "B", "C"]
+texts p []
+
+=== STX-05 P1 All elements in shadow roots and in a page that listens to every event
+# saltimbanque, no upstream test
+content <<
+  <p>one</p><x-a></x-a>
+  <script>
+    customElements.define('x-a', class extends HTMLElement {
+      connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<p>two</p>'; }
+    });
+    window.mine = [...document.querySelectorAll('p')];
+  </script>
+>>
+want-all p [["one", "two"], true] all => [all.map(p => p.textContent), all[0] === mine[0]]

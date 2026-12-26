@@ -373,7 +373,7 @@ func TestRequestsOfAClosedPage(t *testing.T) {
 	s.Handle("/slow", testserver.Route{Stall: true})
 	b := launchBrowser(t)
 	for name, end := range map[string]func(*Page) error{
-		"page":    (*Page).Close,
+		"page":    func(p *Page) error { return p.Close() },
 		"context": func(p *Page) error { return p.Context().Close() },
 	} {
 		p := pageOf(t, b)

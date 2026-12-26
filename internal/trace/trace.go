@@ -4,15 +4,14 @@
 package trace
 
 import (
-	"archive/zip"
 	"bufio"
-	"bytes"
-	"context"
+	"crypto/sha1" //nolint:gosec // it names files, as Playwright does
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
@@ -20,39 +19,57 @@ import (
 	"github.com/nanostack-dev/saltimbanque/internal/har"
 )
 
-// version of the format. A viewer refuses files that are newer than itself.
 const version = 10
 
-// Start is what a recording says about its context.
+// Start describes what is recorded.
 type Start struct {
 	Browser   string
-	Title     string
+	Channel   string
 	TestID    string // the attribute of GetByTestID
 	BaseURL   string
 	UserAgent string
 	Width     int
 	Height    int
+	Scale     float64
+	Mobile    bool
 }
 
-// Recording takes events until Close or Remove. It is safe for concurrent use.
+// Recording keeps events in files. It has one part at a time, from Begin to WriteZip or End;
+// what comes without one is dropped. The requests are those of all parts. It is safe for
+// concurrent use.
 type Recording struct {
+	Requests *har.Recording
+
 	dir   string
+	about Start
 	start time.Time
 
-	events, network *file
-
-	mu     sync.Mutex
-	err    error // the first one of a file: something is missing in the recording
-	closed bool
+	mu       sync.Mutex
+	err      error // the first one of a file: something is missing in the part
+	part     *part // nil between two of them
+	pictures int   // so far, for their names
+	drops    int   // calls of DropPictures
 }
 
-type file struct {
-	*bufio.Writer
-	f *os.File
+// part is what one zip file gets, beside the requests.
+type part struct {
+	dir    string
+	file   *os.File
+	events *bufio.Writer
+	files  map[string]content // by their name in the zip
+	run    map[string]bool    // the calls that have begun in it and have not ended
 }
 
-// Before is the start of an action. Call is its name in the recording, Parent that of the
-// action around it. A viewer hides the groups "getter" and "configuration" at first.
+// content says what is in a file, which decides how it is cleaned.
+type content int
+
+const (
+	text content = iota
+	tree         // an aria snapshot
+	picture
+)
+
+// Before is the start of an action.
 type Before struct {
 	Call   string   `json:"callId"`
 	Time   float64  `json:"startTime"`
@@ -60,21 +77,37 @@ type Before struct {
 	Class  string   `json:"class"`
 	Method string   `json:"method"`
 	Params struct{} `json:"params"`
+	Stack  []Place  `json:"stack,omitempty"`
 	Page   string   `json:"pageId,omitempty"`
 	Parent string   `json:"parentId,omitempty"`
 	Group  string   `json:"group,omitempty"`
 }
 
-// Input is the point of the viewport that the mouse goes to.
+// Place is a line of the program.
+type Place struct {
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Column   int    `json:"column"`
+	Function string `json:"function,omitempty"`
+}
+
+// Input is where the mouse meets the page.
 type Input struct {
 	Call  string `json:"callId"`
 	Point Point  `json:"point"`
 }
 
-// Point is a place in the viewport.
+// Point is a place in the main viewport.
 type Point struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
+}
+
+// Log is a line of the log of an action.
+type Log struct {
+	Call    string  `json:"callId"`
+	Time    float64 `json:"time"`
+	Message string  `json:"message"`
 }
 
 // After is the end of an action.
@@ -84,38 +117,93 @@ type After struct {
 	Error *Error  `json:"error,omitempty"`
 }
 
-// Error is why an action failed.
+// Error is why an action, or a script of the page, has failed.
 type Error struct {
 	Name    string `json:"name"`
 	Message string `json:"message"`
+	Stack   string `json:"stack,omitempty"`
 }
 
-// first is the time of the start of a recording: a viewer takes 0 for an unknown time.
+// Console is a message of a script.
+type Console struct {
+	Time     float64  `json:"time"`
+	Page     string   `json:"pageId,omitempty"`
+	Kind     string   `json:"messageType"`
+	Text     string   `json:"text"`
+	Location Location `json:"location"`
+}
+
+// Location is a line of a script, counted from 0.
+type Location struct {
+	URL    string `json:"url"`
+	Line   int    `json:"lineNumber"`
+	Column int    `json:"columnNumber"`
+}
+
+// Event is something that a page does.
+type Event struct {
+	Time   float64 `json:"time"`
+	Class  string  `json:"class"`
+	Method string  `json:"method"`
+	Params any     `json:"params"`
+	Page   string  `json:"pageId,omitempty"`
+}
+
+// first is the time of the start. It only has to be more than 0.
 const first = 1000
 
 // New starts a recording in a directory of its own, which Remove deletes.
 func New(dir string, s Start) (*Recording, error) {
-	r := &Recording{dir: dir, start: time.Now()}
-	for _, to := range []**file{&r.events, &r.network} {
-		f, err := os.CreateTemp(dir, "")
-		if err != nil {
-			return nil, errors.Join(err, r.Remove())
-		}
-		*to = &file{bufio.NewWriter(f), f}
+	requests := filepath.Join(dir, "requests")
+	err := os.Mkdir(requests, 0o700)
+	r := &Recording{dir: dir, about: s, start: time.Now()}
+	if err == nil {
+		r.Requests, err = har.New(requests, har.Options{Bodies: har.Attach})
 	}
+	if err != nil {
+		return nil, errors.Join(err, os.RemoveAll(dir))
+	}
+	return r, nil
+}
+
+// At returns the time of a moment.
+func (r *Recording) At(t time.Time) float64 { return first + har.Millis(t.Sub(r.start)) }
+
+// Begin starts a part, and drops one that nobody has written.
+func (r *Recording) Begin(title string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	err := r.end()
+	if err != nil {
+		return err
+	}
+	p := &part{files: map[string]content{}, run: map[string]bool{}}
+	if p.dir, err = os.MkdirTemp(r.dir, "part-"); err != nil {
+		return err
+	}
+	if p.file, err = os.Create(filepath.Join(p.dir, "events")); err != nil {
+		return err
+	}
+	p.events = bufio.NewWriter(p.file)
+	r.part, r.err = p, nil
+
 	type size struct {
 		Width  int `json:"width"`
 		Height int `json:"height"`
 	}
 	type options struct {
-		BaseURL   string `json:"baseURL,omitempty"`
-		UserAgent string `json:"userAgent,omitempty"`
-		Viewport  size   `json:"viewport"`
+		BaseURL   string  `json:"baseURL,omitempty"`
+		UserAgent string  `json:"userAgent,omitempty"`
+		Viewport  size    `json:"viewport"`
+		Scale     float64 `json:"deviceScaleFactor,omitempty"`
+		Mobile    bool    `json:"isMobile,omitempty"`
 	}
-	r.add("context-options", struct {
+	now, s := time.Now(), r.about
+	r.write("context-options", struct {
 		Version   int     `json:"version"`
 		Origin    string  `json:"origin"`
 		Browser   string  `json:"browserName"`
+		Channel   string  `json:"channel,omitempty"`
 		Platform  string  `json:"platform"`
 		Maker     string  `json:"playwrightVersion"`
 		WallTime  float64 `json:"wallTime"`
@@ -124,152 +212,204 @@ func New(dir string, s Start) (*Recording, error) {
 		TestID    string  `json:"testIdAttributeName"`
 		Options   options `json:"options"`
 	}{
-		version, "library", s.Browser, runtime.GOOS, "saltimbanque", float64(r.start.UnixMicro()) / 1000, first, s.Title, s.TestID,
-		options{s.BaseURL, s.UserAgent, size{s.Width, s.Height}},
+		version, "library", s.Browser, s.Channel, runtime.GOOS, "saltimbanque", float64(now.UnixMicro()) / 1000, r.At(now), title, s.TestID,
+		options{s.BaseURL, s.UserAgent, size{s.Width, s.Height}, s.Scale, s.Mobile},
 	})
-	return r, nil
+	return r.err
 }
 
-// At returns a moment as the events have it.
-func (r *Recording) At(t time.Time) float64 { return first + har.Millis(t.Sub(r.start)) }
-
-func (r *Recording) Before(e Before) { r.add("before", e) }
-func (r *Recording) Input(e Input)   { r.add("input", e) }
-func (r *Recording) After(e After)   { r.add("after", e) }
-
-// Page tells of a page before the first event that names it.
-func (r *Recording) Page(id string, at float64) {
-	type params struct {
-		Page string `json:"pageId"`
-	}
-	r.add("event", struct {
-		Time   float64 `json:"time"`
-		Class  string  `json:"class"`
-		Method string  `json:"method"`
-		Params params  `json:"params"`
-	}{at, "BrowserContext", "page", params{id}})
-}
-
-// Request adds a request that has ended.
-func (r *Recording) Request(e *har.Entry) {
-	r.write(r.network, "resource-snapshot", struct {
-		Snapshot *har.Entry `json:"snapshot"`
-	}{e})
-}
-
-func (r *Recording) add(kind string, event any) { r.write(r.events, kind, event) }
-
-func (r *Recording) write(to *file, kind string, event any) {
-	line, err := json.Marshal(event)
+// Recording reports whether a part has begun.
+func (r *Recording) Recording() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.closed || r.err != nil {
+	return r.part != nil
+}
+
+// Has reports whether the call has begun in this part and has not ended.
+func (r *Recording) Has(call string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.part != nil && r.part.run[call]
+}
+
+func (r *Recording) Before(e Before) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.part != nil {
+		r.part.run[e.Call] = true
+		r.write("before", e)
+	}
+}
+
+// ofCall writes something about an action. One that has begun before the part is not in it.
+func (r *Recording) ofCall(call, kind string, event any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.part != nil && r.part.run[call] {
+		r.write(kind, event)
+	}
+}
+
+func (r *Recording) Input(e Input) { r.ofCall(e.Call, "input", e) }
+func (r *Recording) Log(e Log)     { r.ofCall(e.Call, "log", e) }
+
+func (r *Recording) After(e After) {
+	r.ofCall(e.Call, "after", e)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.part != nil {
+		delete(r.part.run, e.Call)
+	}
+}
+
+func (r *Recording) Console(e Console) { r.add("console", e) }
+func (r *Recording) Event(e Event)     { r.add("event", e) }
+
+func (r *Recording) add(kind string, event any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.write(kind, event)
+}
+
+// write adds a line to the part. Recording.mu is held.
+func (r *Recording) write(kind string, event any) {
+	if r.part == nil || r.err != nil {
 		return
 	}
+	line, err := json.Marshal(event)
 	if err == nil {
-		_, err = fmt.Fprintf(to, `{"type":%q,%s`+"\n", kind, line[1:])
+		_, err = fmt.Fprintf(r.part.events, `{"type":%q,%s`+"\n", kind, line[1:])
 	}
 	r.err = err
 }
 
-// Close ends the recording: later events count no more.
-func (r *Recording) Close() {
+// Frame is a picture of a page while it changes.
+type Frame struct {
+	Page   string  `json:"pageId"`
+	File   string  `json:"file"`
+	Width  int     `json:"width"`
+	Height int     `json:"height"`
+	Time   float64 `json:"timestamp"`
+	Drawn  float64 `json:"frameSwapWallTime,omitempty"` // milliseconds since 1970
+}
+
+// Film adds a picture as JPEG, unless DropPictures was called since it was taken. drops is
+// what Drops gave before. e has no File yet.
+func (r *Recording) Film(e Frame, jpeg []byte, drops int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.closed = true
+	if drops != r.drops {
+		return
+	}
+	r.pictures++
+	e.File = fmt.Sprintf("screencast/%s-%d.jpeg", e.Page, r.pictures)
+	if r.store(e.File, jpeg, picture) {
+		r.write("screencast-frame", e)
+	}
 }
 
-// WriteZip writes what was recorded until Close. clean covers the secrets in a text; without
-// one, the texts go out as they are.
-func (r *Recording) WriteZip(ctx context.Context, to io.Writer, clean func(context.Context, string) string) error {
-	if r.err != nil {
-		return fmt.Errorf("keep the events: %w", r.err)
-	}
-	z := zip.NewWriter(to)
-	for _, part := range []struct {
-		name string
-		from *file
-	}{{"trace.trace", r.events}, {"trace.network", r.network}} {
-		if err := part.from.Flush(); err != nil {
-			return err
-		}
-		if _, err := part.from.f.Seek(0, io.SeekStart); err != nil {
-			return err
-		}
-		out, err := z.CreateHeader(&zip.FileHeader{Name: part.name, Method: zip.Deflate, Modified: r.start})
-		if err != nil {
-			return err
-		}
-		if err := copyLines(ctx, out, part.from.f, clean); err != nil {
-			return err
-		}
-	}
-	return z.Close()
+// The moments of an action at which a snapshot is taken.
+const (
+	AtStart = "before"
+	AtInput = "action"
+	AtEnd   = "after"
+)
+
+// Shown is a snapshot of a page in a file of its own.
+type Shown struct {
+	Call  string  `json:"callId"`
+	Phase string  `json:"phase"`
+	Page  string  `json:"pageId"`
+	Time  float64 `json:"timestamp"`
+	File  string  `json:"file"`
 }
 
-func copyLines(ctx context.Context, to io.Writer, from io.Reader, clean func(context.Context, string) string) error {
-	in := bufio.NewReader(from)
-	for {
-		line, err := in.ReadBytes('\n')
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if clean != nil {
-			if line, err = cleanLine(ctx, line, clean); err != nil {
-				return err
+// Picture adds a picture of an action as PNG. drops is that of Film.
+func (r *Recording) Picture(e Shown, png []byte, drops int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if drops == r.drops {
+		r.shown("screenshot", e, "screenshots/"+e.Call+"-"+e.Phase+".png", png, picture)
+	}
+}
+
+// Drops counts the calls of DropPictures.
+func (r *Recording) Drops() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.drops
+}
+
+// Aria adds the accessible content of a page.
+func (r *Recording) Aria(e Shown, json []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.shown("aria-snapshot", e, "aria/"+e.Call+"-"+e.Phase+".json", json, tree)
+}
+
+// shown adds a file and the event for it. Recording.mu is held.
+func (r *Recording) shown(kind string, e Shown, name string, data []byte, is content) {
+	if e.File = name; r.store(name, data, is) {
+		r.write(kind, e)
+	}
+}
+
+// DropPictures removes the pictures so far: one of them can show a secret that nobody knew.
+func (r *Recording) DropPictures() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.drops++
+	if r.part == nil {
+		return
+	}
+	for name, is := range r.part.files {
+		if is == picture {
+			delete(r.part.files, name) // WriteZip then leaves out what names it
+			if err := os.Remove(r.part.path(name)); r.err == nil {
+				r.err = err
 			}
 		}
-		if ctx.Err() != nil { // what clean has returned since is no text any more
-			return ctx.Err()
-		}
-		if _, err := to.Write(line); err != nil {
-			return err
-		}
 	}
 }
 
-// cleanLine goes through the texts one by one: written as JSON, a secret looks different.
-func cleanLine(ctx context.Context, line []byte, clean func(context.Context, string) string) ([]byte, error) {
-	d := json.NewDecoder(bytes.NewReader(line))
-	d.UseNumber()
-	var event map[string]any
-	if err := d.Decode(&event); err != nil {
-		return nil, err
+// store keeps a file of the part. Recording.mu is held.
+func (r *Recording) store(name string, data []byte, is content) bool {
+	if r.part == nil || r.err != nil {
+		return false
 	}
-	var walk func(any) any
-	walk = func(v any) any {
-		switch v := v.(type) {
-		case string:
-			return clean(ctx, v)
-		case []any:
-			for i := range v {
-				v[i] = walk(v[i])
-			}
-		case map[string]any:
-			for name := range v {
-				v[name] = walk(v[name])
-			}
-		}
-		return v
+	if _, known := r.part.files[name]; !known {
+		r.part.files[name] = is
+		r.err = os.WriteFile(r.part.path(name), data, 0o600)
 	}
-	kind := event["type"]
-	walk(event)
-	event["type"] = kind // a secret can be the same word
-	out, err := json.Marshal(event)
-	return append(out, '\n'), err
+	return r.err == nil
 }
 
-// Remove closes the files and deletes them.
+// path returns where a file is until the zip is written.
+func (p *part) path(name string) string { return filepath.Join(p.dir, digest([]byte(name))) }
+
+func digest(b []byte) string {
+	sum := sha1.Sum(b) //nolint:gosec // see the import
+	return hex.EncodeToString(sum[:])
+}
+
+// End drops the part.
+func (r *Recording) End() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.end()
+}
+
+func (r *Recording) end() error {
+	p := r.part
+	if r.part = nil; p == nil {
+		return nil
+	}
+	return p.remove()
+}
+
+func (p *part) remove() error { return errors.Join(p.file.Close(), os.RemoveAll(p.dir)) }
+
+// Remove deletes everything.
 func (r *Recording) Remove() error {
-	r.Close()
-	var err error
-	for _, f := range []*file{r.events, r.network} {
-		if f != nil {
-			err = errors.Join(err, f.f.Close())
-		}
-	}
-	return errors.Join(err, os.RemoveAll(r.dir))
+	return errors.Join(r.End(), r.Requests.Remove(), os.RemoveAll(r.dir))
 }

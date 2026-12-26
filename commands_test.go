@@ -235,11 +235,24 @@ func commandsOfARun(t *testing.T, done func(action string, c cost)) {
 		return err
 	})
 	step("upload", func(ctx context.Context) error { return p.Locator("#file").SetInputFiles(ctx, File{Path: upload}) })
+	step("upload with a file chooser", func(ctx context.Context) error {
+		c, err := p.FileChooser(ctx, clickOn("#file"))
+		if err != nil {
+			return err
+		}
+		return c.SetFiles(ctx, File{Path: upload})
+	})
 	step("expect", func(ctx context.Context) error { return Expect(p.Locator("p")).ToHaveText(ctx, "a text") })
+	overlay := p.AddLocatorHandler(p.GetByRole("dialog"), func(context.Context, *Locator) error { return nil })
+	step("expect with an overlay to look for", func(ctx context.Context) error { return Expect(p.Locator("p")).ToHaveText(ctx, "a text") })
+	overlay.Stop()
 	step("evaluate on an element", func(ctx context.Context) error { return p.Locator("p").Evaluate(ctx, "e => e.id", nil) })
 	step("move the mouse", func(ctx context.Context) error { return p.Mouse().Move(ctx, 5, 5) })
 	step("screenshot", func(ctx context.Context) error { _, err := p.Screenshot(ctx); return err })
 	step("screenshot with a covered text", func(ctx context.Context) error { _, err := p.Screenshot(ctx, MaskText("a text")); return err })
+	step("expect a picture", func(ctx context.Context) error {
+		return ExpectPage(p).Not().ToHaveScreenshot(ctx, whitePicture(t, 9, 9))
+	})
 	step("popup", func(ctx context.Context) error {
 		popup, err := p.Popup(ctx, clickOn("text=open"))
 		if err != nil {
@@ -283,4 +296,11 @@ func commandsOfARun(t *testing.T, done func(action string, c cost)) {
 	step("go forward", func(ctx context.Context) error { _, err := p.GoForward(ctx); return err })
 	step("storage state", func(ctx context.Context) error { _, err := p.Context().StorageState(ctx); return err })
 	step("close the page", func(context.Context) error { return p.Close() })
+	step("open a page with a touch screen", func(ctx context.Context) (err error) {
+		if p, err = b.NewPage(ctx, HydrationGrace(time.Minute), Touch()); err != nil {
+			return err
+		}
+		return visit("/start")(ctx)
+	})
+	step("tap", func(ctx context.Context) error { return p.Locator("button >> nth=0").Tap(ctx) })
 }

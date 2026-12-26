@@ -1,0 +1,56 @@
+[
+ {
+  "id": "STO-01",
+  "priority": "P0",
+  "title": "The local storage of all origins that were open",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:24 ST-001, ST-007"
+ },
+ {
+  "id": "STO-02",
+  "priority": "P0",
+  "title": "Start with a state, and put another in its place",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:54 ST-002, ST-008"
+ },
+ {
+  "id": "STO-03",
+  "priority": "P0",
+  "title": "An origin that is none",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:111 ST-003"
+ },
+ {
+  "id": "STO-04",
+  "priority": "P0",
+  "title": "A service worker does not come between",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:411 ST-012, ST-013"
+ },
+ {
+  "id": "STO-05",
+  "priority": "P0",
+  "title": "The storage of an iframe of another site",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:516 ST-014, ST-015"
+ },
+ {
+  "id": "STO-06",
+  "priority": "P0",
+  "title": "Databases",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:130 ST-004, ST-016, ST-017, ST-018, ST-019"
+ },
+ {
+  "id": "STO-07",
+  "priority": "P1",
+  "title": "A database as older versions of Playwright wrote it",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:738 ST-033"
+ },
+ {
+  "id": "STO-08",
+  "priority": "P0",
+  "title": "Files of an origin",
+  "upstream": "playwright tests/library/browsercontext-storage-state.spec.ts:214 ST-005"
+ },
+ {
+  "id": "STO-09",
+  "priority": "P0",
+  "title": "Local storage and session storage of a page",
+  "upstream": "playwright tests/page/page-localstorage.spec.ts:21 ST-023, ST-024, ST-025, ST-026, ST-027, ST-028, ST-029, ST-030, ST-031"
+ }
+]

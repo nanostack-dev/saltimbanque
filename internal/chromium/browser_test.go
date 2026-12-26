@@ -3,11 +3,13 @@ package chromium
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -39,7 +41,7 @@ func (e *engine) receive(id driver.PageID, events ...driver.Event) {
 // find waits for an event of a page. A nil match takes the first one of its type.
 func find[T driver.Event](t *testing.T, e *engine, id driver.PageID, match func(T) bool) T {
 	t.Helper()
-	limit := time.After(20 * time.Second)
+	limit := time.After(time.Minute) // a body of 40 MB takes long on a busy machine
 	for {
 		e.mu.Lock()
 		for _, event := range e.events[id] {
@@ -60,7 +62,7 @@ func find[T driver.Event](t *testing.T, e *engine, id driver.PageID, match func(
 
 func open(t *testing.T, args ...string) (*Browser, *engine) {
 	t.Helper()
-	path, err := Kind{}.Find(false)
+	path, err := Kind{}.Find(false, "")
 	switch {
 	case runtime.GOOS == "windows":
 		t.Skip("this test starts the browser in the way of unix")
@@ -101,11 +103,11 @@ func pipe(t *testing.T) (r, w *os.File) {
 
 func newTestPage(t *testing.T, b *Browser, e *engine) driver.PageID {
 	t.Helper()
-	c, err := b.NewContext(t.Context(), driver.Settings{Width: 800, Height: 600})
+	c, err := b.NewContext(t.Context(), driver.Settings{Size: driver.Size{Width: 800, Height: 600}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.NewPage(t.Context(), false)
+	id, err := c.NewPage(t.Context(), driver.NewPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +153,12 @@ func eventually(t *testing.T, what string, cond func() bool) {
 }
 
 // A context or page whose creation was given up does not stay in the browser.
+func TestPermissionsAreKnown(t *testing.T) {
+	if known := slices.Sorted(maps.Keys(permissions)); !slices.Equal(known, driver.Permissions) {
+		t.Errorf("driver.Permissions has other names than %q", known)
+	}
+}
+
 func TestGivenUpCreation(t *testing.T) {
 	b, _ := open(t)
 	var group sync.WaitGroup
@@ -168,14 +176,14 @@ func TestGivenUpCreation(t *testing.T) {
 	group.Wait()
 	eventually(t, "no context is left", func() bool { return b.count(t, "Target.getBrowserContexts") == 0 })
 
-	c, err := b.NewContext(t.Context(), driver.Settings{Width: 800, Height: 600})
+	c, err := b.NewContext(t.Context(), driver.Settings{Size: driver.Size{Width: 800, Height: 600}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	given := 0
 	for i := range 60 {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Duration(i)*300*time.Microsecond)
-		if _, err := c.NewPage(ctx, false); err == nil {
+		if _, err := c.NewPage(ctx, driver.NewPage{}); err == nil {
 			given++
 		}
 		cancel()

@@ -1,0 +1,128 @@
+[
+ {
+  "id": "FCH-01",
+  "priority": "P0",
+  "title": "A file for a chooser",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:287 FC-017, FC-007, FC-021"
+ },
+ {
+  "id": "FCH-02",
+  "priority": "P1",
+  "title": "Many files, and a directory",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:385 FC-022, FC-023"
+ },
+ {
+  "id": "FCH-03",
+  "priority": "P0",
+  "title": "An input outside of the document",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:121 FC-008"
+ },
+ {
+  "id": "FCH-04",
+  "priority": "P0",
+  "title": "An input in an iframe",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:58 FC-004, FC-009"
+ },
+ {
+  "id": "FCH-05",
+  "priority": "P0",
+  "title": "An input in an iframe of another site",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts:355 OO-023"
+ },
+ {
+  "id": "FCH-06",
+  "priority": "P1",
+  "title": "The iframe is gone at once",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:178 FC-010"
+ },
+ {
+  "id": "FCH-07",
+  "priority": "P1",
+  "title": "No chooser comes",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:201 FC-011, FC-012"
+ },
+ {
+  "id": "FCH-08",
+  "priority": "P1",
+  "title": "Choosers after a navigation to another site",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:398 FC-024, FC-025"
+ },
+ {
+  "id": "FCH-09",
+  "priority": "P1",
+  "title": "A chooser needs a person",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:434 FC-026, FC-027, FC-028"
+ },
+ {
+  "id": "FCH-10",
+  "priority": "P1",
+  "title": "A script opens it and waits",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:328 FC-019, FC-020"
+ },
+ {
+  "id": "FCH-11",
+  "priority": "P1",
+  "title": "A folder, also through a label",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:38 IF-002, IF-003"
+ },
+ {
+  "id": "FCH-12",
+  "priority": "P1",
+  "title": "A folder for a field of files, and the other way round",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:121 IF-006, IF-007"
+ },
+ {
+  "id": "FCH-13",
+  "priority": "P1",
+  "title": "A file after a popup, and with a policy",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:144 IF-008, IF-015"
+ },
+ {
+  "id": "FCH-14",
+  "priority": "P1",
+  "title": "The kind of a file, and a second choice",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:309 IF-016, IF-020"
+ },
+ {
+  "id": "FCH-15",
+  "priority": "P1",
+  "title": "The events leave a shadow root as those of a person",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:383 IF-019"
+ },
+ {
+  "id": "FCH-16",
+  "priority": "P2",
+  "title": "The page keeps the file in a database",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:456 IF-022"
+ },
+ {
+  "id": "FCH-20",
+  "priority": "P2",
+  "title": "Ten files of 50 MB",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:24 FC-001"
+ },
+ {
+  "id": "FCH-21",
+  "priority": "P2",
+  "title": "Several functions, functions that listen once, and the end by a signal",
+  "upstream": "playwright tests/page/page-filechooser.spec.ts:69 FC-002, FC-003, FC-005, FC-006, FC-013, FC-014, FC-015, FC-016, FC-018"
+ },
+ {
+  "id": "FCH-22",
+  "priority": "P2",
+  "title": "Mistakes with files",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:85 IF-004, IF-005, IF-010"
+ },
+ {
+  "id": "FCH-23",
+  "priority": "P2",
+  "title": "Large files, and names with spaces",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:160 IF-009, IF-011, IF-012, IF-013"
+ },
+ {
+  "id": "FCH-24",
+  "priority": "P2",
+  "title": "A page sends a large body by itself",
+  "upstream": "playwright tests/page/page-set-input-files.spec.ts:344 IF-017"
+ }
+]

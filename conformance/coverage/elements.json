@@ -1,0 +1,31 @@
+{
+  "not_ported": {
+    "MSE-21": "Mouse.Click with parts of pixels. The words of the cases take whole numbers; the browser rounds.",
+    "SEL-24": "A Choice is typed, so there is no wrong type and no null, and there are no handles of options.",
+    "DRG-20": "Upstream marks DD-006 and DD-007 as not working yet.",
+    "ASR-26": "Go has no undefined. nil is null here, and a property that is missing is equal to nothing, so a wrong name cannot pass.",
+    "ASR-27": "The words of the cases have no functions. TestExpectPage and the cases of wait-url cover them; Go has no URLPattern."
+  },
+  "partial": {
+    "SEL-17": "SO-021 passes null, which Go does not have. No choice at all does the same.",
+    "MSE-07": "The textarea is moved to a known place, because the words of the cases take no variables."
+  },
+  "differences": {
+    "DRG-19": "saltimbanque adds a small first move, which drag libraries wait for, and rests on the target before it lets go.",
+    "DRP-05": "In an iframe, Playwright sends the position in the main frame. Here clientX and clientY are those of the document that gets the event, as in a real drop.",
+    "MSE-17": "An element that moves while the button is down gets no click in Playwright. Here it does, as in BTP-04.",
+    "SEL-22": "Several choices for a list that takes one are a mistake of the test. Playwright takes the first that fits.",
+    "OVL-06": "The function of Playwright goes on after the action has failed. Here it ends with the action, so the test does not count its calls.",
+    "OVL-10": "The error here tells what the overlay hides, and has the kind of a covered element.",
+    "ASR-07": "An element of the wrong kind is a mistake of the test, so it fails at once with ErrInvalid. Playwright tries until the end.",
+    "ASR-14": "No class at all is a mistake of the test. Playwright lets every element pass.",
+    "ASR-23": "An unknown property or role, and a part that is not there, compare nothing. In Playwright the check or its opposite passes.",
+    "ASR-24": "In Playwright a field with the name id hides the id of its form.",
+    "ARI-09": "A list of exact children at the top is about all of the element, or of the page. Playwright also takes any element deep inside that has these children.",
+    "ARI-13": "A template that compares nothing, or never matches, is a mistake of the test, so its opposite cannot pass. Playwright takes a wrong role and a wrong pattern as they are, and passes over /placeholder.",
+    "ARI-15": "The template can have the full address. Playwright compares it only as the page writes it, so the opposite passes for a link that is there.",
+    "ARI-27": "A snapshot without refs, and a check, leave the refs of the last one as they are, and an old ref fails at once. In Playwright each snapshot takes the refs away, and an action waits until its time is over.",
+    "ARI-32": "The limit of the depth holds in iframes too. Playwright shows all of an iframe whose content is at the limit.",
+    "ARI-39": "A document that is not there yet counts as an empty one. Playwright waits for it until its time is over, and leaves out its address."
+  }
+}

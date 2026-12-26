@@ -1,0 +1,22 @@
+{
+  "not_ported": {
+    "IMG-60": "Screenshot returns the bytes, and the program writes the file.",
+    "IMG-61": "JPEG and WebP take the quality, so PNG has none.",
+    "IMG-62": "Needs a hook right before the picture: TestAnimationsThatStartDuringThePicture.",
+    "IMG-63": "The limit here is 25 million pixels: TestScreenshotTooLarge.",
+    "IMG-64": "The words of the cases have no stored pictures. IMG-11 and IMG-33 look at the pixels of the same kinds of content.",
+    "IMG-65": "Needs an option for the scale of the screen.",
+    "IMG-67": "They need hooks or a page without a size. TestScreenshotIsCancelled and TestTransparentIsTakenBack stop a picture in the middle.",
+    "IMG-66": "go test does this. The files are tested in saltimbanquetest, and WebP and other comparators are not offered."
+  },
+  "partial": {
+    "IMG-09": "The lowest quality is 1 here, not 0."
+  },
+  "differences": {
+    "IMG-08": "A JPEG that must be transparent is a mistake of the test. Playwright takes it and draws white.",
+    "IMG-20": "A mask with a colour that a box cannot have covers nothing, so it is a mistake of the test. Playwright takes it.",
+    "IMG-30": "An endless animation that was paused is paused again after the picture, at the same time. In Playwright it runs then.",
+    "IMG-45": "A limit with which all pictures pass is a mistake of the test. Playwright takes it.",
+    "IMG-49": "Playwright compares in front of white, so a clear pixel is equal to a white one. Here they must be alike in front of black too."
+  }
+}

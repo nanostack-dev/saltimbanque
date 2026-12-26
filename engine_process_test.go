@@ -89,7 +89,7 @@ func TestFiftyLaunches(t *testing.T) {
 			content(t, p, "<p>x")
 		}
 		if i%7 == 0 {
-			killTree(b.proc.cmd.Process) // it can also go away by itself
+			killTree(processOf(b).cmd.Process) // it can also go away by itself
 		}
 		if err := b.Close(); err != nil {
 			t.Fatal(i, err)
@@ -121,7 +121,7 @@ func TestHelperProcess(t *testing.T) {
 	if _, err := b.NewPage(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	fmt.Println("profile", b.proc.profile.dir)
+	fmt.Println("profile", processOf(b).profile.dir)
 	select {}
 }
 
@@ -146,7 +146,7 @@ func TestParentIsKilled(t *testing.T) {
 	if len(browserProcesses(t, dir)) == 0 {
 		t.Fatal("the helper has no browser")
 	}
-	removeOrphans()
+	removeOrphans("")
 	if _, err := os.Stat(profileDir); err != nil {
 		t.Fatal("the janitor removed a profile in use")
 	}
@@ -168,7 +168,7 @@ func TestParentIsKilled(t *testing.T) {
 	if _, err := os.Stat(profileDir); !os.IsNotExist(err) {
 		t.Errorf("the next launch did not remove the old profile: %v", err)
 	}
-	if _, err := os.Stat(b.proc.profile.dir); err != nil {
+	if _, err := os.Stat(processOf(b).profile.dir); err != nil {
 		t.Errorf("the new profile: %v", err)
 	}
 }
@@ -184,13 +184,41 @@ func TestJanitorDrafts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	removeOrphans()
+	removeOrphans("")
 	for name, stays := range map[string]bool{"new": true, "old": false} {
 		_, err := os.Stat(filepath.Join(dir, draftPrefix+name))
 		equal(t, name+" draft stays", err == nil, stays)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "other")); err != nil {
 		t.Error("a directory of somebody else is gone")
+	}
+}
+
+// A recording has the requests as they were sent, with their secrets. So it must be where the next
+// browser removes what a killed program has left.
+func TestRecordingsOfAClientAreInAProfile(t *testing.T) {
+	unixOnly(t)
+	dir := privateTemp(t)
+	api, err := NewAPI(testContext(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	har := filepath.Join(t.TempDir(), "a.har")
+	if err := errors.Join(api.Tracing().Start(testContext(t)), api.Tracing().StartHAR(testContext(t), har)); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), profilePrefix) {
+		t.Errorf("while it records: %v, %v", entries, err)
+	}
+	if err := api.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err = os.ReadDir(dir); err != nil || len(entries) > 0 {
+		t.Errorf("left: %v, %v", entries, err)
+	}
+	if err := api.Tracing().StartHAR(testContext(t), har); !errors.Is(err, ErrClosed) {
+		t.Errorf("after Close: %v", err)
 	}
 }
 
@@ -203,7 +231,7 @@ func TestKilledBrowserLeavesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		killTree(b.proc.cmd.Process)
+		killTree(processOf(b).cmd.Process)
 		if err := b.Close(); err != nil {
 			t.Error(err)
 		}
@@ -221,7 +249,7 @@ func TestProfileRemovesSocket(t *testing.T) {
 		"org.chromium.Chromium.Ab12": {"SingletonSocket", "SingletonCookie"},
 		"of somebody else":           {"SingletonSocket", "letter.txt"},
 	} {
-		p, err := newProfile()
+		p, err := newProfile("", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -247,9 +275,9 @@ func TestProfileRemovesSocket(t *testing.T) {
 
 // A page can ask for a new blocked address again and again.
 func TestRefusalsAreLimited(t *testing.T) {
-	n, err := startPolicy(func(_ context.Context, _, addr string) (net.Conn, error) {
+	n, err := startPolicy(&launchConfig{dial: func(_ context.Context, _, addr string) (net.Conn, error) {
 		return nil, fmt.Errorf("%w: %s", ErrBlocked, addr)
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +340,7 @@ func TestBrowserIsKilled(t *testing.T) {
 			result := make(chan error, 1)
 			go func() { result <- step(testContext(t), p) }()
 			time.Sleep(100 * time.Millisecond)
-			killTree(p.browser.proc.cmd.Process)
+			killTree(processOf(p.browser).cmd.Process)
 			select {
 			case err := <-result:
 				if !errors.Is(err, ErrClosed) {
@@ -368,7 +396,7 @@ func TestClosedByTheProgram(t *testing.T) {
 	s.Handle("/never", testserver.Route{Stall: true})
 	b := launchBrowser(t)
 	for name, closeIt := range map[string]func(*Page) error{
-		"page":    (*Page).Close,
+		"page":    func(p *Page) error { return p.Close() },
 		"context": func(p *Page) error { return p.Context().Close() },
 	} {
 		c, err := b.NewContext(testContext(t))
@@ -596,7 +624,7 @@ func TestSandbox(t *testing.T) {
 		return
 	}
 	t.Cleanup(func() { b.Close() })
-	if args := b.proc.cmd.Args; slices.Contains(args, "--no-sandbox") || !slices.Contains(args, "--lang=fr") {
+	if args := processOf(b).cmd.Args; slices.Contains(args, "--no-sandbox") || !slices.Contains(args, "--lang=fr") {
 		t.Errorf("the options are not all there: %q", args)
 	}
 	equal(t, "script", script[int](t, pageOf(t, b), "1 + 1"), 2)
@@ -783,8 +811,8 @@ func TestConsoleIsNotInErrors(t *testing.T) {
 		setTimeout(() => console.log(last), 100);
 	}`, last)
 	<-seen
-	killTree(b.proc.cmd.Process)
-	<-b.proc.ended // all its output is here
+	killTree(processOf(b).cmd.Process)
+	<-processOf(b).ended // all its output is here
 	var err error
 	eventually(t, "the status is known", func() bool {
 		_, err = b.NewContext(testContext(t))

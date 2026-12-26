@@ -33,7 +33,7 @@ func guideSection(t *testing.T, heading string) string {
 
 func TestGuideNamesEveryVerbAndOption(t *testing.T) {
 	guide := readFile(t, guideFile)
-	for _, name := range slices.Concat(names(scriptFields), names(stepFields), names(targetFields), states, modifiers) {
+	for _, name := range slices.Concat(names(scriptFields), names(stepFields), names(targetFields), names(overlayFields), states, modifiers) {
 		if !strings.Contains(guide, "`"+name) {
 			t.Errorf("the guide does not name %s", name)
 		}
@@ -103,7 +103,7 @@ func TestGuideShowsTheRealMessages(t *testing.T) {
 // The guide and the messages must agree on what does not exist.
 func TestGuideKnowsWhatDoesNotExist(t *testing.T) {
 	section := guideSection(t, "What does not exist")
-	for _, word := range []string{"wait", "sleep", "scroll", "drag", "evaluate", "if", "loop", "reload", "back", "focus"} {
+	for _, word := range []string{"wait", "sleep", "scroll", "evaluate", "if", "loop", "reload", "back", "focus"} {
 		if !strings.Contains(section, "`"+word+"`") {
 			t.Errorf("the guide does not name %s", word)
 		}

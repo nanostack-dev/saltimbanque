@@ -10,6 +10,7 @@ import (
 
 // A dialog stops all pages of its process. The error of the one that waits names it.
 func TestDialogOfAnotherPageIsNamed(t *testing.T) {
+	t.Parallel()
 	srv := startServer(t)
 	srv.Handle("/popup.html", testserver.Route{Body: `<button>b</button>`})
 	p := openPage(t)

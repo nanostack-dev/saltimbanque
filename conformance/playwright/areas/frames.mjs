@@ -33,6 +33,7 @@ export default ({ equal, matcher, pathOf }) => {
   };
 
   return {
+    shared: { frameOf },
     prefixes: {
       in: async (r, a) => {
         const inner = r.copy();

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
 )
@@ -35,6 +36,20 @@ type fakePage struct {
 	isShut    bool
 	covered   []string
 	hidden    []string
+	overlays  []string
+	clockAt   time.Time
+	mocks     []fakeMock // newest first
+	responses []fakeResponse
+}
+
+type fakeMock struct {
+	pattern string
+	answer  func(context.Context, heldRequest) error
+}
+
+type fakeResponse struct {
+	method string
+	status int
 }
 
 func newFake() *fakePage {
@@ -76,6 +91,10 @@ func (p *fakePage) press(ctx context.Context, key string) error { return p.call(
 func (p *fakePage) expectURL(ctx context.Context, pattern string) error {
 	return p.call(ctx, "expect url %s", pattern)
 }
+func (p *fakePage) expectAria(ctx context.Context, template string) error {
+	return p.call(ctx, "expect aria %q", template)
+}
+
 func (p *fakePage) expectTitle(ctx context.Context, want *Text) error {
 	return p.call(ctx, "expect title %s", flowValue(want))
 }
@@ -101,6 +120,61 @@ func (p *fakePage) watch(answer func(dialog) error, refused func(name string)) (
 	return func() { p.dialogs, p.refused = nil, nil }
 }
 
+func (p *fakePage) intercept(ctx context.Context, pattern string, answer func(context.Context, heldRequest) error) (func(), error) {
+	if err := p.call(ctx, "mock %s", pattern); err != nil {
+		return nil, err
+	}
+	p.mocks = append([]fakeMock{{pattern, answer}}, p.mocks...)
+	return func() {
+		p.mocks = slices.DeleteFunc(p.mocks, func(m fakeMock) bool { return m.pattern == pattern })
+	}, nil
+}
+
+func (p *fakePage) group(name string) (end func()) {
+	_ = p.call(context.Background(), "group %s", name)
+	return func() { _ = p.call(context.Background(), "end of group") }
+}
+
+func (p *fakePage) record(ctx context.Context, file recording) (func(context.Context) error, error) {
+	if err := p.call(ctx, "record %s", file.what); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		if err := p.call(ctx, "stop recording"); err != nil {
+			return err
+		}
+		_, err := io.WriteString(file.to, "{}")
+		return err
+	}, nil
+}
+
+func (p *fakePage) authenticate(ctx context.Context, login saltimbanque.HTTPCredentials) (func(), error) {
+	stop := func() { _ = p.call(context.Background(), "no login") }
+	return stop, p.call(ctx, "login %s %s %s", login.Origin, login.Username, login.Password)
+}
+
+func (p *fakePage) responds(ctx context.Context, pattern string, fits func(string, int, string) bool, action func(context.Context) error) error {
+	if err := action(ctx); err != nil {
+		return err
+	}
+	for _, r := range p.responses {
+		if err := p.call(ctx, "response %s %d for %s", r.method, r.status, pattern); err != nil {
+			return err
+		}
+		if fits(r.method, r.status, "https://shop.example/api") {
+			return nil
+		}
+	}
+	<-ctx.Done()
+	return &saltimbanque.Error{Op: "wait for an event", Kind: saltimbanque.ErrExpectation, Reason: "no such event came", Err: ctx.Err()}
+}
+
+func (p *fakePage) closeOverlay(when, click []lookup) (stop func()) {
+	text := p.find(when).(fakeElement).name + " -> " + p.find(click).(fakeElement).name
+	p.overlays = append(p.overlays, text)
+	return func() { p.overlays = append(p.overlays, "stop "+text) }
+}
+
 func (p *fakePage) siblings() []page {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -115,6 +189,15 @@ func (p *fakePage) browser() string            { return "chromium" }
 func (p *fakePage) address() string            { return "https://shop.example/" + p.name }
 func (p *fakePage) closed() bool               { return p.isShut }
 func (p *fakePage) public() *saltimbanque.Page { return nil }
+
+func (p *fakePage) clockStart() (time.Time, bool) { return p.clockAt, !p.clockAt.IsZero() }
+func (p *fakePage) installClock(ctx context.Context, at time.Time) error {
+	p.clockAt = at
+	return p.call(ctx, "install the clock at %s", at.Format(time.RFC3339))
+}
+func (p *fakePage) clock(ctx context.Context, change ClockChange) error {
+	return p.call(ctx, "clock %s", change)
+}
 
 func (p *fakePage) hide(secret string) { p.hidden = append(p.hidden, secret) }
 
@@ -163,6 +246,12 @@ func (e fakeElement) setChecked(ctx context.Context, on bool) error {
 	return e.p.call(ctx, "check %s = %t", e.name, on)
 }
 func (e fakeElement) hover(ctx context.Context) error { return e.p.call(ctx, "hover %s", e.name) }
+func (e fakeElement) dragTo(ctx context.Context, to element) error {
+	return e.p.call(ctx, "drag %s to %s", e.name, to.(fakeElement).name)
+}
+func (e fakeElement) dragBy(ctx context.Context, way Position) error {
+	return e.p.call(ctx, "drag %s by %g, %g", e.name, way.X, way.Y)
+}
 func (e fakeElement) choose(ctx context.Context, c saltimbanque.Choice) error {
 	switch {
 	case c.Value != nil:

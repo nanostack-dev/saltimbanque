@@ -1,0 +1,19 @@
+<!doctype html>
+<title>Draft</title>
+<h1>Draft</h1>
+<label>Text <textarea></textarea></label>
+<a href="/history.html">History</a>
+<button>Discard</button>
+<p role="status"></p>
+<script>
+  let isDirty = false;
+  const status = text => document.querySelector('[role=status]').textContent = text;
+  document.querySelector('textarea').addEventListener('input', () => isDirty = true);
+  addEventListener('beforeunload', e => { if (isDirty) e.preventDefault(); });
+  document.querySelector('button').addEventListener('click', () => {
+    if (confirm('Discard the text?'))
+      isDirty = false;
+    location.href = '/history.html';
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') status(confirm('Close?') ? 'closed' : 'open'); });
+</script>

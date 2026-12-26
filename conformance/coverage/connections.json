@@ -1,0 +1,18 @@
+{
+  "not_ported": {
+    "CNN-30": "It needs a second protocol that carries connections back to the client. ssh -R, or an address that the server reaches, does it.",
+    "CNN-31": "The program that calls Serve chooses them, and Connect has none of them.",
+    "CNN-32": "The path is always a random one, because it is the password. Each client has a process of its own. Options have types.",
+    "CNN-33": "Serve takes a listener, and refuses one that other machines reach without AllowHosts: see TestServeIsCareful.",
+    "CNN-34": "There is no such directory: Video.SaveAs says where.",
+    "CNN-35": "See TestConnectFailures and TestConnectReasonOfTheServer, and TestWrongFrames of internal/websocket.",
+    "CNN-36": "Two programs in one browser see each other. ConnectChromium does it for those who want that.",
+    "CNN-37": "A trace is made of what comes over the connection, as in the cases TRC.",
+    "CNN-38": "The command line of saltimbanque has none: a server is a few lines of Go, see docs/remote.md.",
+    "CDC-30": "It needs a window and a page of Chromium for its own developers. It is a page without a process, as in CDC-05.",
+    "CDC-31": "There is no such directory. TestConnectChromiumLeavesNothing looks for what is left.",
+    "CDC-32": "See TestConnectChromiumPagesThatDoNotAnswer, TestConnectChromiumPrerenderedPage and TestConnectReasonOfTheServer.",
+    "CDC-33": "A Go program passes an address. The context of a profile has no options of the library, so engines need NewContext.",
+    "CDC-34": "net/http does this for the library: HTTP_PROXY and the certificates of the system hold. Untouched is in TestConnectChromiumDownloads."
+  }
+}

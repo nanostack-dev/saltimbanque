@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
@@ -89,6 +90,9 @@ func (c *Call) Arg(i int, out any) error {
 type scripts struct {
 	list  []driver.InitScript
 	bound map[string]boundFunction
+
+	sockets      []*socketRule // oldest first
+	socketScript int           // the number of the script that they share
 }
 
 type boundFunction func(ctx context.Context, call *Call) (any, error)
@@ -245,41 +249,59 @@ func bind(ctx context.Context, to scripted, name string, hidden bool, fn boundFu
 func install(ctx context.Context, to scripted, script driver.InitScript, undo func()) (stop func(), err error) {
 	b, own, applied := to.owner(), to.ownScripts(), make(chan struct{})
 	b.mu.Lock()
-	b.scripts++
-	script.Number = b.scripts
-	own.list = append(own.list[:len(own.list):len(own.list)], script) // the driver reads the old list
+	number := own.add(b, script)
 	to.sendScripts(func() { close(applied) })
 	b.mu.Unlock()
 	stop = func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()
-		for i, s := range own.list {
-			if s.Number == script.Number {
-				own.list = append(own.list[:i:i], own.list[i+1:]...)
-				to.sendScripts(nil)
-				if undo != nil {
-					undo()
-				}
-				return
+		if own.remove(number) {
+			to.sendScripts(nil)
+			if undo != nil {
+				undo()
 			}
 		}
 	}
+	if err := inForce(ctx, to, applied); err != nil {
+		stop()
+		return nil, err
+	}
+	return stop, nil
+}
+
+// add returns the number of the script. browserState.mu is held, here and in remove.
+func (s *scripts) add(b *Browser, script driver.InitScript) int {
+	b.scripts++
+	script.Number = b.scripts
+	s.list = append(s.list[:len(s.list):len(s.list)], script) // the driver reads the old list
+	return script.Number
+}
+
+func (s *scripts) remove(number int) bool {
+	i := slices.IndexFunc(s.list, func(o driver.InitScript) bool { return o.Number == number })
+	if i < 0 {
+		return false
+	}
+	s.list = append(s.list[:i:i], s.list[i+1:]...)
+	return true
+}
+
+// inForce waits until all processes have the scripts.
+func inForce(ctx context.Context, to scripted, applied <-chan struct{}) error {
 	gone, end := to.over()
 	select {
 	case <-gone:
-		err = end
+		return end
 	case <-ctx.Done():
-		err = ctx.Err()
+		return ctx.Err()
 	case <-applied:
 		select {
 		case <-gone: // the driver answers for a page that is gone too
-			err = end
+			return end
 		default:
-			return stop, nil
+			return nil
 		}
 	}
-	stop()
-	return nil, err
 }
 
 // maxCalls is how many functions of Expose can run for one page. A page can call faster
@@ -290,6 +312,10 @@ func (p *Page) onBindingCalled(e driver.BindingCalled) {
 	f := p.frameIDs[e.Frame]
 	var bound injected.BoundCall
 	if f == nil || json.Unmarshal([]byte(e.Text), &bound) != nil {
+		return
+	}
+	if bound.Socket != nil {
+		p.onSocketCall(f, e.World, bound.Socket)
 		return
 	}
 	fn := p.scripts.bound[bound.Name]

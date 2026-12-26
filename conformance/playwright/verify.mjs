@@ -4,7 +4,9 @@
 //   go build -o /tmp/serve ./internal/testserver/serve
 //   node conformance/playwright/verify.mjs --server /tmp/serve \
 //     --playwright /path/to/node_modules/playwright \
-//     [--browser NAME] [--executable BINARY] [--run REGEXP] [--jobs N] [--verbose 1]
+//     [--browser NAME] [--executable BINARY] [--full BINARY] [--run REGEXP] [--jobs N] [--verbose 1]
+//
+// --full is the browser for extensions; without it, that is the one which Playwright installs.
 //
 // The script format is described in ../doc.go. This file and those in areas/ have the
 // same words as the Go files. The cases with Go code have no counterpart here.
@@ -14,7 +16,8 @@
 //
 //   commands  name: (r, a) => ...
 //   prefixes  the same, for commands that take another command
-//   options   name: value => options of browser.newContext
+//   options   name: value => options of browser.newContext, or a promise of them
+//   launches  name: value => options of browserType.launch
 //   events    name: { event, contextEvent, fn: (r, say) => (...args of the event) => ... }
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -82,6 +85,8 @@ function parseLines(lines, first = 1) {
     if (start) {
       const end = '>'.repeat(start[1].length);
       const last = lines.findIndex((l, j) => j > i && l.trim() === end);
+      if (last < 0)
+        throw new Error(`line ${number}: no ${end} for this block`);
       block = lines.slice(i + 1, last).join('\n');
       text = text.slice(0, -start[1].length).trim();
       i = last;
@@ -171,8 +176,8 @@ const matcher = word => word[0] === '/' ? parseRegex(word) : word[0] === '[' ? J
 function locate(page, word) {
   if (!/^(getBy\w+|locator|frameLocator)\(/.test(word))
     return page.locator(unquote(word));
-  // locator(...) inside an option must start at the page too.
-  return new Function('page', 'locator', `return page.${word}`)(page, s => page.locator(s));
+  // locator(...) inside an option must start at the page too. A frame has a method page.
+  return new Function('$at', `with ($at) { return $at.${word}; }`)(page);
 }
 
 function equal(got, want) {
@@ -190,10 +195,10 @@ const kinds = {
   covered: /intercepts pointer events/,
   navigation: /net::|interrupted by another navigation|Download is starting|page\.goto: Timeout|navigating/,
   expectation: /expect\(/,
-  closed: /has been closed|canceled|detached/,
+  closed: /has been closed|Browser closed|canceled|detached/,
   crashed: /crashed/,
-  invalid: /cannot be filled|Cannot|is not an? |Unknown key|Malformed/,
-  notapplied: /did not change its state/,
+  invalid: /cannot be filled|At least one of|Cannot|is not an? |Unknown key|Malformed|Expected options|Clipped area/,
+  notapplied: /did not change its state|did not accept the drop/,
   any: /./,
   timeout: /Timeout [\d.]+ms exceeded|Timeout: +\d+ms/,
 };
@@ -210,7 +215,7 @@ function matchKinds(error, groups) {
 // ---- commands ----
 
 const browserName = flags.browser ?? 'chromium';
-const launch = args => playwright[browserName].launch({ args, executablePath: flags.executable });
+const launch = (args, more = {}) => playwright[browserName].launch({ args, executablePath: flags.executable, ...more });
 const browsers = new Map();
 function browserWith(args) {
   if (!browsers.has(args))
@@ -218,35 +223,59 @@ function browserWith(args) {
   return browsers.get(args);
 }
 
+// settingsOf returns the options that are those of a context. navigationTimeout, which an area
+// adds, is none of newContext.
+const settingsOf = async options => Object.assign({}, ...await Promise.all(options.list.map(([name, value]) => contextOptions[name]?.(value))));
+
 class Runner {
-  static async open(options) {
+  static async open(text) {
     const r = new Runner();
     r.server = await ask({ op: 'new' });
-    r.vars = { PREFIX: r.server.prefix, CROSS: r.server.cross, HTTPS: r.server.https, CLOSED: await closedPort() };
-    r.own = options.has('own');
-    r.browser = await (r.own ? launch([]) : browserWith(options.get('args')));
-    r.context = await r.browser.newContext(Object.assign({}, ...options.list.map(([name, value]) => contextOptions[name]?.(value))));
-    r.context.setDefaultTimeout(10000);
-    r.page = await r.context.newPage();
-    r.tabs = [r.page];
-    r.shared = { jobs: [], dialogs: [], console: [], pageErrors: [], held: [], mode: '', events: [], listeners: [], requests: [], installed: [], frames: {} };
-    r.page.on('console', m => r.shared.console.push(m.text()));
-    r.page.on('pageerror', e => r.shared.pageErrors.push(e.message));
+    r.vars = { PREFIX: r.server.prefix, CROSS: r.server.cross, HTTPS: r.server.https, CLOSED: await closedPort(), SOCKS: r.server.socks, HOST: new URL(r.server.prefix).host, PORT: new URL(r.server.prefix).port };
+    const options = new Args(r.expand(text), null).options();
+    const launches = options.list.filter(([name]) => launchOptions[name]).map(([name, value]) => launchOptions[name](value));
+    r.own = options.has('own') || launches.length > 0;
+    r.browser = await (r.own ? launch([], Object.assign({}, ...launches)) : browserWith(options.get('args')));
+    r.shared = { contexts: [], jobs: [], dialogs: [], console: [], pageErrors: [], held: [], mode: '', events: [], listeners: [], requests: [], installed: [], frames: {}, pictures: {} };
+    await r.openContext(options);
     return r;
   }
 
+  async openContext(options, more = {}) {
+    const { navigationTimeout, ...own } = { ...await settingsOf(options), ...more };
+    const context = await this.browser.newContext(own);
+    this.shared.contexts.push(context);
+    this.use(context, await context.newPage(), navigationTimeout);
+  }
+
+  // As runner.use.
+  use(context, page, navigationTimeout) {
+    this.context = context;
+    this.context.setDefaultTimeout(10000);
+    if (navigationTimeout)
+      this.context.setDefaultNavigationTimeout(navigationTimeout);
+    this.page = page;
+    this.tabs = [this.page];
+    this.page.on('console', m => this.shared.console.push(m.text()));
+    this.page.on('pageerror', e => this.shared.pageErrors.push(e.message));
+  }
+
   async close() {
-    await this.context.close();
+    for (const context of this.shared.contexts)
+      await context.close();
     if (this.own)
       await this.browser.close();
     await ask({ op: 'close', server: this.server.server });
   }
 
+  expand(text) {
+    return Object.entries(this.vars).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), text);
+  }
+
   async play(lines) {
     for (const line of lines) {
-      const expand = text => Object.entries(this.vars).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), text);
       try {
-        await this.do(new Args(expand(line.text), line.block === null ? null : expand(line.block)));
+        await this.do(new Args(this.expand(line.text), line.block === null ? null : this.expand(line.block)));
       } catch (e) {
         throw new Error(`line ${line.number}: ${line.text}\n${clean(e)}`);
       }
@@ -307,11 +336,13 @@ async function failure(run) {
   }
 }
 
+const launchOptions = {}; // of the areas
 const contextOptions = {
   viewport: size => {
     const [width, height] = size.split('x').map(Number);
     return { viewport: { width, height } };
   },
+  insecure: () => ({ ignoreHTTPSErrors: true }),
   // Playwright always has what the options "history" and "downloads" turn on.
 };
 
@@ -487,6 +518,13 @@ function listenTo(r, source, isContext, name, whose) {
   r.shared.listeners.push(() => source.off(event, fn));
 }
 
+async function assetFile(r, name) {
+  const file = path.join(fs.mkdtempSync(path.join(temporary, 'file-')), path.basename(name));
+  fs.writeFileSync(file, Buffer.from(await (await fetch(`${r.server.cross}/${name}`)).arrayBuffer()));
+  fs.utimesSync(file, 1577934245, 1577934245);
+  return file;
+}
+
 const pathOf = (r, url) => url.startsWith(r.server.prefix) ? url.slice(r.server.prefix.length) : url;
 // Playwright has no frame yet for the first request of a popup.
 const pageOf = q => { try { return q.frame().page(); } catch { return undefined; } };
@@ -559,8 +597,9 @@ const commands = {
     const o = a.options();
     const header = Object.fromEntries(o.list.filter(p => p[0].includes(': ')).map(p => p[0].split(/: (.*)/s)));
     await ask({ op: 'handle', server: r.server.server, path: pathname, route: {
-      status: +o.get('status'), header, body: o.get('body') + block, asset: o.get('asset'),
+      status: +o.get('status'), header, body: o.get('body') + block, asset: o.get('asset'), auth: o.get('auth'),
       delay: o.has('delay') ? duration(o.get('delay')) * 1e6 : 0, stall: o.has('stall'), endless: o.has('endless'), destroy: o.has('destroy'),
+      breaks: +o.get('breaks'), cut: o.has('cut'), encoding: o.get('encoding'), damaged: o.has('damaged'),
     } });
   },
   redirect: (r, a) => ask({ op: 'handle', server: r.server.server, path: a.next(), route: { redirect: a.next() } }),
@@ -688,19 +727,7 @@ const commands = {
   upload: async (r, a) => {
     const target = locate(r.at, a.next());
     const o = a.options();
-    let files = [];
-    for (const [key, value] of o.list) {
-      if (key !== 'path')
-        continue;
-      const dir = fs.mkdtempSync(path.join(temporary, 'file-'));
-      const file = path.join(dir, path.basename(value));
-      fs.writeFileSync(file, Buffer.from(await (await fetch(`${r.server.cross}/${value}`)).arrayBuffer()));
-      fs.utimesSync(file, 1577934245, 1577934245);
-      files.push(file);
-    }
-    if (o.has('name'))
-      files = { name: o.get('name'), mimeType: o.get('mime'), buffer: Buffer.from(o.get('body')) };
-    await target.setInputFiles(files, o.timeout);
+    await target.setInputFiles(await filesOf(r, o), o.timeout);
   },
   waitfor: (r, a) => {
     const target = locate(r.at, a.next()), state = a.next();
@@ -792,7 +819,10 @@ const commands = {
         equal(fs.readFileSync(file, 'utf8'), o.get('body'));
       }
     }
-    const data = fs.readFileSync(await d.path());
+    const parts = [];
+    for await (const part of await d.createReadStream()) // it can be on another machine
+      parts.push(part);
+    const data = Buffer.concat(parts);
     if (o.has('body'))
       equal(data.toString(), o.get('body'));
     else if (!data.length)
@@ -810,7 +840,14 @@ const commands = {
 
 // ---- areas ----
 
-const kit = { ask, clean, duration, equal, evaluate, expect, failure, locate, matcher, parseLines, pathOf, playwright, sleep, temporary, unquote };
+// filesOf reads path=ASSET, or name= mime= body=.
+async function filesOf(r, o) {
+  if (o.has('name'))
+    return { name: o.get('name'), mimeType: o.get('mime'), buffer: Buffer.from(o.get('body')) };
+  return Promise.all(o.list.filter(([key]) => key === 'path').map(([, value]) => assetFile(r, value)));
+}
+
+const kit = { ask, assetFile, clean, duration, equal, evaluate, expect, failure, filesOf, locate, matcher, parseLines, pathOf, playwright, program: { executablePath: flags.executable }, full: flags.full, settingsOf, sleep, temporary, unquote };
 const add = (all, more = {}) => {
   for (const name of Object.keys(more)) {
     if (name in all)
@@ -823,6 +860,7 @@ for (const file of fs.readdirSync(path.join(here, 'areas')).sort()) {
   add(commands, area.commands);
   add(prefixes, area.prefixes);
   add(contextOptions, area.options);
+  add(launchOptions, area.launches);
   for (const [name, { event, contextEvent, fn }] of Object.entries(area.events ?? {})) {
     add(eventFunctions, { [name]: fn });
     add(eventNames, { [name]: event });
@@ -834,9 +872,9 @@ for (const file of fs.readdirSync(path.join(here, 'areas')).sort()) {
 
 async function runCase(c) {
   let lines = c.lines;
-  let options = new Args('', null).options();
+  let options = '';
   if (lines[0].text.startsWith('options ')) {
-    options = new Args(lines[0].text.slice('options '.length), null).options();
+    options = lines[0].text.slice('options '.length);
     lines = lines.slice(1);
   }
   const r = await Runner.open(options);

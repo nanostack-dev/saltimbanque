@@ -1,0 +1,308 @@
+=== ASR-01 P0 Indeterminate
+# playwright tests/page/expect-boolean.spec.ts:39 EX-004, EX-011 (Apache-2.0)
+content <input type=checkbox>
+assert input not indeterminate
+fails expectation,timeout expect input checked timeout=500ms
+fails expectation,timeout assert input indeterminate timeout=1s
+eval-on input e => { e.indeterminate = true; }
+assert input indeterminate
+expect input not checked
+content <div role=checkbox aria-checked=mixed>some</div>
+assert div indeterminate
+
+=== ASR-02 P0 Text in any case, and what is rendered
+# playwright tests/page/expect-to-have-text.spec.ts:93 EX-280, EX-281, EX-284 (Apache-2.0)
+content <div id=node>Text <span hidden>garbage</span> content</div>
+assert #node text "Text content" innertext
+assert #node not text "Text content"
+assert #node text "text GARBAGE content" ignorecase
+assert #node not text "text GARBAGE content"
+assert #node contains "EXT" ignorecase
+assert #node not contains "EXT"
+assert #node contains /^TEXT/ ignorecase
+assert #node not contains "garbage" innertext
+
+=== ASR-03 P0 Rendered text and shadow roots
+# playwright tests/page/expect-to-have-text.spec.ts:143 EX-285 (Apache-2.0)
+content <<
+  <div></div>
+  <script>
+    const div = document.querySelector('div');
+    const span = document.createElement('span');
+    span.textContent = 'some text';
+    div.attachShadow({ mode: 'open' }).appendChild(span);
+  </script>
+>>
+assert span text "some text"
+assert div text "some text"
+assert div contains "text"
+assert span text "some text" innertext
+assert span contains "text" innertext
+assert div not text "some text" innertext
+assert div not contains "text" innertext
+
+=== ASR-04 P0 Lists of texts and patterns
+# playwright tests/page/expect-to-have-text.spec.ts:227 EX-291, EX-300, EX-298, EX-299, EX-301 (Apache-2.0)
+content <div>Text    1</div><div>Text   2a</div><div>Text3</div>
+assert div text ["Text  1", "/Text   \\d+a/", "Text3"]
+assert div text ["tEXT 1", "TExt 2A", "text3"] ignorecase
+assert div not text ["tEXT 1", "TExt 2A", "text3"]
+assert div contains ["ext     1", "/ext3/"]
+assert div contains ["EXT 1", "eXt3"] ignorecase
+fails expectation assert div text ["Text 1", "/Text +\\d/", "Text3", "Extra"] timeout=500ms
+fails expectation assert div contains ["Text3", "Text3"] timeout=500ms
+fails expectation assert div contains ["Text 4"] timeout=500ms
+
+=== ASR-05 P0 Lists that are empty
+# playwright tests/page/expect-to-have-text.spec.ts:247 EX-293, EX-294, EX-295, EX-296, EX-297 (Apache-2.0)
+content <div id=div><p>Text</p></div>
+assert p not text []
+assert b text []
+assert b not text ["Test"]
+fails expectation assert b not text [] timeout=500ms
+start assert p text []
+eval () => { setTimeout(() => { div.innerHTML = ''; }, 200); }
+finish
+
+=== ASR-06 P0 Values of a multiple select
+# playwright tests/page/expect-to-have-value.spec.ts:49 EX-306, EX-307, EX-308, EX-309, EX-310 (Apache-2.0)
+content <<
+  <label for="colors">Pick a Color</label>
+  <select id="colors" multiple><option value="R">Red</option><option value="G">Green</option><option value="BB">Blue</option></select>
+>>
+assert select values []
+select select value=R value=G
+assert select values ["R", "G"]
+assert "text=Pick a Color" values ["R", "G"]
+assert select values ["/R/", "/G/"]
+assert select not values ["G", "R"]
+select select value=BB
+fails expectation assert select values ["B"] timeout=500ms
+fails expectation assert select values ["/R/", "/G/"] timeout=500ms
+
+=== ASR-07 P0 Values need a multiple select, also inverted
+# playwright tests/page/expect-to-have-value.spec.ts:117 EX-311, EX-312 (Apache-2.0)
+content <select><option value=R>Red</select><input value=foo>
+playwright fails expectation text="Not a select element with a multiple attribute" assert select values ["R"] timeout=500ms
+playwright fails expectation text="Not a select element with a multiple attribute" assert input not values ["foo"] timeout=500ms
+saltimbanque fails invalid text="Not a select element with a multiple attribute" assert select values ["R"] timeout=500ms
+saltimbanque fails invalid text="Not a select element with a multiple attribute" assert input not values ["foo"] timeout=500ms
+
+=== ASR-08 P0 Accessible name and description
+# playwright tests/page/expect-to-have-accessible.spec.ts:19 EX-259, EX-260 (Apache-2.0)
+content <div role="button" aria-label="Hello" aria-description="Bye"></div><button>foo&nbsp;bar&#10;baz</button>
+assert div name "Hello"
+assert div not name "hello"
+assert div name "hello" ignorecase
+assert div name /ell\w/
+assert div not name /hello/
+assert div name /hello/ ignorecase
+assert button name "foo bar baz"
+assert div description "Bye"
+assert div not description "bye"
+assert div description "bye" ignorecase
+assert div description /b\w/i
+assert div not description /bye/
+assert div description /bye/ ignorecase
+content <div role="button" aria-describedby="desc"></div><span id="desc">foo&nbsp;bar&#10;baz</span>
+assert div description "foo bar baz"
+
+=== ASR-09 P0 Accessible error message
+# playwright tests/page/expect-to-have-accessible.spec.ts:59 EX-261, EX-262, EX-272 (Apache-2.0)
+content <<
+  <form><input role="textbox" aria-invalid="true" aria-errormessage="error1 error2" />
+    <div id="error1">First error.</div><div id="error2">Second error.</div><div id="irrelevant">This should not be considered.</div></form>
+  <label for="file">File input</label><input id="file" aria-invalid="true" aria-errormessage="file-error" type="file" /><p id="file-error" role="alert">File is incorrect</p>
+>>
+assert "input[role=textbox]" error-message "First error. Second error."
+assert "input[role=textbox]" not error-message "first error. second error."
+assert "input[role=textbox]" error-message "first error. second error." ignorecase
+assert "input[role=textbox]" error-message /second.error./i
+assert "input[role=textbox]" not error-message /considered/
+assert getByLabel('File input') error-message "File is incorrect"
+
+=== ASR-10 P0 aria-invalid decides about the error message
+# playwright tests/page/expect-to-have-accessible.spec.ts:108 EX-263, EX-264, EX-265, EX-266, EX-267, EX-270, EX-271 (Apache-2.0)
+content <<
+  <input id=none aria-errormessage=e><input id=no aria-invalid=false aria-errormessage=e><input id=empty aria-invalid="" aria-errormessage=e>
+  <input id=yes aria-invalid=true aria-errormessage=e><input id=foo aria-invalid=foo aria-errormessage=e>
+  <input id=range type=number max=100 value=101 aria-invalid=false aria-errormessage=e><div id=e>Error message</div>
+>>
+assert #none not error-message "Error message"
+assert #no not error-message "Error message"
+assert #empty not error-message "Error message"
+assert #yes error-message "Error message"
+assert #foo error-message "Error message"
+assert #range error-message "Error message"
+fill #range 99
+assert #range not error-message "Error message"
+
+=== ASR-11 P0 Role
+# playwright tests/page/expect-to-have-accessible.spec.ts:196 EX-273 (Apache-2.0)
+content <div role="button">Button!</div><nav></nav><p id=p></p>
+assert div role button
+assert div not role checkbox
+assert nav role navigation
+fails expectation assert nav role button timeout=500ms
+
+=== ASR-12 P0 JavaScript properties
+# playwright tests/page/expect-misc.spec.ts:94 EX-188, EX-189, EX-190, EX-192, EX-194, EX-196, EX-199 (Apache-2.0)
+content <div></div>
+eval-on div e => { e.foo = { a: 1, b: 'string', c: new Date(1627503992000) }; e.text = 'string'; e.number = 2021; e.yes = true; e.no = false; e.none = null; }
+assert div property:foo {"a":1,"b":"string","c":{"date":1627503992000}}
+fails expectation assert div property:foo {"a":1,"b":"string","c":{"date":1627503992001}} timeout=300ms
+assert div not property:foo {"a":1,"b":"string"}
+assert div property:text "string"
+assert div not property:text "error"
+assert div property:number 2021
+assert div not property:number "2021"
+fails expectation text=2021 assert div property:number 1 timeout=300ms
+assert div property:yes true
+assert div property:no false
+fails expectation assert div property:no true timeout=300ms
+assert div property:none null
+
+=== ASR-13 P0 Properties of properties, and none
+# playwright tests/page/expect-misc.spec.ts:206 EX-200, EX-201, EX-198 (Apache-2.0)
+content <div></div>
+eval-on div e => { e.foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } }; }
+assert div property:foo.nested {"a":1,"b":"string","c":{"date":1627503992000}}
+assert div property:foo.nested.a 1
+assert div property:foo.nested.b "string"
+assert div property:foo.nested.c {"date":1627503992000}
+fails expectation assert div property:foo.bar {"a":1} timeout=300ms
+fails expectation text=1 assert div property:foo.nested.a 2 timeout=300ms
+assert div not property:foo.bar 1
+fails expectation assert div property:foo.bar null timeout=300ms
+
+=== ASR-14 P0 Some of the classes
+# playwright tests/page/expect-misc.spec.ts:272 EX-207, EX-208, EX-209 (Apache-2.0)
+content <div class="foo bar baz"></div><svg class="c1 c2" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>
+assert div contains-class "bar"
+assert div contains-class "baz bar"
+assert div contains-class "  bar   foo "
+assert div not contains-class "  baz   not-matching "
+assert div not contains-class "ba"
+assert svg contains-class "c1"
+fails expectation text="foo bar baz" assert div contains-class "does-not-exist" timeout=500ms
+playwright assert div contains-class ""
+saltimbanque fails invalid assert div contains-class ""
+
+=== ASR-15 P0 Classes of a list
+# playwright tests/page/expect-misc.spec.ts:304 EX-210, EX-211, EX-205, EX-206 (Apache-2.0)
+content <div class="foo"></div><div class="hello bar"></div><div class="baz"></div>
+assert div contains-class ["foo", "hello", "baz"]
+assert div not contains-class ["not-there", "hello", "baz"]
+assert div not contains-class ["foo", "hello"]
+assert div class ["foo", "hello bar", "/[a-z]az/"]
+assert div not class ["foo", "bar", "/[a-z]az/"]
+fails expectation assert div contains-class ["foo", "bar", "bar"] timeout=500ms
+
+=== ASR-16 P0 Attributes
+# playwright tests/page/expect-misc.spec.ts:425 EX-223, EX-224, EX-225, EX-226, EX-228 (Apache-2.0)
+content <div checked id=NoDe>Text content</div>
+assert div attribute:id "NoDe"
+assert div attribute:id "node" ignorecase
+assert div not attribute:id "node"
+assert div attribute:id /node/ ignorecase
+assert div attribute:checked ""
+assert div attribute:checked /.*/
+fails expectation assert div attribute:disabled "" timeout=500ms
+fails expectation assert div attribute:disabled /.*/ timeout=500ms
+assert div not attribute:disabled ""
+assert div not attribute:disabled /.*/
+fails expectation assert div not attribute:checked "" timeout=500ms
+assert div has-attribute:id
+assert div has-attribute:checked
+assert div not has-attribute:open
+
+=== ASR-17 P0 Styles, also of ::before and with a name of its own
+# playwright tests/page/expect-misc.spec.ts:519 EX-229, EX-230, EX-231 (Apache-2.0)
+content <<
+  <style>#node::before { color: rgb(255, 0, 0); content: "Text content"; }</style>
+  <div id=node style="color: rgb(0, 0, 255); --custom-color:#FF00FF;">Text content</div>
+>>
+assert #node css:color "rgb(0, 0, 255)"
+assert #node css:color "rgb(255, 0, 0)" pseudo=before
+assert #node not css:color "rgb(0, 0, 255)" pseudo=before
+assert #node css:content "none" pseudo=after
+assert #node css:--custom-color "#FF00FF"
+
+=== ASR-18 P0 Identifier
+# playwright tests/page/expect-misc.spec.ts:547 EX-232 (Apache-2.0)
+content <div id=node>Text content</div><p>x</p>
+assert div id "node"
+assert div id /^no/
+assert div not id "nod"
+assert p id ""
+
+=== ASR-19 P0 A part in the viewport
+# playwright tests/page/expect-misc.spec.ts:567 EX-234, EX-233 (Apache-2.0)
+content <style>body, div, html { padding: 0; margin: 0; }</style><div id=big style="height: 400vh;"></div><p id=small>foo</p>
+assert div in-viewport
+assert div in-viewport ratio=0.1
+assert div in-viewport ratio=0.24
+assert div in-viewport ratio=0.25
+assert div not in-viewport ratio=0.26
+assert div not in-viewport ratio=0.8
+assert p not in-viewport
+scroll p
+assert p in-viewport ratio=1
+
+=== ASR-20 P1 Below another element is in the viewport too
+# playwright tests/page/expect-misc.spec.ts:602 EX-236 (Apache-2.0)
+content <h1>hello</h1><div style="position: relative; height: 10000px; top: -5000px; background: white"></div>
+assert h1 in-viewport
+
+=== ASR-21 P0 Address in any case
+# playwright tests/page/expect-misc.spec.ts:409 EX-221 (Apache-2.0)
+goto /empty.html
+assert page url "{PREFIX}/EMPTY.html" ignorecase
+assert page not url "{PREFIX}/EMPTY.html"
+assert page url /EMPTY/ ignorecase
+assert page not url /EMPTY/
+
+=== ASR-22 P0 No new check holds without the element, also inverted
+# saltimbanque, no upstream test
+content <p>x</p>
+fails expectation assert b not contains-class "a" timeout=200ms
+fails expectation assert b not id "a" timeout=200ms
+fails expectation assert b not role button timeout=200ms
+fails expectation assert b not values ["a"] timeout=200ms
+fails expectation assert b not property:id "a" timeout=200ms
+fails expectation assert b not indeterminate timeout=200ms
+fails expectation assert b not description "a" timeout=200ms
+fails expectation assert b not error-message "a" timeout=200ms
+fails expectation assert b not css:color "a" timeout=200ms
+assert b not in-viewport ratio=0.5
+
+=== ASR-23 P0 Checks that would compare nothing
+# saltimbanque, no upstream test
+content <p>x</p>
+playwright assert p not css:colour "red"
+saltimbanque fails invalid text="no CSS property colour" assert p not css:colour "red"
+playwright assert p not css:backgroundColor "red"
+saltimbanque fails invalid text="write background-color" assert p not css:backgroundColor "red"
+playwright assert p css:color "rgb(0, 0, 0)" pseudo=before
+saltimbanque fails expectation assert p css:color "rgb(0, 0, 0)" pseudo=before timeout=200ms
+playwright assert p not role buton
+saltimbanque fails invalid text="there is no role" assert p not role buton
+playwright fails expectation assert page url "" timeout=200ms
+saltimbanque fails invalid assert page url ""
+
+=== ASR-24 P0 A form whose fields have the names of its properties
+# saltimbanque, no upstream test
+content <form id=f class="a b"><input name=id><input name=classList></form>
+saltimbanque assert form id "f"
+saltimbanque assert form contains-class "b"
+saltimbanque assert form not contains-class "c"
+playwright fails expectation assert form id "f" timeout=300ms
+
+=== ASR-25 P0 The values come later, in an iframe too
+# saltimbanque, no upstream test
+content <iframe name=inner srcdoc="<select multiple><option value=a><option value=b></select><p>x</p>"></iframe>
+start in inner assert select values ["a", "b"]
+start in inner assert p property:state.ready true
+start in inner assert p contains-class "done"
+in inner eval () => { setTimeout(() => { for (const o of document.querySelectorAll('option')) o.selected = true; const p = document.querySelector('p'); p.state = { ready: true }; p.className = 'all done'; }, 300); }
+finish

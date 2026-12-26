@@ -1,0 +1,296 @@
+[
+ {
+  "id": "IMG-01",
+  "priority": "P0",
+  "title": "A part of the window",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:141 SS-005, SS-007, SS-022"
+ },
+ {
+  "id": "IMG-02",
+  "priority": "P0",
+  "title": "A part of the whole page",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:155 SS-006"
+ },
+ {
+  "id": "IMG-03",
+  "priority": "P0",
+  "title": "A part that is not there",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:185 SS-008, SS-009"
+ },
+ {
+  "id": "IMG-04",
+  "priority": "P1",
+  "title": "Pictures at the same time",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:213 SS-010"
+ },
+ {
+  "id": "IMG-05",
+  "priority": "P1",
+  "title": "The whole page of an SVG file",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:240 SS-097"
+ },
+ {
+  "id": "IMG-06",
+  "priority": "P0",
+  "title": "A mask below the window",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:255 SS-012, SS-013"
+ },
+ {
+  "id": "IMG-07",
+  "priority": "P0",
+  "title": "No white behind the page",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:274 SS-014, SS-020"
+ },
+ {
+  "id": "IMG-08",
+  "priority": "P1",
+  "title": "No white, and JPEG",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:291 SS-015"
+ },
+ {
+  "id": "IMG-09",
+  "priority": "P0",
+  "title": "WebP and JPEG",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:308 SS-016, SS-018, SS-019, SS-021, SS-035"
+ },
+ {
+  "id": "IMG-10",
+  "priority": "P1",
+  "title": "A canvas that changes",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:380 SS-024"
+ },
+ {
+  "id": "IMG-11",
+  "priority": "P1",
+  "title": "What the graphics processor draws",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:372 SS-023, SS-026, SS-095"
+ },
+ {
+  "id": "IMG-12",
+  "priority": "P1",
+  "title": "An iframe in a shadow root",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:465 SS-028"
+ },
+ {
+  "id": "IMG-13",
+  "priority": "P1",
+  "title": "The page sees no change of its size",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:529 SS-037, SS-038, EH-076, EH-092"
+ },
+ {
+  "id": "IMG-14",
+  "priority": "P1",
+  "title": "Pictures of the whole page while it loads again",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:550 SS-039"
+ },
+ {
+  "id": "IMG-15",
+  "priority": "P2",
+  "title": "A font that nothing uses",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:570 SS-096"
+ },
+ {
+  "id": "IMG-16",
+  "priority": "P0",
+  "title": "Masks",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:590 SS-040, SS-041, SS-042, SS-043, SS-046"
+ },
+ {
+  "id": "IMG-17",
+  "priority": "P0",
+  "title": "Masks in iframes, at the same time",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:627 SS-044, SS-045"
+ },
+ {
+  "id": "IMG-18",
+  "priority": "P2",
+  "title": "A frame that a script writes after a strange address",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:682 SS-048"
+ },
+ {
+  "id": "IMG-19",
+  "priority": "P0",
+  "title": "The colour of masks",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:695 SS-049"
+ },
+ {
+  "id": "IMG-21",
+  "priority": "P0",
+  "title": "A style for the picture",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:704 SS-050, SS-051"
+ },
+ {
+  "id": "IMG-23",
+  "priority": "P0",
+  "title": "Endless animations stand still",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:770 SS-052, SS-053, SS-054, SS-057"
+ },
+ {
+  "id": "IMG-24",
+  "priority": "P0",
+  "title": "Endless animations go on after the picture",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:835 SS-056, SS-057"
+ },
+ {
+  "id": "IMG-25",
+  "priority": "P0",
+  "title": "An animation that ends is at its end",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:866 SS-058, SS-061"
+ },
+ {
+  "id": "IMG-26",
+  "priority": "P1",
+  "title": "The page changes at the end of an animation",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:892 SS-059"
+ },
+ {
+  "id": "IMG-27",
+  "priority": "P1",
+  "title": "An animation that stands still stays where it is",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:930 SS-060"
+ },
+ {
+  "id": "IMG-28",
+  "priority": "P1",
+  "title": "Events of animations",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:981 SS-062, SS-063"
+ },
+ {
+  "id": "IMG-29",
+  "priority": "P1",
+  "title": "An animation that is driven by scrolling",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:746 SS-098"
+ },
+ {
+  "id": "IMG-31",
+  "priority": "P0",
+  "title": "The text cursor",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:39 SS-002, SS-003, SS-004"
+ },
+ {
+  "id": "IMG-32",
+  "priority": "P0",
+  "title": "Pictures of elements",
+  "upstream": "playwright tests/page/elementhandle-screenshot.spec.ts:29 EH-074, EH-075, EH-085, EH-086, EH-087"
+ },
+ {
+  "id": "IMG-33",
+  "priority": "P0",
+  "title": "An element far below, one that is turned, and one that is disabled",
+  "upstream": "playwright tests/page/elementhandle-screenshot.spec.ts:135 EH-077, EH-080, EH-081, EH-082, EH-089"
+ },
+ {
+  "id": "IMG-34",
+  "priority": "P1",
+  "title": "An element that moves",
+  "upstream": "playwright tests/page/elementhandle-screenshot.spec.ts:245 EH-088"
+ },
+ {
+  "id": "IMG-35",
+  "priority": "P1",
+  "title": "Content as high as the window",
+  "upstream": "playwright tests/library/screenshot.spec.ts:181 SS-079, SS-085, SS-090"
+ },
+ {
+  "id": "IMG-40",
+  "priority": "P0",
+  "title": "A page looks like the picture",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:778"
+ },
+ {
+  "id": "IMG-41",
+  "priority": "P0",
+  "title": "The page looks like the picture only later",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:363"
+ },
+ {
+  "id": "IMG-42",
+  "priority": "P0",
+  "title": "A picture of another size",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:596"
+ },
+ {
+  "id": "IMG-43",
+  "priority": "P0",
+  "title": "How much may differ",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:1238"
+ },
+ {
+  "id": "IMG-44",
+  "priority": "P0",
+  "title": "Colours that are nearly equal",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:778"
+ },
+ {
+  "id": "IMG-46",
+  "priority": "P0",
+  "title": "Animations, and a page that never comes to rest",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:34"
+ },
+ {
+  "id": "IMG-47",
+  "priority": "P0",
+  "title": "Strict, missing and hidden elements",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:458"
+ },
+ {
+  "id": "IMG-48",
+  "priority": "P0",
+  "title": "Parts, masks, styles and no white",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts:407"
+ },
+ {
+  "id": "IMG-50",
+  "priority": "P1",
+  "title": "An overlay goes first",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts LH-008"
+ },
+ {
+  "id": "IMG-60",
+  "priority": "P2",
+  "title": "The option path",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:471 SS-017, SS-029, SS-030, SS-031, SS-032, SS-036, EH-090, EH-091"
+ },
+ {
+  "id": "IMG-61",
+  "priority": "P2",
+  "title": "A quality for PNG",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:506 SS-033, SS-034"
+ },
+ {
+  "id": "IMG-62",
+  "priority": "P1",
+  "title": "An animation that starts right before the picture",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:815 SS-055"
+ },
+ {
+  "id": "IMG-63",
+  "priority": "P2",
+  "title": "The largest picture",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:1061 SS-065"
+ },
+ {
+  "id": "IMG-64",
+  "priority": "P2",
+  "title": "Letters, shadows and turned boxes against stored pictures",
+  "upstream": "playwright tests/page/page-screenshot.spec.ts:1079 SS-066, SS-067, SS-025"
+ },
+ {
+  "id": "IMG-65",
+  "priority": "P2",
+  "title": "Pictures with two pixels of the screen for one of CSS",
+  "upstream": "playwright tests/library/screenshot.spec.ts:42 SS-069 to SS-078, SS-081 to SS-084, SS-092 to SS-094, tests/playwright-test/to-have-screenshot.spec.ts:277"
+ },
+ {
+  "id": "IMG-66",
+  "priority": "P2",
+  "title": "The test runner: configuration, retries, attachments, WebP and other comparators",
+  "upstream": "playwright tests/playwright-test/to-have-screenshot.spec.ts"
+ },
+ {
+  "id": "IMG-67",
+  "priority": "P2",
+  "title": "Several pages, a page that is blocked, and one whose document hangs",
+  "upstream": "playwright tests/library/screenshot.spec.ts:25 SS-068, SS-080, SS-086, SS-087, SS-088, SS-089, SS-091"
+ }
+]

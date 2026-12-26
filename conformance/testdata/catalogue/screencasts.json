@@ -1,0 +1,128 @@
+[
+ {
+  "id": "SCN-01",
+  "priority": "P0",
+  "title": "Pictures of a page while it works",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-001, SC-003, SC-006"
+ },
+ {
+  "id": "SCN-02",
+  "priority": "P0",
+  "title": "A function that has not ended gets no more pictures",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-002"
+ },
+ {
+  "id": "SCN-03",
+  "priority": "P0",
+  "title": "One screencast at a time",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-004, SC-005, SC-011, SC-012"
+ },
+ {
+  "id": "SCN-04",
+  "priority": "P0",
+  "title": "Each recording has its file",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-007, SC-015"
+ },
+ {
+  "id": "SCN-05",
+  "priority": "P0",
+  "title": "Beside the video of the page",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-008"
+ },
+ {
+  "id": "SCN-06",
+  "priority": "P1",
+  "title": "Pictures and a file at once, as mp4",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-039"
+ },
+ {
+  "id": "SCN-07",
+  "priority": "P1",
+  "title": "How often",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-009, SC-010"
+ },
+ {
+  "id": "SCN-08",
+  "priority": "P1",
+  "title": "A page that has not changed",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-014"
+ },
+ {
+  "id": "SCN-09",
+  "priority": "P1",
+  "title": "The page is closed before Stop",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-013"
+ },
+ {
+  "id": "SCN-10",
+  "priority": "P1",
+  "title": "A tab in the background",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-040"
+ },
+ {
+  "id": "SCN-11",
+  "priority": "P0",
+  "title": "A click is shown before it happens",
+  "upstream": "playwright tests/library/screencast-actions.spec.ts SC-016, SC-017, SC-019"
+ },
+ {
+  "id": "SCN-12",
+  "priority": "P1",
+  "title": "The words stand where they should",
+  "upstream": "playwright tests/library/screencast-actions.spec.ts SC-018"
+ },
+ {
+  "id": "SCN-13",
+  "priority": "P0",
+  "title": "What needs no mouse is shown too",
+  "upstream": "playwright tests/library/screencast-actions.spec.ts SC-020"
+ },
+ {
+  "id": "SCN-14",
+  "priority": "P0",
+  "title": "It ends, and goes on in a new document",
+  "upstream": "playwright tests/library/screencast-actions.spec.ts SC-021, SC-022, SC-027"
+ },
+ {
+  "id": "SCN-15",
+  "priority": "P0",
+  "title": "A cursor goes to the element and stays there",
+  "upstream": "playwright tests/library/screencast-actions.spec.ts SC-023, SC-024, SC-025, SC-026"
+ },
+ {
+  "id": "SCN-16",
+  "priority": "P0",
+  "title": "Overlays come and go",
+  "upstream": "playwright tests/library/screencast-overlay.spec.ts SC-028, SC-029, SC-030, SC-036"
+ },
+ {
+  "id": "SCN-17",
+  "priority": "P0",
+  "title": "An overlay is there in the next document too",
+  "upstream": "playwright tests/library/screencast-overlay.spec.ts SC-031, SC-032"
+ },
+ {
+  "id": "SCN-18",
+  "priority": "P0",
+  "title": "Scripts in an overlay do not run",
+  "upstream": "playwright tests/library/screencast-overlay.spec.ts SC-033, SC-034"
+ },
+ {
+  "id": "SCN-19",
+  "priority": "P0",
+  "title": "An overlay for some time",
+  "upstream": "playwright tests/library/screencast-overlay.spec.ts SC-035"
+ },
+ {
+  "id": "SCN-20",
+  "priority": "P1",
+  "title": "Overlays lie over dialogs and popovers",
+  "upstream": "playwright tests/library/screencast-overlay.spec.ts SC-037, SC-038"
+ },
+ {
+  "id": "SCN-40",
+  "priority": "P2",
+  "title": "The files are in artifactsDir",
+  "upstream": "playwright tests/library/screencast.spec.ts SC-007, SC-039"
+ }
+]

@@ -42,8 +42,13 @@ type File struct {
 // Rect is a box in page coordinates of the viewport.
 type Rect struct{ X, Y, Width, Height float64 }
 
-func (l *Locator) First() *Locator    { return l.with("nth=0") }
-func (l *Locator) Last() *Locator     { return l.with("nth=-1") }
+// First finds only the first of the elements.
+func (l *Locator) First() *Locator { return l.with("nth=0") }
+
+// Last finds only the last of the elements.
+func (l *Locator) Last() *Locator { return l.with("nth=-1") }
+
+// Nth finds only element i, counted from 0. -1 is the last one.
 func (l *Locator) Nth(i int) *Locator { return l.with(fmt.Sprintf("nth=%d", i)) }
 
 // Filter keeps the elements that match all options.
@@ -65,17 +70,26 @@ func (l *Locator) ContentFrame() *FrameLocator { return &FrameLocator{frameLocat
 // Page returns the page of the locator.
 func (l *Locator) Page() *Page { return l.page }
 
-// String writes the locator as Go code, for errors: getByRole("button", Name("Save")).
+// String writes the locator as Go code, for errors: getByRole("button", Name("Save")). The
+// text of Describe comes before it.
 func (l *Locator) String() string {
 	text := describeSelector(l.fullSelector())
 	if l.root != nil {
-		return "frame(" + strconv.Quote(l.rootName) + ")." + text
+		text = "frame(" + strconv.Quote(l.rootName) + ")." + text
+	}
+	if l.description != "" {
+		return l.description + " (" + text + ")"
 	}
 	return text
 }
 
-func (f *FrameLocator) First() *FrameLocator    { return f.owner.First().ContentFrame() }
-func (f *FrameLocator) Last() *FrameLocator     { return f.owner.Last().ContentFrame() }
+// First enters the first of the iframes that match.
+func (f *FrameLocator) First() *FrameLocator { return f.owner.First().ContentFrame() }
+
+// Last enters the last of the iframes that match.
+func (f *FrameLocator) Last() *FrameLocator { return f.owner.Last().ContentFrame() }
+
+// Nth enters iframe i of those that match, counted from 0.
 func (f *FrameLocator) Nth(i int) *FrameLocator { return f.owner.Nth(i).ContentFrame() }
 
 // Owner returns the locator of the iframe element itself.

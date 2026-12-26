@@ -3,6 +3,7 @@ package steps
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,8 +19,19 @@ func Marshal(s *Script) ([]byte, error) {
 	}
 	var b bytes.Buffer
 	for _, f := range scriptFields {
-		if v := f.get(s); v != nil {
-			fmt.Fprintf(&b, "%s: %s\n", f.name, blockValue(v))
+		switch v := f.get(s).(type) {
+		case nil:
+		case []Overlay:
+			fmt.Fprintf(&b, "%s:\n", f.name)
+			for i := range v {
+				writeOverlay(&b, &v[i])
+			}
+		default:
+			value := blockValue(v)
+			if value[0] != '\n' { // a list with a line for each entry
+				value = " " + value
+			}
+			fmt.Fprintf(&b, "%s:%s\n", f.name, value)
 		}
 	}
 	b.WriteString("steps:\n")
@@ -30,6 +42,16 @@ func Marshal(s *Script) ([]byte, error) {
 		return nil, Problems{{Message: fileTooLarge}}
 	}
 	return b.Bytes(), nil
+}
+
+func writeOverlay(b *bytes.Buffer, o *Overlay) {
+	mark := "-"
+	for _, f := range overlayFields {
+		if v := f.get(o); v != nil {
+			fmt.Fprintf(b, "  %s %s: %s\n", mark, f.name, blockValue(v))
+			mark = " "
+		}
+	}
 }
 
 func writeStep(b *bytes.Buffer, s *Step) {
@@ -76,11 +98,19 @@ func blockTarget(t *Target) string {
 }
 
 func blockText(s string) string {
-	if plain(s, false) {
+	switch {
+	case plain(s, false):
 		return s
+	case lines(s):
+		return "|\n      " + strings.ReplaceAll(strings.TrimSuffix(s, "\n"), "\n", "\n      ")
 	}
 	return quote(s)
 }
+
+var literal = regexp.MustCompile(`^[!-~][ -~]*[!-~](\n( *[!-~]([ -~]*[!-~])?))+\n$`)
+
+// lines reports whether the text can stand as it is in a block after |.
+func lines(s string) bool { return literal.MatchString(s) }
 
 func flowValue(v any) string {
 	switch v := v.(type) {
@@ -138,10 +168,12 @@ func (a Answer) flow() string {
 
 func float(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 
-func flow(t *Target) string {
+func flow(t *Target) string { return flowFields(targetFields, t) }
+
+func flowFields[T any](fields []field[T], from *T) string {
 	var pairs []string
-	for _, f := range targetFields {
-		if v := f.get(t); v != nil {
+	for _, f := range fields {
+		if v := f.get(from); v != nil {
 			pairs = append(pairs, f.name+": "+flowValue(v))
 		}
 	}

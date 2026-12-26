@@ -6,6 +6,7 @@
   if (globalThis.__saltimbanqueRelay)
     return;
   const types = ['pointerout', 'pointerover', 'mousemove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'keydown', 'beforeinput'];
+  const touches = ['touchstart', 'touchend', 'touchcancel']; // of a device with a touch screen
   const relay = {
     handler: null, // of the click guard
     text: null, // looks at the next key or text, and returns true when it kept it from the page
@@ -38,7 +39,7 @@
   // Adding a listener twice does nothing, so this is also the repair after
   // document.open(), which removes the listeners of the window.
   relay.listen = () => {
-    for (const type of types)
+    for (const type of navigator.maxTouchPoints ? [...types, ...touches] : types)
       window.addEventListener(type, forward, { capture: true, passive: false });
   };
   relay.listen();

@@ -1,13 +1,16 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -82,6 +85,10 @@ func TestCheck(t *testing.T) {
 	if got.code != exitFailed || !strings.Contains(got.err, bad+":2:5: ") || !strings.Contains(got.err, bad+":3:") {
 		t.Errorf("%+v", got)
 	}
+	trap := write(t, "steps:\n  - goto: https://shop.example\n  - expect: {text: Not found}\n    count: 0\n")
+	if got := command(t, nil, "", "check", trap); got.code != exitPassed || got.out != trap+": ok, 2 steps\n" || !strings.HasPrefix(got.err, trap+":4:12: warning: this also passes") {
+		t.Errorf("%+v", got)
+	}
 	if got := command(t, nil, tiny, "check", "-"); got.code != exitPassed {
 		t.Errorf("%+v", got)
 	}
@@ -144,13 +151,15 @@ func TestRunPasses(t *testing.T) {
 	}
 	env := map[string]string{"SHOP_PASSWORD": "correct horse"}
 	args := []string{"run", write(t, visit), "--input", "url=" + url, "--secret-env", "password=SHOP_PASSWORD", "--file", "photo=" + photo, "--out", dir}
+	trace := filepath.Join(dir, "traces", "visit.zip")
+	args = append(args, "--trace", trace)
 
 	got := command(t, env, "", args...)
 	t.Log("\n" + got.out)
 	if got.code != exitPassed || got.err != "" {
 		t.Fatalf("%+v", got)
 	}
-	for _, want := range []string{"Visit the shop\n", "  ok     1  goto ", "answer = 13 characters", "PASSED: 8 of 8 steps passed"} {
+	for _, want := range []string{"Visit the shop\n", "  ok     1  goto ", "answer = 13 characters", "show-trace " + trace, "PASSED: 8 of 8 steps passed"} {
 		if !strings.Contains(got.out, want) {
 			t.Errorf("no %q", want)
 		}
@@ -165,6 +174,18 @@ func TestRunPasses(t *testing.T) {
 		t.Errorf("picture: %v", err)
 	}
 
+	if z, err := zip.OpenReader(trace); err != nil {
+		t.Error(err)
+	} else {
+		z.Close()
+	}
+
+	for _, name := range []string{"07-report-sales.csv", "08-end.png", "traces/visit.zip"} { // cookies and private pages
+		if info, err := os.Stat(filepath.Join(dir, name)); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v, %v", name, info, err)
+		}
+	}
+
 	got = command(t, env, "", append(args, "--json")...)
 	var report struct {
 		Status      string
@@ -172,11 +193,12 @@ func TestRunPasses(t *testing.T) {
 		Screenshots []savedPicture
 		Downloads   []savedDownload
 		Values      map[string]struct{ Text string }
+		Trace       string
 	}
 	if err := json.Unmarshal([]byte(got.out), &report); err != nil || got.code != exitPassed {
 		t.Fatalf("%v: %+v", err, got)
 	}
-	if report.Status != "passed" || len(report.Steps) != 8 || len(report.Screenshots) != 1 || report.Screenshots[0].Path == "" ||
+	if report.Status != "passed" || len(report.Steps) != 8 || len(report.Screenshots) != 1 || report.Screenshots[0].Path == "" || report.Trace != trace ||
 		len(report.Downloads) != 1 || report.Downloads[0].Bytes != 4 || strings.Contains(got.out, `"bytes": "`) || strings.Contains(got.out, "horse") {
 		t.Errorf("%s", got.out)
 	}
@@ -217,6 +239,43 @@ func TestDownloadNamesHideSecrets(t *testing.T) {
 	}
 }
 
+func TestRunFilms(t *testing.T) {
+	url, path := site(t), filepath.Join(t.TempDir(), "videos", "visit.mp4")
+	script := tiny + "  - fill: {label: Password}\n    value: \"{{password}}\"\n"
+	run := []string{"run", write(t, script), "--input", "url=" + url, "--secret-env", "password=PW", "--video", path}
+	env := map[string]string{"PW": "correct horse"}
+	if got := command(t, env, "", run...); got.code != exitCannot || !strings.Contains(got.err, "cannot cover the secret password: add --video-with-secrets") {
+		t.Errorf("%+v", got)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("a run that did not start left a video")
+	}
+	got := command(t, env, "", append(run, "--video-with-secrets")...)
+	if data, err := os.ReadFile(path); got.code != exitPassed || !strings.Contains(got.out, "  video: "+path) || !bytes.Contains(data, []byte("av01")) {
+		t.Errorf("%+v, %d bytes, %v", got, len(data), err)
+	}
+	if got := command(t, nil, "", "run", write(t, tiny), "--input", "url="+url, "--video", "a.avi"); got.code != exitCannot || !strings.Contains(got.err, "end a.avi in .mp4") {
+		t.Errorf("%+v", got)
+	}
+	gif := filepath.Join(filepath.Dir(path), "visit.gif")
+	tour := []string{"run", write(t, tiny), "--input", "url=" + url, "--video", gif}
+	if _, err := exec.LookPath("ffmpeg"); err == nil {
+		got := command(t, nil, "", tour...)
+		if data, err := os.ReadFile(gif); got.code != exitPassed || !bytes.HasPrefix(data, []byte("GIF89a")) {
+			t.Errorf("%+v, %d bytes, %v", got, len(data), err)
+		}
+	}
+	t.Setenv("SALTIMBANQUE_FFMPEG", filepath.Join(t.TempDir(), "none"))
+	if got := command(t, nil, "", tour...); got.code != exitCannot || !strings.Contains(got.err, "gif needs ffmpeg") {
+		t.Errorf("%+v", got)
+	}
+	// A failure is on the video too.
+	got = command(t, nil, "", "run", write(t, tiny+"  - click: button \"Buy\"\n    timeout_ms: 300\n"), "--input", "url="+url, "--video", path, "--json")
+	if got.code != exitFailed || !strings.Contains(got.out, `"video": "`) {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestRunFails(t *testing.T) {
 	url, dir := site(t), t.TempDir()
 	file := write(t, tiny+"  - click: button \"Buy\"\n    timeout_ms: 300\n  - click: button \"Sign in\"\n")
@@ -234,12 +293,15 @@ func TestRunFails(t *testing.T) {
 	other := write(t, "browser: firefox\n"+tiny)
 	for want, args := range map[string][]string{
 		`cannot drive "firefox"`: {other},
-		`cannot drive "opera"`:   {file, "--browser", "opera"},
+		`cannot drive "opera"`:   {file, "--browser", "opera", "--trace", filepath.Join(dir, "none.zip")},
 		"the script asks for firefox, but the page is in chromium": {other, "--browser", "chromium"},
 	} {
 		if got := command(t, nil, "", append([]string{"run", "--input", "url=" + url}, args...)...); got.code != exitCannot || !strings.Contains(got.err, want) {
 			t.Errorf("%+v, want %s", got, want)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "none.zip")); err == nil {
+		t.Error("a run that did not start left a trace")
 	}
 	t.Setenv("SALTIMBANQUE_CHROMIUM", "/no/such/browser")
 	if got := command(t, nil, "", "run", file, "--input", "url="+url, "--json"); got.code != exitCannot || !strings.Contains(got.out, "/no/such/browser") {

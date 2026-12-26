@@ -1,0 +1,642 @@
+=== IMG-01 P0 A part of the window
+# playwright tests/page/page-screenshot.spec.ts:141 SS-005, SS-007, SS-022 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+picture save=all
+picture clip=50,100,150,100 size=150x100 pixel=0,0,#a9a9a9 save=clip
+eval document.body.style.margin = '0'
+picture clip=50,450,1000,100 size=450x50
+picture clip=0,0,11,11 size=11x11
+picture clip=-20,-10,50,50 size=30x40 pixel=0,0,#a9a9a9
+eval document.querySelectorAll('.box')[25].style.background = 'rgb(1, 2, 3)'
+picture clip=250,100,50,50 pixel=5,5,#010203
+
+=== IMG-02 P0 A part of the whole page
+# playwright tests/page/page-screenshot.spec.ts:155 SS-006 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+picture clip=50,100,150,100 save=clip
+eval window.scrollBy(150, 200)
+picture full clip=50,100,150,100 same=clip
+picture clip=50,100,150,100 differs=clip
+picture full clip=0,600,1000,1000 size=500x400
+want [0, 200] [scrollX, scrollY]
+
+=== IMG-03 P0 A part that is not there
+# playwright tests/page/page-screenshot.spec.ts:185 SS-008, SS-009 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+fails invalid text="outside" picture clip=50,650,100,100
+fails invalid text="outside" picture full clip=50,1650,100,100
+fails invalid text="above 0|greater than 0" picture clip=50,50,-100,100
+fails invalid text="above 0|greater than 0" picture clip=50,50,100,0
+
+=== IMG-04 P1 Pictures at the same time
+# playwright tests/page/page-screenshot.spec.ts:213 SS-010 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+picture clip=0,0,50,50 save=a
+picture clip=50,0,50,50 save=b
+picture clip=100,0,50,50 save=c
+start picture clip=0,0,50,50 same=a
+start picture clip=50,0,50,50 same=b
+start picture clip=100,0,50,50 same=c
+finish
+
+=== IMG-05 P1 The whole page of an SVG file
+# playwright tests/page/page-screenshot.spec.ts:240 SS-097 (Apache-2.0)
+options viewport=500x500
+route /full-page.svg "Content-Type: image/svg+xml" <<
+  <svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="orange"/></svg>
+>>
+goto /full-page.svg
+picture full size=800x1000 pixel=799,999,#ffa500
+
+=== IMG-06 P0 A mask below the window
+# playwright tests/page/page-screenshot.spec.ts:255 SS-012, SS-013 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+picture full mask=locator(".box").nth(144) size=500x1000 pixel=225,725,#ff00ff pixel=175,710,#ccffea
+want [500, 500] [innerWidth, innerHeight]
+
+=== IMG-07 P0 No white behind the page
+# playwright tests/page/page-screenshot.spec.ts:274 SS-014, SS-020 (Apache-2.0)
+options viewport=300x300
+content <<
+  <style>body { margin: 0 } div { width: 300px; height: 100px; }</style>
+  <div style="background:black"></div><div style="background:white"></div><div style="background:transparent"></div>
+>>
+picture transparent alpha=150,50,255 pixel=150,50,#000000 alpha=150,150,255 pixel=150,150,#ffffff alpha=150,250,0
+picture transparent webp=100 alpha=150,50,255 pixel=150,50,#000000 alpha=150,150,255 pixel=150,150,#ffffff alpha=150,250,0
+picture alpha=150,250,255 pixel=150,250,#ffffff
+
+=== IMG-08 P1 No white, and JPEG
+# playwright tests/page/page-screenshot.spec.ts:291 SS-015 (Apache-2.0)
+options viewport=300x300
+goto /empty.html
+saltimbanque fails invalid text="JPEG is never transparent" picture transparent jpeg=80
+playwright picture transparent jpeg=80 pixel=150,150,#ffffff
+
+=== IMG-09 P0 WebP and JPEG
+# playwright tests/page/page-screenshot.spec.ts:308 SS-016, SS-018, SS-019, SS-021, SS-035 (Apache-2.0)
+options viewport=300x300
+goto /grid.html
+picture webp=100 lossless=true size=300x300 pixel=5,5,#ffcccc save=lossless
+picture webp=80 lossless=false size=300x300
+picture webp=1 smaller=lossless
+picture jpeg=100 size=300x300 save=good
+picture jpeg=1 size=300x300 smaller=good
+fails invalid text="101" picture webp=101
+fails invalid text="101" picture jpeg=101
+fails invalid text="-1" picture webp=-1
+
+=== IMG-10 P1 A canvas that changes
+# playwright tests/page/page-screenshot.spec.ts:380 SS-024 (Apache-2.0)
+options viewport=600x600
+content <body style="margin: 0"><canvas width="600" height="600"></canvas>
+repeat n=50,150,250 <<
+  eval document.querySelector('canvas').getContext('2d').fillRect(0, {n}, 300, 4)
+  picture pixel=100,{n},#000000 pixel=100,350,#ffffff
+>>
+
+=== IMG-11 P1 What the graphics processor draws
+# playwright tests/page/page-screenshot.spec.ts:372 SS-023, SS-026, SS-095 (Apache-2.0)
+options viewport=500x500
+goto /screenshots/canvas.html
+picture pixel=43,43,#000000 pixel=20,20,#ffffff
+goto /screenshots/translateZ.html
+picture pixel=120,120,#ff0000 pixel=175,175,#008000 pixel=300,300,#ffffff
+content <<
+  <body style="margin:0"><canvas style="width:100px;height:100px"></canvas><script>
+    const gl = document.querySelector('canvas').getContext('webgl');
+    window.draw = size => {
+      gl.canvas.width = size;
+      gl.canvas.height = size;
+      gl.viewport(0, 0, size, size);
+      gl.clearColor(0, 1, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    };
+    draw(100);
+  </script></body>
+>>
+frames 1
+eval draw(50)
+frames 1
+picture pixel=50,50,#00ff00 pixel=99,99,#00ff00 pixel=101,101,#ffffff
+
+=== IMG-12 P1 An iframe in a shadow root
+# playwright tests/page/page-screenshot.spec.ts:465 SS-028 (Apache-2.0)
+options viewport=500x500
+goto /empty.html
+eval <<
+  () => {
+    const root = document.body.attachShadow({ mode: 'open' });
+    root.innerHTML = '<iframe src="/grid.html" style="border: 0; position: absolute; left: 0; top: 0; width: 100px; height: 100px"></iframe>';
+    return new Promise(done => root.querySelector('iframe').onload = done);
+  }
+>>
+picture pixel=5,5,#ffffff style=".box { visibility: hidden }" save=hidden
+picture pixel=5,5,#ffcccc differs=hidden
+
+=== IMG-13 P1 The page sees no change of its size
+# playwright tests/page/page-screenshot.spec.ts:529 SS-037, SS-038, EH-076, EH-092 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+eval <<
+  () => {
+    window.resized = 0;
+    window.addEventListener('resize', () => window.resized++);
+  }
+>>
+picture save=all
+picture on=".box:nth-of-type(3)" size=50x50
+frames 2
+want 0 resized
+eval <<
+  () => {
+    delete window.Array;
+    JSON.stringify = () => undefined;
+  }
+>>
+picture same=all
+picture on=".box:nth-of-type(3)" size=50x50
+picture full size=500x1000
+
+=== IMG-14 P1 Pictures of the whole page while it loads again
+# playwright tests/page/page-screenshot.spec.ts:550 SS-039 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+start repeat 5 <<
+  reload
+>>
+repeat 5 <<
+  picture full size=500x1000
+>>
+finish
+
+=== IMG-15 P2 A font that nothing uses
+# playwright tests/page/page-screenshot.spec.ts:570 SS-096 (Apache-2.0)
+goto /empty.html
+content <<
+  <style>
+    @font-face {
+      font-family: 'pwtest-iconfont';
+      src: local('NoSuchFont'), url('{PREFIX}/webfont/iconfont.woff2') format('woff2');
+      unicode-range: U+0400-04FF;
+    }
+  </style>
+  <div style="font-family: 'pwtest-iconfont'">hello</div>
+>>
+picture
+want "loaded" document.fonts.status
+
+=== IMG-16 P0 Masks
+# playwright tests/page/page-screenshot.spec.ts:590 SS-040, SS-041, SS-042, SS-043, SS-046 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+picture save=plain
+picture mask=locator("div").nth(5) differs=plain save=one
+picture on=body mask=locator("div").nth(5) differs=plain
+picture mask=locator("div").nth(5) mask=locator("div").nth(12) differs=one
+picture same=plain
+
+=== IMG-17 P0 Masks in iframes, at the same time
+# playwright tests/page/page-screenshot.spec.ts:627 SS-044, SS-045 (Apache-2.0)
+options viewport=500x500
+content <<
+  <body style="margin: 0"><style>iframe { border: none; width: 100px; height: 100px; display: block }</style>
+  <iframe id=one src="{PREFIX}/grid.html"></iframe><iframe id=two src="{CROSS}/grid.html"></iframe>
+>>
+start picture mask=frameLocator("#one").locator(".box").first() pixel=25,25,#ff00ff pixel=25,125,#ffcccc
+start picture mask=frameLocator("#two").locator(".box").first() pixel=25,25,#ffcccc pixel=25,125,#ff00ff
+finish
+picture pixel=25,25,#ffcccc pixel=25,125,#ffcccc
+
+=== IMG-18 P2 A frame that a script writes after a strange address
+# playwright tests/page/page-screenshot.spec.ts:682 SS-048 (Apache-2.0)
+goto /empty.html
+eval <<
+  () => {
+    const iframe = document.createElement('iframe');
+    iframe.src = 'javascript:hi';
+    document.body.appendChild(iframe);
+    iframe.contentDocument.open();
+    iframe.contentDocument.write('Hello');
+    iframe.contentDocument.close();
+  }
+>>
+picture mask=non-existent
+
+=== IMG-19 P0 The colour of masks
+# playwright tests/page/page-screenshot.spec.ts:695 SS-049 (Apache-2.0)
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: blue"></div>
+picture mask=div colour=#00FF00 pixel=50,50,#00ff00
+picture mask=div colour="rgb(1, 2, 3)" pixel=50,50,#010203
+picture mask=div colour="hsl(0 100% 50%)" pixel=50,50,#ff0000
+picture mask=div pixel=50,50,#ff00ff
+
+=== IMG-20 P0 A colour that covers nothing
+# no upstream test
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: blue"></div>
+repeat colour=inherit,unset,var(--none),nonsense <<
+  saltimbanque fails invalid text="is not a colour" picture mask=div colour="{colour}"
+  playwright picture mask=div colour="{colour}"
+>>
+
+=== IMG-21 P0 A style for the picture
+# playwright tests/page/page-screenshot.spec.ts:704 SS-050, SS-051 (Apache-2.0)
+options viewport=300x300
+content <<
+  <body style="margin: 0"><div id="a" style="width: 100px; height: 100px; background: blue"></div>
+  <div id="b" style="width: 100px; height: 100px; background: red"></div>
+>>
+picture style="#a { visibility: hidden }" pixel=50,50,#ffffff pixel=50,150,#ff0000
+picture style="#a { display: none }" pixel=50,50,#ff0000
+picture on=#b style="#b { height: 30px !important; background: lime !important }" size=100x30 pixel=5,5,#00ff00
+want ["", "", 0, 0] [a.style.visibility, a.style.display, document.styleSheets.length, document.adoptedStyleSheets.length]
+picture pixel=50,50,#0000ff
+
+=== IMG-22 P0 A style in iframes and shadow roots
+# no upstream test
+options viewport=300x300
+content <<
+  <body style="margin: 0"><style>iframe { border: none; width: 100px; height: 100px; display: block }</style>
+  <iframe src="{CROSS}/grid.html"></iframe><div id=host></div>
+>>
+eval <<
+  () => {
+    host.attachShadow({ mode: 'open' }).innerHTML = '<p class=box style="margin: 0; height: 100px; background: blue">';
+  }
+>>
+picture style=".box { background: lime !important }" pixel=25,25,#00ff00 pixel=25,125,#00ff00
+picture pixel=25,25,#ffcccc pixel=25,125,#0000ff
+
+=== IMG-23 P0 Endless animations stand still
+# playwright tests/page/page-screenshot.spec.ts:770 SS-052, SS-053, SS-054, SS-057 (Apache-2.0)
+options viewport=500x500
+repeat file=rotate-z,rotate-pseudo,rotate-z-shadow-dom,web-animation <<
+  goto /{file}.html
+  picture animations=off save=still
+  repeat 5 <<<
+    frames 1
+    picture animations=off same=still
+  >>>
+>>
+
+=== IMG-24 P0 Endless animations go on after the picture
+# playwright tests/page/page-screenshot.spec.ts:835 SS-056, SS-057 (Apache-2.0)
+options viewport=500x500
+repeat file=rotate-z,web-animation <<
+  goto /{file}.html
+  picture animations=off
+  soon true document.getAnimations()[0].currentTime > 50
+  picture save=running
+  frames 5
+  picture differs=running
+>>
+
+=== IMG-25 P0 An animation that ends is at its end
+# playwright tests/page/page-screenshot.spec.ts:866 SS-058, SS-061 (Apache-2.0)
+goto /css-transition.html
+soon 1 document.getAnimations().length
+eval <<
+  async () => {
+    const e = document.querySelector('div'), [animation] = e.getAnimations();
+    window.seen = [];
+    e.addEventListener('transitionend', () => seen.push('transitionend'));
+    for (const name of ['oncancel', 'onfinish', 'onremove'])
+      animation[name] = () => seen.push(name);
+    await animation.ready;
+  }
+>>
+picture on=div animations=off save=end
+soon ["onfinish", "transitionend"] seen
+frames 1
+picture on=div same=end
+
+=== IMG-26 P1 The page changes at the end of an animation
+# playwright tests/page/page-screenshot.spec.ts:892 SS-059 (Apache-2.0)
+goto /css-transition.html
+soon 1 document.getAnimations().length
+eval <<
+  () => {
+    document.querySelector('div').addEventListener('transitionend', () => {
+      const end = performance.now() + 200;
+      while (performance.now() < end);
+      document.body.style.background = 'lime';
+    });
+  }
+>>
+picture animations=off pixel=400,400,#00ff00
+
+=== IMG-27 P1 An animation that stands still stays where it is
+# playwright tests/page/page-screenshot.spec.ts:930 SS-060 (Apache-2.0)
+goto /rotate-z.html
+eval <<
+  async () => {
+    const [animation] = document.getAnimations();
+    await animation.ready;
+    animation.updatePlaybackRate(0);
+    await animation.ready;
+    animation.currentTime = 500;
+  }
+>>
+picture animations=off save=still
+frames 1
+picture animations=off same=still
+want [0, 500] [document.getAnimations()[0].playbackRate, document.getAnimations()[0].currentTime]
+
+=== IMG-28 P1 Events of animations
+# playwright tests/page/page-screenshot.spec.ts:981 SS-062, SS-063 (Apache-2.0)
+repeat times=infinite/oncancel/animationcancel,1000/onfinish/animationend <<
+  goto /rotate-z.html
+  eval <<<
+    async () => {
+      const e = document.querySelector('div');
+      e.style.setProperty('animation-iteration-count', '{times.0}');
+      const [animation] = e.getAnimations();
+      window.seen = [];
+      for (const name of ['animationcancel', 'animationend'])
+        e.addEventListener(name, () => seen.push(name));
+      for (const name of ['oncancel', 'onfinish', 'onremove'])
+        animation[name] = () => seen.push(name);
+      await animation.ready;
+    }
+  >>>
+  picture animations=off
+  soon ["{times.1}", "{times.2}"] seen
+>>
+
+=== IMG-29 P1 An animation that is driven by scrolling
+# playwright tests/page/page-screenshot.spec.ts:746 SS-098 (Apache-2.0)
+options viewport=300x300
+content <<
+  <style>
+    @keyframes reveal { from { opacity: 0 } to { opacity: 1 } }
+    body { timeline-scope: --progress; }
+    #scroller { width: 100px; overflow-x: auto; scroll-timeline: --progress x; }
+    #content { width: 200px; height: 20px; }
+    #indicator { width: 40px; height: 40px; background: red; animation: reveal linear both; animation-timeline: --progress; }
+  </style>
+  <div id="scroller"><div id="content"></div></div>
+  <div id="indicator"></div>
+>>
+frames 1
+picture animations=on save=here
+picture animations=off same=here
+picture animations=on same=here
+
+=== IMG-30 P1 An endless animation that is paused stays paused
+# no upstream test
+goto /rotate-z.html
+eval <<
+  async () => {
+    const [animation] = document.getAnimations();
+    animation.pause();
+    await animation.ready;
+    animation.currentTime = 500;
+  }
+>>
+picture animations=off
+saltimbanque want ["paused", 500] [document.getAnimations()[0].playState, document.getAnimations()[0].currentTime]
+playwright want "running" document.getAnimations()[0].playState
+
+=== IMG-31 P0 The text cursor
+# playwright tests/page/page-screenshot.spec.ts:39 SS-002, SS-003, SS-004 (Apache-2.0)
+content <<
+  <link rel=stylesheet href="{CROSS}/injectedstyle.css">
+  <style>div { caret-color: #000 !important }</style>
+  <div contenteditable="true"></div>
+>>
+type div "foo bar"
+picture on=div save=hidden
+repeat 5 <<
+  sleep 150ms
+  picture on=div same=hidden
+>>
+soon-fails any picture on=div caret same=hidden
+
+=== IMG-32 P0 Pictures of elements
+# playwright tests/page/elementhandle-screenshot.spec.ts:29 EH-074, EH-075, EH-085, EH-086, EH-087 (Apache-2.0)
+options viewport=500x500
+goto /grid.html
+eval window.scrollBy(50, 100)
+picture on=".box:nth-of-type(3)" size=50x50 save=box
+picture on=".box:nth-of-type(3)" webp=100 size=50x50 pixel=0,0,#a9a9a9
+eval document.querySelector('.box:nth-of-type(3)').style.visibility = 'hidden'
+start picture on=".box:nth-of-type(3)" same=box
+pending
+eval document.querySelector('.box:nth-of-type(3)').style.visibility = 'visible'
+finish
+content <div style="width:48.51px;height:19.8px;border:1px solid black;"></div>
+picture on=div size=51x22
+content <div style="position:absolute; top: 10.3px; left: 20.4px;width:50.3px;height:20.2px;border:1px solid black;"></div>
+picture on=div size=53x23
+
+=== IMG-33 P0 An element far below, one that is turned, and one that is disabled
+# playwright tests/page/elementhandle-screenshot.spec.ts:135 EH-077, EH-080, EH-081, EH-082, EH-089 (Apache-2.0)
+options viewport=500x500
+content <<
+  <div style="height: 15000px; background: red"></div>
+  <div id=far style="border: 2px solid blue; background: green; width: 50px; height: 50px"></div>
+>>
+picture on=#far size=54x54 pixel=0,0,#0000ff pixel=25,25,#008000
+content <<
+  <div style="position:absolute; top: 100px; left: 100px; width: 100px; height: 100px; background: green; transform: rotateZ(200deg)">&nbsp;</div>
+>>
+picture on=div size=130x130 pixel=64,64,#008000 pixel=0,0,#ffffff
+content <button disabled>Click me</button>
+picture on=button
+
+=== IMG-34 P1 An element that moves
+# playwright tests/page/elementhandle-screenshot.spec.ts:245 EH-088 (Apache-2.0)
+options viewport=500x500
+content <<
+  <body style="margin: 0"><style>.move { transition: margin-left 500ms } </style>
+  <div style="width: 100px; height: 100px; background: linear-gradient(to right, red 50%, blue 50%)"></div>
+>>
+picture on=div save=still
+eval <<
+  () => {
+    const e = document.querySelector('div');
+    e.className = 'move';
+    e.style.marginLeft = '200px';
+  }
+>>
+picture on=div same=still
+want 200 document.querySelector('div').getBoundingClientRect().left
+
+=== IMG-35 P1 Content as high as the window
+# playwright tests/library/screenshot.spec.ts:181 SS-079, SS-085, SS-090 (Apache-2.0)
+options viewport=800x500
+content <<
+  <!DOCTYPE html><body style="margin: 0"><div style="width: 100%; border-top: 100vh solid red; border-bottom: 100vh solid blue"></div>
+>>
+picture full size=800x1000 pixel=0,0,#ff0000 pixel=0,499,#ff0000 pixel=0,500,#0000ff pixel=0,999,#0000ff
+picture on=div size=800x1000 pixel=0,0,#ff0000 pixel=0,999,#0000ff
+want [800, 500] [innerWidth, innerHeight]
+
+=== IMG-40 P0 A page looks like the picture
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:778 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: red"></div>
+picture save=red
+picture on=div save=box
+looks page red
+looks div box
+fails expectation,timeout looks page not red timeout=700ms
+eval document.querySelector('div').style.background = 'blue'
+looks page not red
+looks div not box
+fails expectation text="10000 pixels" looks page red
+fails expectation text="10000 pixels" looks div box
+
+=== IMG-41 P0 The page looks like the picture only later
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:363 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: red"></div>
+picture save=red
+eval <<
+  () => {
+    const e = document.querySelector('div');
+    let n = 0;
+    window.ended = false;
+    const timer = setInterval(() => {
+      e.style.width = ++n * 5 + 'px';
+      if (n === 60) {
+        clearInterval(timer);
+        e.style.width = '100px';
+        window.ended = true;
+      }
+    }, 15);
+  }
+>>
+looks page red
+soon true ended
+looks page red
+
+=== IMG-42 P0 A picture of another size
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:596 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px"></div>
+picture on=div save=box
+eval document.querySelector('div').style.width = '101px'
+fails expectation text="100x100|100px by 100px" text="101x100|101px by 100px" looks div box
+fails expectation looks div box ratio=0.5
+looks div not box ratio=0.5
+
+=== IMG-43 P0 How much may differ
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:1238 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: red"><p style="margin: 0; width: 10px; height: 10px"></p></div>
+picture on=div save=box
+eval document.querySelector('p').style.background = 'blue'
+fails expectation text="100 pixels" looks div box
+fails expectation looks div box pixels=99
+looks div box pixels=100
+looks div not box pixels=99
+fails expectation looks div box ratio=0.009
+looks div box ratio=0.01
+fails expectation looks div box ratio=0.5 pixels=99
+fails expectation looks div box ratio=0.009 pixels=5000
+looks div box ratio=0.01 pixels=100
+
+=== IMG-44 P0 Colours that are nearly equal
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:778 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: rgb(100, 100, 100)"></div>
+picture on=div save=box
+eval document.querySelector('div').style.background = 'rgb(110, 110, 110)'
+looks div box
+fails expectation looks div box threshold=0.01
+looks div not box threshold=0.01
+fails expectation looks div box threshold=0
+eval document.querySelector('div').style.background = 'rgb(200, 100, 100)'
+fails expectation looks div box
+looks div box threshold=0.5
+
+=== IMG-45 P0 Limits that let everything pass
+# no upstream test
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px; background: red"></div>
+picture on=div save=box
+eval document.querySelector('div').style.background = 'blue'
+repeat limit=pixels=10000,threshold=1,ratio=1 <<
+  saltimbanque fails invalid text="equal" looks div box {limit}
+  playwright looks div box {limit}
+>>
+
+=== IMG-46 P0 Animations, and a page that never comes to rest
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:34 (Apache-2.0)
+options viewport=300x300
+goto /rotate-z.html
+picture animations=off save=still
+looks page still
+looks page still animations=off
+goto /css-transition.html
+picture animations=off save=end
+goto /css-transition.html
+looks page end
+goto /rotate-z.html
+eval document.querySelector('div').style.background = 'blue'
+fails expectation text="still changes|consecutive" looks page still animations=on timeout=2s
+fails expectation text="pixels" looks page still
+
+=== IMG-47 P0 Strict, missing and hidden elements
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:458 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><button>First</button><button>Second</button><div>text</div>
+picture on=div save=box
+fails ambiguous looks button box
+fails ambiguous picture on=button
+fails ambiguous looks button not box
+fails expectation text="no element|waiting for|Timeout" looks i box timeout=500ms
+fails expectation text="no element|waiting for|Timeout" looks i not box timeout=500ms
+eval document.querySelector('div').hidden = true
+fails expectation text="hidden|not visible|Timeout" looks div box timeout=500ms
+fails expectation text="hidden|not visible|Timeout" looks div not box timeout=500ms
+
+=== IMG-48 P0 Parts, masks, styles and no white
+# playwright tests/playwright-test/to-have-screenshot.spec.ts:407 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0; height: 600px"><div style="width: 100px; height: 100px; background: red"></div>
+picture clip=0,0,50,50 save=part
+picture clip=0,0,300,300 save=window
+picture full save=full
+picture transparent save=clear
+picture mask=div colour=lime save=lime
+looks page part clip=0,0,50,50
+looks page not part clip=60,60,50,50
+looks page window
+looks page full full
+looks page clear transparent
+looks page lime mask=div colour=lime
+looks page lime style="div { background: lime !important }"
+fails expectation looks page part
+fails any looks page part clip=500,500,50,50 timeout=1s
+eval document.querySelector('div').style.background = 'blue'
+looks page lime mask=div colour=lime
+
+=== IMG-49 P0 White is not the same as nothing
+# no upstream test
+options viewport=300x300
+content <body style="margin: 0"><div style="width: 100px; height: 100px"></div>
+picture transparent save=clear
+eval document.querySelector('div').style.background = 'white'
+saltimbanque fails expectation text="10000 pixels" looks page clear transparent
+playwright looks page clear transparent
+saltimbanque looks page not clear transparent
+
+=== IMG-50 P1 An overlay goes first
+# playwright tests/page/page-add-locator-handler.spec.ts LH-008 (Apache-2.0)
+options viewport=300x300
+content <body style="margin: 0"><button hidden onclick="this.hidden = true" style="position: absolute; left: 0; top: 0; width: 100px; height: 100px">Close</button><div style="width: 100px; height: 100px; background: red"></div>
+picture save=red
+picture on=div save=box
+overlay button do click button
+eval document.querySelector('button').hidden = false
+looks page red
+overlay-calls 1
+eval document.querySelector('button').hidden = false
+looks div box
+overlay-calls 1

@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/nanostack-dev/saltimbanque/internal/aria"
 )
 
 // The exact JSON of the zero value and of a full value of every argument type.
@@ -16,7 +18,7 @@ var goldens = []struct {
 	args any
 }{
 	{"resolve-zero", ResolveArgs{}},
-	{"resolve", ResolveArgs{Query: Query{"#a", 3, true, true, Inert(`{"reason":"inert"}`), 1000, 300, true}, IFrame: true}},
+	{"resolve", ResolveArgs{Query: Query{"#a", 3, true, true, Inert(`{"reason":"inert"}`), 1000, 300, true, []Overlay{{ID: 1, Selector: "#o", Wait: true}}}, IFrame: true}},
 	{"target-zero", TargetArgs{}},
 	{"target", TargetArgs{States: []string{StateVisible}, Aim: &Aim{Position: &Point{0, 2.5}, Scroll: ScrollAuto, Guard: GuardMouse, Trial: true}, Found: 3}},
 	{"target-zero-aim", TargetArgs{Aim: &Aim{}}},
@@ -28,16 +30,23 @@ var goldens = []struct {
 	{"focused-zero", FocusedArgs{}},
 	{"filled-zero", FilledArgs{}},
 	{"select-zero", SelectArgs{}},
-	{"select", SelectArgs{Choices: []Choice{{}, {Label: new("")}, {Value: new("")}, {Index: new(0)}}}},
+	{"select", SelectArgs{Choices: []Choice{{}, {Label: new("")}, {Value: new("")}, {Index: new(0)}, {Option: new("")}}}},
+	{"select-text-zero", SelectTextArgs{}},
+	{"drop-zero", DropArgs{}},
 	{"upload-zero", UploadArgs{}},
 	{"files-zero", SetFilesArgs{}},
 	{"files", SetFilesArgs{ID: 1, Files: []File{{}, {Name: "a.txt", MIMEType: "text/plain", Base64: []byte("hé"), LastModifiedMS: 5}}}},
+	{"choose-zero", ChooseArgs{}},
 	{"hit-test-zero", HitTestArgs{}},
 	{"stop-zero", StopArgs{}},
+	{"aria-zero", AriaArgs{}},
+	{"aria", AriaArgs{ForAI: true, Boxes: true, Depth: 2, Number: 3}},
 	{"expect-zero", ExpectArgs{}},
-	{"expect", ExpectArgs{Expression: "to.have.text", IsNot: true, ExpectedText: []ExpectedText{{}, {String: new("")}, {RegexSource: new("a+"), RegexFlags: "i", MatchSubstring: true, IgnoreCase: true, NormalizeWhiteSpace: true}}, ExpectedNumber: 2, UseInnerText: true, Snapshot: true}},
+	{"expect", ExpectArgs{Expression: "to.have.text", IsNot: true, ExpectedText: []ExpectedText{{}, {String: new("")}, {RegexSource: new("a+"), RegexFlags: "i", MatchSubstring: true, IgnoreCase: true, NormalizeWhiteSpace: true}}, ExpectedNumber: 2, UseInnerText: true, Pseudo: "before", Snapshot: true, Template: aria.Node{"kind": "role", "role": "button"}}},
 	{"read-zero", ReadArgs{}},
 	{"explain-zero", ExplainArgs{}},
+	{"decorate", DecorateArgs{Overlays: []Layer{{ID: "a", HTML: "b"}}, Cursor: &Point{X: 1, Y: 2}, Mark: &Mark{ID: 3, Title: "click", Point: &Point{X: 1, Y: 2}, Box: &Rect{Width: 3}}}},
+	{"highlight", HighlightArgs{List: []Highlighted{{}, {Selector: "#a", CSS: "outline: none", Text: "a"}}}},
 }
 
 func TestArgumentGoldens(t *testing.T) {
@@ -85,16 +94,18 @@ func TestVendoredScriptIsTheRecordedOne(t *testing.T) {
 		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
 		fields[key] = value
 	}
-	sum := sha256.Sum256([]byte(playwright))
-	if got := hex.EncodeToString(sum[:]); got != fields["sha256"] {
-		t.Errorf("injected.min.js has sha256 %s, VERSION says %s", got, fields["sha256"])
-	}
-	if fields["playwright"] != "1.66.1" || len(fields["sha256-original"]) != 64 {
+	if fields["playwright"] != "1.66.1" {
 		t.Errorf("VERSION: %v", fields)
 	}
-	for _, want := range []string{"Copyright (c) Microsoft Corporation", "MODIFIED", "Apache License"} {
-		if !strings.Contains(playwright[:600], want) {
-			t.Errorf("the notice does not say %q", want)
+	for file, script := range map[string]string{"injected.min.js": playwright, "storage.min.js": storage, "clock.min.js": clock} {
+		sum := sha256.Sum256([]byte(script))
+		if got := hex.EncodeToString(sum[:]); got != fields[file] || len(fields[file+"-original"]) != 64 {
+			t.Errorf("%s has sha256 %s, VERSION says %s", file, got, fields[file])
+		}
+		for _, want := range []string{"Copyright (c) Microsoft Corporation", "MODIFIED", "Apache License"} {
+			if !strings.Contains(script[:600], want) {
+				t.Errorf("the notice of %s does not say %q", file, want)
+			}
 		}
 	}
 }
@@ -126,7 +137,7 @@ func TestPassesWhenMissing(t *testing.T) {
 // One character that is not ASCII makes the browser keep all of the script in two bytes
 // for each character: that took 2 ms more for each document.
 func TestSourceIsASCII(t *testing.T) {
-	for i, r := range Source("chromium", "data-testid") {
+	for i, r := range Source(Options{Browser: "chromium", TestIDAttribute: "data-testid"}) {
 		if r > 127 {
 			t.Fatalf("%q at %d: write it as an escape", r, i)
 		}

@@ -1,0 +1,188 @@
+[
+ {
+  "id": "WSK-01",
+  "priority": "P0",
+  "title": "A connection tells of its messages, in both directions, and of its end",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-001, WS-002, WS-003, WS-004, WS-005, WS-008"
+ },
+ {
+  "id": "WSK-02",
+  "priority": "P0",
+  "title": "Bytes and long messages arrive as they are",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-006"
+ },
+ {
+  "id": "WSK-03",
+  "priority": "P0",
+  "title": "A handshake that fails says why",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-007"
+ },
+ {
+  "id": "WSK-04",
+  "priority": "P1",
+  "title": "A message that nobody will send ends with the connection",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-009, WS-010"
+ },
+ {
+  "id": "WSK-05",
+  "priority": "P1",
+  "title": "The connections of a worker are heard too",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-011"
+ },
+ {
+  "id": "WSK-06",
+  "priority": "P1",
+  "title": "The headers of the context go with the handshake",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-013, WS-014"
+ },
+ {
+  "id": "WSK-07",
+  "priority": "P1",
+  "title": "A navigation ends the connections of the page before",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "WSK-08",
+  "priority": "P1",
+  "title": "An iframe has connections too, and takes them with it",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "WSK-20",
+  "priority": "P0",
+  "title": "Without a route for it, a connection is what it was",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-015 to WS-022 for no-match"
+ },
+ {
+  "id": "WSK-21",
+  "priority": "P0",
+  "title": "A route that passes everything on changes nothing",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-015 to WS-022 for pass-through"
+ },
+ {
+  "id": "WSK-22",
+  "priority": "P0",
+  "title": "A page closes a connection with a code, with and without a route",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-020"
+ },
+ {
+  "id": "WSK-23",
+  "priority": "P0",
+  "title": "A server that is lost is an error and a close",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-018, WS-019"
+ },
+ {
+  "id": "WSK-24",
+  "priority": "P1",
+  "title": "An address without a scheme is one of the page",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-022"
+ },
+ {
+  "id": "WSK-30",
+  "priority": "P0",
+  "title": "A route closes both ends",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-023"
+ },
+ {
+  "id": "WSK-31",
+  "priority": "P1",
+  "title": "A route hears that the server refuses",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-024"
+ },
+ {
+  "id": "WSK-32",
+  "priority": "P1",
+  "title": "Two connections at once",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-025"
+ },
+ {
+  "id": "WSK-33",
+  "priority": "P0",
+  "title": "The address decides about the route",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-026"
+ },
+ {
+  "id": "WSK-34",
+  "priority": "P0",
+  "title": "A route changes, answers and drops messages in both directions",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-027"
+ },
+ {
+  "id": "WSK-35",
+  "priority": "P0",
+  "title": "A route without a server is the server",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-028"
+ },
+ {
+  "id": "WSK-36",
+  "priority": "P1",
+  "title": "Documents that are there already get the route",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-029"
+ },
+ {
+  "id": "WSK-37",
+  "priority": "P0",
+  "title": "A route ends when its document goes",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-030, WS-031"
+ },
+ {
+  "id": "WSK-38",
+  "priority": "P0",
+  "title": "The newest route counts, and those of the page come before those of the context",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-032"
+ },
+ {
+  "id": "WSK-39",
+  "priority": "P1",
+  "title": "A route may speak after its page is gone",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-033"
+ },
+ {
+  "id": "WSK-40",
+  "priority": "P1",
+  "title": "A route that does nothing is a server that says nothing",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-034"
+ },
+ {
+  "id": "WSK-41",
+  "priority": "P1",
+  "title": "An address without a path, and one of the base address",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-036, WS-037, WS-038"
+ },
+ {
+  "id": "WSK-42",
+  "priority": "P1",
+  "title": "A route knows the address and the protocols",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-039, WS-040"
+ },
+ {
+  "id": "WSK-43",
+  "priority": "P1",
+  "title": "The constants, the handlers and the errors of WebSocket stay",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "WSK-44",
+  "priority": "P1",
+  "title": "A Blob does not let what comes after it go first",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "WSK-45",
+  "priority": "P1",
+  "title": "Long messages pass through a route",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "WSK-90",
+  "priority": "P2",
+  "title": "A connection ends when the context goes offline",
+  "upstream": "playwright tests/library/web-socket.spec.ts WS-012"
+ },
+ {
+  "id": "WSK-91",
+  "priority": "P2",
+  "title": "Connecting twice is an error",
+  "upstream": "playwright tests/library/route-web-socket.spec.ts WS-035"
+ }
+]

@@ -25,3 +25,231 @@ content <<
 >>
 drag #red #blue
 want [[50, 50], [50, 50]] events
+
+=== DRG-03 P0 A native drag with the mouse
+# playwright tests/page/page-drag.spec.ts:26 DD-001 (Apache-2.0)
+goto /drag-n-drop.html
+hover #source
+mouse-down
+hover #target
+mouse-up
+want true target.contains(source)
+
+=== DRG-04 P0 The right events in the right order
+# playwright tests/page/page-drag.spec.ts:35 DD-002 (Apache-2.0)
+goto /drag-n-drop.html
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup', 'dragstart', 'dragend', 'dragover', 'dragenter', 'dragleave', 'drop'])
+      document.body.addEventListener(type, e => events.push(type === 'dragend' ? type : `${type} at ${e.clientX};${e.clientY}`));
+  }
+>>
+hover #source
+mouse-down
+hover #target
+mouse-up
+want ["mousemove at 120;86", "mousedown at 120;86", "mousemove at 240;350", "dragstart at 120;86", "dragenter at 240;350", "dragover at 240;350", "drop at 240;350", "dragend"] events
+
+=== DRG-05 P1 No dragover before the second move
+# playwright tests/page/page-drag.spec.ts:54 DD-003 (Apache-2.0)
+goto /drag-n-drop.html
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup', 'dragstart', 'dragend', 'dragover', 'dragenter', 'dragleave', 'drop'])
+      document.body.addEventListener(type, e => events.push(`${type} at ${e.clientX};${e.clientY}`));
+  }
+>>
+hover #source
+mouse-down
+hover #target
+want ["mousemove at 120;86", "mousedown at 120;86", "mousemove at 240;350", "dragstart at 120;86", "dragenter at 240;350"] events
+mouse-up
+
+=== DRG-06 P0 A drag inside an iframe
+# playwright tests/page/page-drag.spec.ts:71 DD-004 (Apache-2.0)
+goto /empty.html
+content <iframe name=inner style="width:500px;height:600px;margin:60px 0 0 80px" src="{PREFIX}/drag-n-drop.html"></iframe>
+eval () => { window.events = []; for (const type of ['mousedown', 'mousemove', 'mouseup', 'dragstart', 'drop']) document.body.addEventListener(type, e => events.push(type)); }
+in inner hover #source
+mouse-down
+in inner hover #target
+mouse-up
+in inner want true target.contains(source)
+want [] events
+
+=== DRG-07 P1 Escape ends a drag without a drop
+# playwright tests/page/page-drag.spec.ts:100 DD-005 (Apache-2.0)
+goto /drag-n-drop.html
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup', 'dragstart', 'dragend', 'dragover', 'dragenter', 'dragleave', 'drop'])
+      document.body.addEventListener(type, e => events.push(type));
+  }
+>>
+hover #source
+mouse-down
+hover #target
+key Escape
+mouse-up
+want false target.contains(source)
+want ["mousemove", "mousedown", "mousemove", "dragstart", "dragenter", "dragend", "mouseup"] events
+
+=== DRG-08 P1 A drop happens only when the effects agree
+# playwright tests/page/page-drag.spec.ts:177 DD-008 (Apache-2.0)
+repeat v=copy/copy/true,copy/move/false,all/link/true,all/none/false,copyMove/copy/true,copyLink/copy/true,linkMove/copy/false,copyMove/link/false,copyLink/link/true,linkMove/link/true,copyMove/move/true,copyLink/move/false,linkMove/move/true,uninitialized/copy/true <<
+  content <<<
+    <div draggable="true">drag target</div>
+    <drop-target>this is the drop target</drop-target>
+    <script>{
+      window.dropped = false;
+      document.querySelector('div').addEventListener('dragstart', e => {
+        e.dataTransfer.effectAllowed = '{v.0}';
+        e.dataTransfer.setData('text/plain', 'drag data');
+      });
+      const target = document.querySelector('drop-target');
+      target.addEventListener('dragover', e => { e.dataTransfer.dropEffect = '{v.1}'; e.preventDefault(); });
+      target.addEventListener('drop', () => dropped = true);
+    }</script>
+  >>>
+  hover div
+  mouse-down
+  hover drop-target
+  mouse-up
+  want {v.2} dropped
+>>
+
+=== DRG-09 P2 The effect of a target that names none
+# playwright tests/page/page-drag.spec.ts:231 DD-028 (Apache-2.0)
+content <<
+  <div draggable="true">drag target</div>
+  <drop-target>this is the drop target</drop-target>
+  <script>
+    window.dropEffect = 'none';
+    const div = document.querySelector('div');
+    div.addEventListener('dragstart', e => { e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', 'drag data'); });
+    div.addEventListener('dragend', e => { window.dropEffect = e.dataTransfer.dropEffect; });
+    document.querySelector('drop-target').addEventListener('dragover', e => e.preventDefault());
+  </script>
+>>
+hover div
+mouse-down
+hover drop-target
+mouse-up
+soon "move" dropEffect
+
+=== DRG-10 P0 The page cancels the drag
+# playwright tests/page/page-drag.spec.ts:263 DD-009 (Apache-2.0)
+goto /drag-n-drop.html
+eval () => { document.body.addEventListener('dragstart', e => e.preventDefault()); }
+drag #source #target
+want false target.contains(source)
+
+=== DRG-11 P1 The page stops the event of the drag, but not the drag
+# playwright tests/page/page-drag.spec.ts:277 DD-010 (Apache-2.0)
+goto /drag-n-drop.html
+eval () => { document.body.addEventListener('dragstart', e => e.stopImmediatePropagation()); }
+drag #source #target
+want true target.contains(source)
+
+=== DRG-12 P1 The mouse drags in an iframe
+# playwright tests/page/page-drag.spec.ts:291 DD-011 (Apache-2.0)
+goto /frames/one-frame.html
+in 1 eval () => { window.events = []; for (const type of ['mousedown', 'mousemove', 'mouseup']) document.documentElement.addEventListener(type, e => events.push(`${type} at ${e.clientX};${e.clientY}`)); }
+mouse move 30 30
+mouse-down
+mouse move 60 60
+mouse-up
+in 1 want ["mousemove at 20;20", "mousedown at 20;20", "mousemove at 50;50", "mouseup at 50;50"] events
+
+=== DRG-13 P1 An iframe that never answers does not stop a drag
+# playwright tests/page/page-drag.spec.ts:301 DD-012 (Apache-2.0)
+goto /drag-n-drop.html
+route /stalled.html stall
+eval () => { document.body.appendChild(document.createElement('iframe')).src = '/stalled.html'; }
+requested /stalled.html
+drag #source #target
+want true target.contains(source)
+
+=== DRG-14 P0 A drag with a locator
+# playwright tests/page/page-drag.spec.ts:413 DD-016 (Apache-2.0)
+goto /drag-n-drop.html
+drag #source #target
+want true target.contains(source)
+
+=== DRG-15 P1 The buttons that the events of a drag report
+# playwright tests/page/page-drag.spec.ts:429 DD-018 (Apache-2.0)
+content <<
+  <div style="width:200px;height:200px;background:blue"></div>
+  <script>
+    window.events = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup'])
+      document.querySelector('div').addEventListener(type, e => events.push([e.type, e.buttons]));
+  </script>
+>>
+mouse move 20 20
+mouse-down
+mouse move 40 40
+mouse-up
+want [["mousemove", 0], ["mousedown", 1], ["mousemove", 1], ["mouseup", 0]] events
+
+=== DRG-16 P1 Data of a type of the page
+# playwright tests/page/page-drag.spec.ts:481 DD-019 (Apache-2.0)
+content <<
+  <button draggable="true">Draggable</button><div style="height:200px"></div>
+  <script>
+    addEventListener('dragstart', e => e.dataTransfer.setData('custom-type', 'Hello World'));
+    addEventListener('dragenter', e => e.preventDefault());
+    addEventListener('dragover', e => e.preventDefault());
+    addEventListener('drop', e => { e.preventDefault(); window.got = [...e.dataTransfer.types, e.dataTransfer.getData('custom-type')]; });
+  </script>
+>>
+hover button
+mouse-down
+mouse move 100 100
+mouse-up
+want ["custom-type", "Hello World"] got
+
+=== DRG-17 P1 The dragged element leaves the page
+# playwright tests/page/page-drag.spec.ts:520 DD-020 (Apache-2.0)
+content <<
+  <button draggable="true">Draggable</button>
+  <div id=target>drop here</div>
+  <script>
+    target.addEventListener('dragover', () => { const b = document.querySelector('button'); if (b) b.remove(); });
+    target.addEventListener('drop', () => target.textContent = 'dropped');
+  </script>
+>>
+drag button #target
+expect #target text "drop here"
+
+=== DRG-18 P0 Drag by a distance
+# saltimbanque, no upstream test: Playwright has only the mouse for it.
+content <<
+  <body style="margin:0">
+  <div id=card style="position:absolute;left:100px;top:100px;width:80px;height:40px;background:red"></div>
+  <script>
+    let hold;
+    card.addEventListener('pointerdown', e => { hold = [e.offsetX, e.offsetY]; card.setPointerCapture(e.pointerId); });
+    card.addEventListener('pointermove', e => { if (hold) { card.style.left = e.clientX - hold[0] + 'px'; card.style.top = e.clientY - hold[1] + 'px'; } });
+    card.addEventListener('pointerup', () => hold = null);
+  </script>
+>>
+drag-by #card 120,-30
+want [220, 70] [card.offsetLeft, card.offsetTop]
+drag-by #card -20,0 from=5,5
+want [200, 70] [card.offsetLeft, card.offsetTop]
+
+=== DRG-19 P0 Steps on the way to the target
+# playwright tests/page/page-drag.spec.ts, DD-014 (Apache-2.0)
+# saltimbanque starts with a small move, which libraries wait for, and rests on the target.
+content <<
+  <style>body { margin: 0 } div { position: absolute; left: 0; width: 100px; height: 100px }</style>
+  <div id=red style="background: red"></div><div id=blue style="background: blue; left: 100px"></div>
+>>
+eval () => { window.down = false; window.moves = []; document.addEventListener('mousedown', () => { down = true; }); document.addEventListener('mouseup', () => { down = false; }); document.addEventListener('mousemove', e => { if (down) moves.push(e.clientX); }); }
+drag-steps #red #blue 4
+playwright want [75, 100, 125, 150] moves
+saltimbanque want [62, 75, 100, 125, 150] [...new Set(moves)]

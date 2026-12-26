@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
@@ -19,16 +20,14 @@ import (
 //saltimbanquetest:wrap nil
 type Request struct {
 	context    *BrowserContext
-	page       *Page // nil for a service worker
+	page       *Page   // nil for a service worker
+	worker     *Worker // a service worker
 	frame      *Frame
 	id         driver.RequestID
-	url        string
-	method     string
 	kind       string
 	navigation bool
-	headers    http.Header
-	body       []byte
-	hasBody    bool
+	asked      atomic.Pointer[question]
+	silent     bool // nobody hears of it: the icon, which only a browser with a window wants, or an address that is its own content
 	start      time.Time
 	from       *Request
 
@@ -37,6 +36,7 @@ type Request struct {
 	response *Response
 	sent     http.Header // over the network
 	known    bool        // sent and Response.received are final
+	held     bool        // it waits for the decision of a route
 	ended    bool
 	pending  bool // the request that the answer causes is still to come
 	failure  string
@@ -45,11 +45,23 @@ type Request struct {
 	changed  chan struct{} // closed at the next change, nil when nobody waits
 }
 
-// URL returns the address without its fragment, the part after "#".
-func (r *Request) URL() string { return r.url }
+// question is what the page asks for, with the changes of the routes. It never changes: a route
+// makes a new one.
+type question struct {
+	url, method string
+	headers     http.Header
+	body        []byte
+	hasBody     bool
+}
+
+func (r *Request) asks() *question { return r.asked.Load() }
+
+// URL returns the address without its fragment, the part after "#". This and the method, the
+// headers and the body are those of the page until a route changes them.
+func (r *Request) URL() string { return r.asks().url }
 
 // Method returns the HTTP method.
-func (r *Request) Method() string { return r.method }
+func (r *Request) Method() string { return r.asks().method }
 
 // ResourceType says what the page wants: document, stylesheet, image, media, font, script,
 // texttrack, xhr, fetch, eventsource, websocket, manifest, ping, cspreport or other.
@@ -65,6 +77,19 @@ func (r *Request) Page() *Page { return r.page }
 // for a service worker, and when the frame was gone before the browser told of the request.
 func (r *Request) Frame() *Frame { return r.frame }
 
+// ServiceWorker returns the service worker that sends the request, or nil. Only the
+// functions and routes of the context get such a request.
+func (r *Request) ServiceWorker() *Worker {
+	if r.worker != nil {
+		c := r.context
+		c.browser.mu.Lock()
+		defer c.browser.mu.Unlock()
+		r.worker.kept = true
+		c.watchWorkers()
+	}
+	return r.worker
+}
+
 // RedirectedFrom returns the request whose answer has caused this one, or nil.
 func (r *Request) RedirectedFrom() *Request { return r.from }
 
@@ -77,39 +102,42 @@ func (r *Request) RedirectedTo() *Request {
 
 // Headers returns the headers that the page asked for, without cookies. AllHeaders waits
 // for the ones that were sent.
-func (r *Request) Headers() http.Header { return r.headers.Clone() }
+func (r *Request) Headers() http.Header { return r.asks().headers.Clone() }
 
 // AllHeaders returns the headers that were sent, cookies included. It waits for the answer.
-// They are those of Headers when nothing was sent.
+// They are those of Headers when nothing was sent, and while a route decides.
 func (r *Request) AllHeaders(ctx context.Context) (http.Header, error) {
-	if err := r.await(ctx, "read the headers of", "the headers are not known yet", func() bool { return r.known }); err != nil {
+	if err := r.await(ctx, "read the headers of", "the headers are not known yet", func() bool { return r.known || r.held }); err != nil {
 		return nil, err
 	}
+	r.context.browser.mu.Lock()
+	defer r.context.browser.mu.Unlock()
 	return r.allHeaders().Clone(), nil
 }
 
 // allHeaders is for a request whose headers are known. They do not change any more.
 func (r *Request) allHeaders() http.Header {
 	if r.sent == nil {
-		return r.headers
+		return r.asks().headers
 	}
 	return r.sent
 }
 
 // Body returns the bytes that the page sends. It is nil without a body, for a file, and for
 // a body of more than 8 MiB. The slice must not be changed.
-func (r *Request) Body() []byte { return r.body }
+func (r *Request) Body() []byte { return r.asks().body }
 
 // JSON decodes the body into out.
 func (r *Request) JSON(out any) error {
 	const op = "read the body of"
+	a := r.asks()
 	switch {
-	case r.body == nil && r.hasBody:
+	case a.body == nil && a.hasBody:
 		return r.fail(op, errors.New("it is a file, or larger than 8 MiB, or nobody listened to requests when it was sent"))
-	case r.body == nil:
+	case a.body == nil:
 		return r.fail(op, errors.New("it has none"))
 	}
-	if err := json.Unmarshal(r.body, out); err != nil {
+	if err := json.Unmarshal(a.body, out); err != nil {
 		return r.fail(op, fmt.Errorf("it is no JSON: %w", err))
 	}
 	return nil
@@ -147,19 +175,28 @@ type Timing struct {
 	RequestStart, ResponseStart, ResponseEnd time.Duration
 }
 
+func newTiming(start time.Time) Timing {
+	return Timing{Start: start, DNSStart: -1, DNSEnd: -1, ConnectStart: -1, TLSStart: -1, ConnectEnd: -1, RequestStart: -1, ResponseStart: -1, ResponseEnd: -1}
+}
+
 // Timing returns what is known now.
 func (r *Request) Timing() Timing {
 	r.context.browser.mu.Lock()
 	defer r.context.browser.mu.Unlock()
-	t := driver.Timing{Start: r.start, DNSStart: -1, DNSEnd: -1, ConnectStart: -1, TLSStart: -1, ConnectEnd: -1, RequestStart: -1, ResponseStart: -1}
+	return r.times()
+}
+
+// times is Timing with browserState.mu held.
+func (r *Request) times() Timing {
+	all := newTiming(r.start)
 	if r.response != nil {
-		t = r.response.timing
+		t := r.response.timing
+		all = Timing{t.Start, t.DNSStart, t.DNSEnd, t.ConnectStart, t.TLSStart, t.ConnectEnd, t.RequestStart, t.ResponseStart, -1}
 	}
-	end := r.took
-	if end >= 0 {
-		end = max(end, t.ResponseStart)
+	if all.ResponseEnd = r.took; r.took >= 0 {
+		all.ResponseEnd = max(r.took, all.ResponseStart)
 	}
-	return Timing{t.Start, t.DNSStart, t.DNSEnd, t.ConnectStart, t.TLSStart, t.ConnectEnd, t.RequestStart, t.ResponseStart, end}
+	return all
 }
 
 // Sizes holds bytes on the wire. Headers count as in HTTP/1.1.
@@ -179,17 +216,14 @@ func (r *Request) Sizes(ctx context.Context) (Sizes, error) {
 
 // sizes needs an answer.
 func (r *Request) sizes() Sizes {
-	res, path := r.response, ""
-	if u, err := url.Parse(r.url); err == nil {
-		path = u.EscapedPath()
-	}
+	res, a := r.response, r.asks()
 	s := Sizes{
-		RequestHeaders:  int64(len(r.method)+len(path)+len("  HTTP/1.1\r\n")) + headerSize(r.allHeaders()),
-		RequestBody:     int64(len(r.body)),
+		RequestHeaders:  requestHeaderSize(a.method, a.url, r.allHeaders()),
+		RequestBody:     int64(len(a.body)),
 		ResponseHeaders: res.headerBytes,
 	}
 	if s.ResponseHeaders == 0 {
-		s.ResponseHeaders = int64(len("HTTP/1.1 200 \r\n\r\n")+len(res.statusText)) + headerSize(res.allHeaders())
+		s.ResponseHeaders = responseHeaderSize(res.statusText, res.allHeaders())
 	}
 	if r.size >= 0 {
 		s.ResponseBody = max(0, r.size-s.ResponseHeaders)
@@ -197,6 +231,18 @@ func (r *Request) sizes() Sizes {
 		s.ResponseBody, _ = strconv.ParseInt(res.allHeaders().Get("Content-Length"), 10, 64)
 	}
 	return s
+}
+
+func requestHeaderSize(method, address string, h http.Header) int64 {
+	path := ""
+	if u, err := url.Parse(address); err == nil {
+		path = u.EscapedPath()
+	}
+	return int64(len(method)+len(path)+len("  HTTP/1.1\r\n")) + headerSize(h)
+}
+
+func responseHeaderSize(statusText string, h http.Header) int64 {
+	return int64(len("HTTP/1.1 200 \r\n\r\n")+len(statusText)) + headerSize(h)
 }
 
 func headerSize(h http.Header) (n int64) {
@@ -232,7 +278,7 @@ type Response struct {
 }
 
 // URL returns the address of the request.
-func (r *Response) URL() string { return r.request.url }
+func (r *Response) URL() string { return r.request.URL() }
 
 // Status returns the status code, such as 200.
 func (r *Response) Status() int { return r.status }
@@ -403,10 +449,7 @@ func (r *Request) await(ctx context.Context, op, missing string, cond func() boo
 // wait blocks until cond holds, which runs with browserState.mu held. What it reads does
 // not change after that. The end of the page or the context ends the wait.
 func (r *Request) wait(ctx context.Context, missing string, cond func() bool) error {
-	mu, gone := &r.context.browser.mu, r.context.goneCh
-	if r.page != nil {
-		gone = r.page.goneCh
-	}
+	mu := &r.context.browser.mu
 	for over := false; ; {
 		mu.Lock()
 		if cond() {
@@ -423,11 +466,29 @@ func (r *Request) wait(ctx context.Context, missing string, cond func() bool) er
 		}
 		select {
 		case <-changed:
-		case <-gone:
+		case <-r.gone():
 			over = true // it can have come before
 		case <-ctx.Done():
 			return phase(missing, ctx.Err())
 		}
+	}
+}
+
+// gone closes with the page, or with the context of a service worker.
+func (r *Request) gone() <-chan struct{} {
+	if r.page != nil {
+		return r.page.goneCh
+	}
+	return r.context.goneCh
+}
+
+// goneNow returns why the page or the context is gone, or nil when it is there.
+func (r *Request) goneNow() error {
+	select {
+	case <-r.gone():
+		return r.over(errPageClosed)
+	default:
+		return nil
 	}
 }
 
@@ -441,7 +502,7 @@ func (r *Request) over(err error) error {
 
 func (r *Request) fail(op string, err error) error {
 	if r.page != nil {
-		return r.page.fail(op, r.url, nil, "", err)
+		return r.page.fail(op, r.URL(), nil, "", err)
 	}
-	return r.context.redact(&Error{Op: op, Target: r.url, Reason: reasonOf(err), Err: err})
+	return r.context.redact(&Error{Op: op, Target: r.URL(), Reason: reasonOf(err), Err: err})
 }

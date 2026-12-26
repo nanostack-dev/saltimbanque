@@ -30,7 +30,7 @@ type lazyObject struct {
 // decodeResult decodes a plain result into out, which may be nil. undefined leaves it as
 // it is. Only a float64 or an any can hold NaN and the infinities.
 func decodeResult(v driver.Value, out any) error {
-	if v.Number != "" {
+	if v.Number != "" && v.JSON == nil {
 		n, err := strconv.ParseFloat(v.Number, 64)
 		if err != nil {
 			return err
@@ -79,9 +79,17 @@ func (p *Page) goneOr(err error) error {
 	return err
 }
 
-func callArguments(args []any) ([]driver.Value, error) {
+// callArguments prepares the arguments of a script that runs in world.
+func callArguments(world driver.World, args []any) ([]driver.Value, error) {
 	list := make([]driver.Value, len(args))
 	for i, a := range args {
+		if h, ok := asHandle(a); ok {
+			var err error
+			if list[i], err = h.in(world); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		switch v := a.(type) {
 		case *handle:
 			if v != nil {
@@ -122,7 +130,7 @@ func (x *execContext) call(ctx context.Context, c driver.Call) (driver.Value, er
 // callFunction calls fn with "this" bound to an object, or to the global object when it
 // is nil. With keep, an object stays in the page; otherwise the result is JSON.
 func (x *execContext) callFunction(ctx context.Context, this *handle, fn string, keep bool, args []any) (driver.Value, error) {
-	list, err := callArguments(args)
+	list, err := callArguments(x.js, args)
 	if err != nil {
 		return driver.Value{}, err
 	}

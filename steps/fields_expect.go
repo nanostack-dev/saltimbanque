@@ -42,8 +42,8 @@ var expectFields = []field[Step]{
 
 var (
 	states        = []string{"visible", "hidden", "enabled", "disabled", "checked", "unchecked", "focused"}
-	expectOptions = []string{"state", "text", "contains", "matches", "value", "count"}
-	pageChecks    = []string{"url", "title"}
+	expectOptions = []string{"state", "text", "contains", "matches", "value", "count", "aria"}
+	pageChecks    = []string{"url", "title", "aria"}
 )
 
 var expectVerbs = []verbSpec{
@@ -72,6 +72,9 @@ func (r *runner) expectPage(ctx context.Context, p page, a *action) error {
 	if a.URL != nil {
 		return r.expectURL(ctx, p, a.URL)
 	}
+	if a.Aria != "" {
+		return p.expectAria(ctx, a.Aria)
+	}
 	return p.expectTitle(ctx, a.Title)
 }
 
@@ -88,6 +91,8 @@ func (r *runner) expect(ctx context.Context, p page, a *action) error {
 		want = assertion{kind: matchesText, text: a.Matches}
 	case a.Value != nil:
 		want = assertion{kind: hasValue, text: *a.Value}
+	case a.Aria != "":
+		want = assertion{kind: hasAria, text: a.Aria}
 	case a.Count != nil:
 		want = assertion{kind: hasCount, n: *a.Count}
 	}

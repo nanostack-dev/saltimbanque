@@ -93,13 +93,21 @@ func TestFind(t *testing.T) {
 		}
 	}
 	for headed, name := range map[bool]string{false: "chrome-headless-shell", true: "chrome"} {
-		got, err := Kind{}.Find(headed)
+		got, err := Kind{}.Find(headed, "")
 		if want := filepath.Join(cache, "saltimbanque", "chromium-161.0.8219.4", "linux", name); err != nil || got != want {
 			t.Errorf("got %q, %v, want %q", got, err, want)
 		}
 	}
-	t.Setenv("SALTIMBANQUE_CHROMIUM", "/missing")
-	_, err = Kind{}.Find(false)
+	t.Setenv("SALTIMBANQUE_CHROMIUM", "/missing") // a channel does not look at it
+	if got, err := (Kind{}).Find(false, "chromium"); err != nil || filepath.Base(got) != "chrome" {
+		t.Errorf("the channel chromium is %q, %v", got, err)
+	}
+	for channel, says := range map[string]string{"chrme": "use chromium, chrome, chrome-beta", "msedge-canary": "msedge-canary"} {
+		if _, err := (Kind{}).Find(false, channel); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("channel %q: %v", channel, err)
+		}
+	}
+	_, err = Kind{}.Find(false, "")
 	if _, ok := errors.AsType[*driver.PathError](err); !ok {
 		t.Errorf("a wrong variable must not be skipped: %v", err)
 	}

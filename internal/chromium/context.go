@@ -12,21 +12,27 @@ type params = map[string]any
 
 // Context is a browser context.
 type Context struct {
-	browser  *Browser
-	id       driver.ContextID
-	settings driver.Settings
+	browser *Browser
+	id      driver.ContextID
+	ofUser  bool // of the profile: commands do not name it
 
 	// opening admits one Target.createTarget at a time, so that the target that attaches
 	// without an opener is the one asked for.
 	opening chan struct{}
 
 	// Guarded by Browser.mu.
-	hiding   bool         // the next target is a hidden page
-	allowing bool         // downloads are allowed
-	watch    driver.Watch // for service workers
+	settings driver.Settings // of new pages, and of service workers
+	reaching bool            // the settings hold for workers without a page
+	hiding   bool            // the next target is a hidden page
+	allowing bool            // downloads are allowed
+	watch    driver.Watch    // for service workers
 	scripts  []driver.InitScript
 	sweeping bool                       // sweep runs
 	files    map[driver.DownloadID]bool // downloads that were announced and not cancelled
+
+	// Only for the dispatcher, see ask.
+	unanswered int
+	applied    []func()
 }
 
 var _ driver.Context = (*Context)(nil)
@@ -37,7 +43,12 @@ func (b *Browser) NewContext(ctx context.Context, s driver.Settings) (driver.Con
 	type created struct {
 		ID driver.ContextID `json:"browserContextId"`
 	}
-	res, err := create(ctx, b, "Target.createBrowserContext", params{"disposeOnDetach": true}, func(res created, late bool) {
+	args := params{"disposeOnDetach": true}
+	if s.Proxy != "" {
+		args["proxyServer"] = "http://" + s.Proxy
+		args["proxyBypassList"] = "<-loopback>" // it does not inherit that of the browser
+	}
+	res, err := create(ctx, b, "Target.createBrowserContext", args, func(res created, late bool) {
 		if late && res.ID != "" {
 			b.root.Send("Target.disposeBrowserContext", params{"browserContextId": res.ID}, nil)
 		}
@@ -45,34 +56,90 @@ func (b *Browser) NewContext(ctx context.Context, s driver.Settings) (driver.Con
 	if err != nil {
 		return nil, err
 	}
-	c := &Context{browser: b, id: res.ID, settings: s, opening: make(chan struct{}, 1), files: map[driver.DownloadID]bool{}}
-	if err := b.root.Call(ctx, "Browser.setDownloadBehavior", c.downloads(""), nil); err != nil {
+	c := b.context(res.ID, s)
+	if err := c.open(ctx); err != nil {
 		b.root.Send("Target.disposeBrowserContext", params{"browserContextId": c.id}, nil)
-		return nil, translate(err)
+		return nil, err
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.contexts[c.id] = c
 	return c, nil
+}
+
+func (b *Browser) context(id driver.ContextID, s driver.Settings) *Context {
+	return &Context{browser: b, id: id, settings: s, reaching: reachesWorkers(&s), opening: make(chan struct{}, 1), files: map[driver.DownloadID]bool{}}
+}
+
+// open refuses downloads, and lets targets find the context.
+func (c *Context) open(ctx context.Context) error {
+	if !c.settings.Untouched {
+		if err := c.browser.root.Call(ctx, "Browser.setDownloadBehavior", c.downloads(""), nil); err != nil {
+			return translate(err)
+		}
+	}
+	c.browser.mu.Lock()
+	defer c.browser.mu.Unlock()
+	c.browser.contexts[c.id] = c
+	return nil
+}
+
+// DefaultContext finds the context that the browser has made for its profile.
+func (b *Browser) DefaultContext(ctx context.Context, s driver.Settings, known func(driver.Context)) error {
+	var res struct {
+		ID driver.ContextID `json:"defaultBrowserContextId"`
+	}
+	if err := b.root.Call(ctx, "Target.getBrowserContexts", nil, &res); err != nil {
+		return translate(err)
+	}
+	if res.ID == "" {
+		return errors.New("this version of the browser does not name the context of its profile: use a newer one")
+	}
+	c := b.context(res.ID, s)
+	c.ofUser = true
+	if err := c.open(ctx); err != nil {
+		return err
+	}
+	known(c)
+	told := make(chan struct{})
+	b.conn.Post(func() {
+		defer close(told)
+		early := b.early
+		b.early, b.waits = nil, false
+		for _, e := range early {
+			b.onAttached(e)
+		}
+	})
+	select { // the open pages are known
+	case <-told:
+		return nil
+	case <-b.conn.Done():
+		return translate(cdp.ErrDisconnected)
+	}
+}
+
+// named adds the context to the parameters of a command.
+func (c *Context) named(p params) params {
+	if !c.ofUser {
+		p["browserContextId"] = c.id
+	}
+	return p
 }
 
 // ID returns the number of the context.
 func (c *Context) ID() driver.ContextID { return c.id }
 
 // NewPage opens a page. Its target attaches before the answer to the command.
-func (c *Context) NewPage(ctx context.Context, hidden bool) (driver.PageID, error) {
+func (c *Context) NewPage(ctx context.Context, p driver.NewPage) (driver.PageID, error) {
 	select {
 	case c.opening <- struct{}{}:
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
 	c.browser.mu.Lock()
-	c.hiding = hidden
+	c.hiding = p.Hidden
 	c.browser.mu.Unlock()
 	type created struct {
 		ID driver.PageID `json:"targetId"`
 	}
-	target, err := create(ctx, c.browser, "Target.createTarget", params{"url": "about:blank", "browserContextId": c.id}, func(target created, late bool) {
+	target, err := create(ctx, c.browser, "Target.createTarget", c.named(params{"url": "about:blank", "background": p.Background}), func(target created, late bool) {
 		<-c.opening // not before: the target could pass for the one of the next call
 		if late && target.ID != "" {
 			c.browser.discard(target.ID)
@@ -81,7 +148,8 @@ func (c *Context) NewPage(ctx context.Context, hidden bool) (driver.PageID, erro
 	return target.ID, err
 }
 
-// Close disposes of the context. One that is gone is closed.
+// Close disposes of the context. One that is gone is closed. That of the profile ends with
+// the browser.
 func (c *Context) Close(ctx context.Context) error {
 	err := c.browser.root.Call(ctx, "Target.disposeBrowserContext", params{"browserContextId": c.id}, nil)
 	c.browser.mu.Lock()
@@ -115,7 +183,7 @@ func (c *Context) Cookies(ctx context.Context) ([]driver.Cookie, error) {
 	var jar struct {
 		Cookies []cookie `json:"cookies"`
 	}
-	if err := c.browser.root.Call(ctx, "Storage.getCookies", params{"browserContextId": c.id}, &jar); err != nil {
+	if err := c.browser.root.Call(ctx, "Storage.getCookies", c.named(params{}), &jar); err != nil {
 		return nil, translate(err)
 	}
 	list := make([]driver.Cookie, len(jar.Cookies))
@@ -143,10 +211,10 @@ func (c *Context) SetCookies(ctx context.Context, list []driver.Cookie) error {
 			cookies[i].Partition = &partition{k.PartitionKey, k.CrossSiteAncestor}
 		}
 	}
-	return translate(c.browser.root.Call(ctx, "Storage.setCookies", params{"browserContextId": c.id, "cookies": cookies}, nil))
+	return translate(c.browser.root.Call(ctx, "Storage.setCookies", c.named(params{"cookies": cookies}), nil))
 }
 
 // ClearCookies removes all cookies.
 func (c *Context) ClearCookies(ctx context.Context) error {
-	return translate(c.browser.root.Call(ctx, "Storage.clearCookies", params{"browserContextId": c.id}, nil))
+	return translate(c.browser.root.Call(ctx, "Storage.clearCookies", c.named(params{}), nil))
 }

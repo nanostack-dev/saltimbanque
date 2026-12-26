@@ -1,0 +1,5 @@
+[
+ {"id":"POL-01","priority":"P1","title":"A function that is called until it passes","upstream":"playwright tests/playwright-test/expect-poll.spec.ts, tests/playwright-test/expect-to-pass.spec.ts"},
+ {"id":"POL-02","priority":"P1","title":"Soft checks","upstream":"playwright tests/playwright-test/expect-soft.spec.ts"},
+ {"id":"POL-03","priority":"P1","title":"The accessible content in a file","upstream":"playwright tests/playwright-test/aria-snapshot-file.spec.ts"}
+]

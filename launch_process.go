@@ -33,7 +33,7 @@ type process struct {
 	output    *tail
 	unwatch   func() // ends the watchdog
 
-	ended    chan struct{} // closed when the process is collected and its directory removed
+	ended    chan struct{} // closed when the process is collected and its own data removed
 	status   string        // set before ended is closed
 	cleanErr error         // set before ended is closed
 }
@@ -41,10 +41,9 @@ type process struct {
 // startProcess starts the browser. Its end is noticed, and cleaned up after, even
 // if nobody closes it.
 func startProcess(c *launchConfig, executable, proxyAddr string) (*process, error) {
-	removeOrphans()
-	prof, err := newProfile()
+	prof, err := newProfile(c.workDir, c.userData)
 	if err != nil {
-		return nil, fmt.Errorf("create the browser profile: %w", err)
+		return nil, fmt.Errorf("prepare the profile: %w", err)
 	}
 	p := &process{profile: prof, downloads: prof.downloads(), output: &tail{}, ended: make(chan struct{})}
 	if err := p.spawn(c, executable, proxyAddr); err != nil {
@@ -90,7 +89,7 @@ func (p *process) spawn(c *launchConfig, executable, proxyAddr string) error {
 }
 
 // collect waits for the end of the browser, ends helpers that are left, and
-// removes the directory.
+// removes its data.
 func (p *process) collect() {
 	waitExit(p.cmd.Process)
 	p.unwatch() // while the process number is still reserved
@@ -102,21 +101,22 @@ func (p *process) collect() {
 	}
 	reapHelpers(p.cmd.Process)
 	p.messages.Close() // ends the connection even if a stray process holds the pipe
-	p.cleanErr = p.profile.remove()
+	p.cleanErr = p.profile.leave()
 	close(p.ended)
 }
 
-// stop waits a moment for a browser that was asked to close, then kills it.
+// stop waits a moment for a browser that was asked to close, then kills it. It removes all that
+// is left of it.
 func (p *process) stop(patience time.Duration) error {
 	select {
 	case <-p.ended:
-		return p.cleanErr
+		return errors.Join(p.cleanErr, p.profile.remove())
 	case <-time.After(patience):
 	}
 	killTree(p.cmd.Process)
 	select {
 	case <-p.ended:
-		return p.cleanErr
+		return errors.Join(p.cleanErr, p.profile.remove())
 	case <-time.After(closeLimit):
 		return errors.New("the browser process does not end")
 	}
@@ -172,6 +172,8 @@ func startError(p *process, err error) error {
 		hint = "the sandbox of the browser does not work here: allow user namespaces or leave out Sandbox of WithChromium"
 	case strings.Contains(out, "Missing X server"), strings.Contains(out, "$DISPLAY"):
 		hint = "there is no display: drop the Headed option or run under xvfb-run"
+	case strings.Contains(out, "existing browser session"), strings.Contains(out, "ProcessSingleton"):
+		hint = errInUse.Error()
 	case strings.Contains(out, "error while loading shared libraries"):
 		hint = "a system library is missing"
 	}

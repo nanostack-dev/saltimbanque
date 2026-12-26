@@ -1,0 +1,239 @@
+=== MSE-01 P0 A click at a point
+# playwright tests/page/page-mouse.spec.ts:30 MO-001 (Apache-2.0)
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['click', 'dblclick', 'pointerdown'])
+      document.addEventListener(type, e => events.push([type, e.detail, e.clientX, e.clientY, e.isTrusted, e.button, e.buttons]));
+  }
+>>
+mouse-click 50,60
+want [["pointerdown", 0, 50, 60, true, 0, 1], ["click", 1, 50, 60, true, 0, 0]] events
+
+=== MSE-02 P0 A double click at a point
+# playwright tests/page/page-mouse.spec.ts:55 MO-002 (Apache-2.0)
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['click', 'dblclick', 'pointerdown'])
+      document.addEventListener(type, e => events.push([type, e.detail, e.clientX, e.clientY, e.isTrusted, e.button, e.buttons]));
+  }
+>>
+mouse-dblclick 50,60
+want ["dblclick", 2, 50, 60, true, 0, 0] events.at(-1)
+want ["click", 1, "click", 2, "dblclick", 2] events.filter(e => e[0] !== 'pointerdown').flatMap(e => e.slice(0, 2))
+
+=== MSE-03 P0 Down and up make a click
+# playwright tests/page/page-mouse.spec.ts:81 MO-003 (Apache-2.0)
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['click', 'dblclick', 'pointerdown'])
+      document.addEventListener(type, e => events.push([type, e.detail, e.clientX, e.clientY, e.isTrusted, e.button, e.buttons]));
+  }
+>>
+mouse-move 50,60
+mouse-down
+mouse-up
+want ["click", 1, 50, 60, true, 0, 0] events.at(-1)
+
+=== MSE-04 P0 A click with another button
+# playwright tests/page/page-mouse.spec.ts:109 MO-004 (Apache-2.0)
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['click', 'dblclick', 'pointerdown'])
+      document.addEventListener(type, e => events.push([type, e.detail, e.clientX, e.clientY, e.isTrusted, e.button, e.buttons]));
+  }
+>>
+mouse-click 50,60 button=middle
+want [["pointerdown", 0, 50, 60, true, 1, 4]] events
+
+=== MSE-05 P0 Two buttons at the same time
+# playwright tests/page/page-mouse.spec.ts:145 MO-005 (Apache-2.0)
+eval () => { window.events = []; for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => events.push([type, e.button, e.buttons])); }
+mouse-move 50,60
+mouse-down button=middle
+mouse-down button=left
+mouse-up button=middle
+mouse-up button=left
+want [["mousedown", 1, 4], ["mousedown", 0, 5], ["mouseup", 1, 1], ["mouseup", 0, 0]] events
+
+=== MSE-06 P1 The type of the pointer
+# playwright tests/page/page-mouse.spec.ts:179 MO-006 (Apache-2.0)
+mouse-move 50,60
+eval () => { window.events = []; for (const type of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(type, e => events.push([type, e.pointerType])); }
+mouse-move 60,50
+mouse-down
+mouse-up
+want [["pointermove", "mouse"], ["pointerdown", "mouse"], ["pointerup", "mouse"]] events
+
+=== MSE-07 P0 The mouse selects text
+# playwright tests/page/page-mouse.spec.ts:209 MO-007 (Apache-2.0)
+goto /input/textarea.html
+focus textarea
+keys "This is the text that we are going to try to select. Let's see how it goes."
+frames 1
+eval () => { const t = document.querySelector('textarea'); t.scrollTop = 0; t.style.cssText = 'position: fixed; left: 10px; top: 10px'; }
+mouse-move 12,12
+mouse-down
+mouse-move 200,200
+mouse-up
+want "This is the text that we are going to try to select. Let's see how it goes." () => { const t = document.querySelector('textarea'); return t.value.substring(t.selectionStart, t.selectionEnd); }
+
+=== MSE-08 P1 Hover on a disabled button, and in a page without window.Node
+# playwright tests/page/page-mouse.spec.ts:241 MO-009, MO-010 (Apache-2.0)
+goto /input/scrollable.html
+eval document.querySelector('#button-6').disabled = true
+hover #button-6 timeout=5s
+want "button-6" document.querySelector('button:hover').id
+eval () => delete window.Node
+hover #button-2
+want "button-2" document.querySelector('button:hover').id
+
+=== MSE-09 P0 Keys that are down count for a click
+# playwright tests/page/page-mouse.spec.ts:259 MO-011 (Apache-2.0)
+goto /input/scrollable.html
+eval () => { window.keys = []; document.querySelector('#button-3').addEventListener('mousedown', e => keys.push([e.shiftKey, e.ctrlKey, e.altKey, e.metaKey].map(Number).join('')), true); }
+key-down Shift
+click #button-3
+key-up Shift
+key-down Control
+click #button-3
+key-up Control
+key-down Alt
+click #button-3
+key-up Alt
+key-down Meta
+click #button-3
+key-up Meta
+click #button-3
+want ["1000", "0100", "0010", "0001", "0000"] keys
+
+=== MSE-10 P0 Steps on the way of the mouse
+# playwright tests/page/page-mouse.spec.ts:283 MO-012 (Apache-2.0)
+mouse-move 100,100
+eval () => { window.moves = []; document.addEventListener('mousemove', e => moves.push([e.clientX, e.clientY, e.movementX, e.movementY])); }
+mouse-move 200,300 steps=5
+want [[120, 140, 20, 40], [140, 180, 20, 40], [160, 220, 20, 40], [180, 260, 20, 40], [200, 300, 20, 40]] moves
+
+=== MSE-11 P1 A drag with any button
+# playwright tests/page/page-mouse.spec.ts:319 MO-014 (Apache-2.0)
+eval () => addEventListener('contextmenu', e => e.preventDefault())
+mouse-move 50,50
+mouse-down button=left
+mouse-move 100,100
+mouse-move 50,50
+mouse-down button=middle
+mouse-move 100,100
+mouse-move 50,50
+mouse-down button=right
+mouse-move 100,100
+want 1 1
+
+=== MSE-12 P1 Moves after a context menu
+# playwright tests/page/page-mouse.spec.ts:332 MO-015 (Apache-2.0)
+eval () => { window.moves = 0; addEventListener('contextmenu', () => { window.menu = true; }); addEventListener('mousemove', () => moves++); }
+mouse-move 100,100
+mouse-down button=right
+soon true window.menu
+mouse-move 110,100
+mouse-move 100,130
+mouse-move 40,100
+want 1 1
+
+=== MSE-13 P1 The mouse goes into an iframe and out of it
+# playwright tests/page/page-mouse.spec.ts:355 MO-016 (Apache-2.0)
+content <<
+  <style>
+    body, html { margin: 0; }
+    #box { position: absolute; left: 10px; top: 10px; width: 100px; height: 100px; }
+    iframe { position: absolute; left: 200px; top: 10px; width: 200px; height: 200px; border: none; }
+  </style>
+  <div id=box></div>
+  <iframe srcdoc="<style>body, html { margin: 0; } #inner { width: 180px; height: 180px; }</style><div id=inner></div><script>
+    const inner = document.querySelector('#inner');
+    inner.addEventListener('mouseenter', () => top.log.push('child:enter'));
+    inner.addEventListener('mouseleave', () => top.log.push('child:leave'));
+  </script>"></iframe>
+  <script>
+    window.log = [];
+    box.addEventListener('mouseenter', () => log.push('parent:enter'));
+    box.addEventListener('mouseleave', () => log.push('parent:leave'));
+  </script>
+>>
+mouse-move 60,60
+soon ["parent:enter"] log
+mouse-move 290,100
+soon ["parent:enter", "parent:leave", "child:enter"] log
+mouse-move 60,60
+soon ["parent:enter", "parent:leave", "child:enter", "child:leave", "parent:enter"] log
+
+=== MSE-14 P0 The button stays down for the time of delay
+# playwright tests/page/page-click.spec.ts, option delay (Apache-2.0)
+content <button id=b>Hold</button><script>window.held = 0; b.onmousedown = () => { window.since = performance.now(); }; b.onmouseup = () => { window.held = performance.now() - since; }; b.onclick = () => window.clicked = true;</script>
+act click #b delay=300ms
+want [true, true] [held >= 290, clicked]
+
+=== MSE-15 P0 Steps on the way to an element
+# playwright tests/page/page-click.spec.ts, option steps (Apache-2.0)
+content <style>body { margin: 0 } #b { position: fixed; left: 200px; top: 100px; width: 100px; height: 100px }</style><button id=b>Go</button>
+mouse-move 50,50
+eval () => { window.moves = []; document.addEventListener('mousemove', e => moves.push([e.clientX, e.clientY])); }
+act click #b steps=4
+want [[100, 75], [150, 100], [200, 125], [250, 150]] moves
+
+=== MSE-16 P0 An element out of view with noscroll
+# playwright tests/page/page-click-scroll.spec.ts, option scroll (Apache-2.0)
+content <div style="height: 3000px"></div><button id=b onclick="window.clicked = true">Go</button>
+fails notready,timeout act click #b noscroll timeout=700ms
+fails notready,timeout act hover #b noscroll timeout=700ms
+want [0, true] [scrollY, window.clicked === undefined]
+act click #b
+want true clicked
+act click #b noscroll
+
+=== MSE-17 P0 The element moves while delay holds the button down
+# saltimbanque, no upstream test
+content <<
+  <div id=space></div><button id=b>Go</button>
+  <script>
+    window.events = [];
+    for (const type of ['mousedown', 'mouseup', 'click'])
+      document.addEventListener(type, e => events.push(type + ' ' + e.target.id));
+    b.onmousedown = () => setTimeout(() => space.style.height = '200px', 50);
+  </script>
+>>
+playwright act click #b delay=200ms
+playwright want ["mousedown b", "mouseup space", "click "] events
+saltimbanque act click #b delay=200ms
+saltimbanque want ["mousedown b", "mouseup b", "click b"] events
+
+=== MSE-18 P1 A click with other modifiers than the keys that are down
+# saltimbanque, no upstream test
+content <button id=b>Go</button>
+eval () => { window.keys = []; b.onclick = e => keys.push([e.shiftKey, e.ctrlKey, e.altKey].map(Number).join('')); }
+key-down Shift
+act click #b
+act click #b modifiers=Alt
+act click #b
+key-up Shift
+act click #b
+want ["100", "001", "100", "000"] keys
+
+=== MSE-19 P1 A double click with delay
+# saltimbanque, no upstream test
+content <button id=b>Go</button>
+eval () => { window.events = []; for (const type of ['mousedown', 'mouseup', 'click', 'dblclick']) b.addEventListener(type, e => events.push([type, e.detail])); }
+act dblclick #b delay=30ms
+want [["mousedown", 1], ["mouseup", 1], ["click", 1], ["mousedown", 2], ["mouseup", 2], ["click", 2], ["dblclick", 2]] events
+
+=== MSE-20 P1 Actions with a mouse button that the test holds down
+# saltimbanque, no upstream test
+content <button id=b>Go</button>
+mouse-move 300,300
+mouse-down
+act hover #b modifiers=Shift
+eval () => { window.ups = 0; addEventListener('mouseup', () => ups++); }
+mouse-up
+want 1 ups

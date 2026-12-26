@@ -20,12 +20,14 @@ type (
 	// BrowserGone comes without a page, when every call has failed.
 	BrowserGone struct{}
 
-	// PageOpened announces a page, before anything else is said about it.
+	// PageOpened announces a page, before anything else is said about it. The settings that
+	// Page.Apply gets now hold for its first request.
 	PageOpened struct {
 		Context ContextID
 		Page    Page
 		Frame   FrameID // the main frame
 		Opener  PageID  // of a popup; that page can be gone
+		Asked   Size    // that the page wants for its popup; zero without one
 		Hidden  bool    // of NewPage
 	}
 
@@ -93,6 +95,25 @@ type (
 		World World
 	}
 
+	// WorkerStarted brings a worker of a page before its script runs or, with Context, a
+	// service worker, which has no page. Earlier means that one ran before anybody asked.
+	WorkerStarted struct {
+		Worker  WorkerID
+		Context ContextID
+		URL     string
+		Earlier bool
+	}
+
+	// WorkerReady means that the script of a worker has run, so that World can be called. A
+	// service worker that starts again has a new one, and none in between.
+	WorkerReady struct {
+		Worker WorkerID
+		World  World
+	}
+
+	// WorkerEnded comes before the end of the calls that still wait for its world.
+	WorkerEnded struct{ Worker WorkerID }
+
 	// RequestStarted is a request, or its next step after a redirect. One for a document
 	// always comes, the others while somebody watches, see Watch. After it come ResponseStarted,
 	// if the server answers, HeadersKnown and RequestEnded, the last two in any order.
@@ -101,6 +122,7 @@ type (
 		Navigation NavigationID // of the document that it asks for
 		Frame      FrameID      // that asked, or of that document; empty when nobody knows it any more
 		Context    ContextID    // of a service worker, which has no page
+		Worker     WorkerID     // with Context
 
 		URL, Method    string
 		Type           string            // document, script, fetch, ...
@@ -149,9 +171,55 @@ type (
 		Size       int64         // of the answer on the network with its headers; -1 when unknown
 	}
 
+	// SocketOpened is a WebSocket that a page or one of its workers opens. This event and the
+	// next ones come while somebody watches, see Watch, and in the order in which they stand
+	// here. Each socket ends with SocketClosed.
+	SocketOpened struct {
+		ID  SocketID
+		URL string
+	}
+
+	// SocketAsked is the request for the connection.
+	SocketAsked struct {
+		ID      SocketID
+		Headers map[string]string
+		Start   time.Time
+	}
+
+	// SocketAnswered is the answer of the server, with status 101 when it agrees.
+	SocketAnswered struct {
+		ID         SocketID
+		Status     int
+		StatusText string
+		Headers    map[string]string
+	}
+
+	SocketMessage struct {
+		ID     SocketID
+		Sent   bool // by the page
+		Binary bool
+		Data   []byte
+		At     time.Time
+		Lost   bool // the message was too long to keep
+	}
+
+	SocketFailed struct {
+		ID     SocketID
+		Reason string
+	}
+
+	SocketClosed struct{ ID SocketID }
+
 	// Console is a message of a script, or of the browser about the page. It comes only
-	// while somebody watches, see Watch.
+	// while somebody watches, see Watch. One of a service worker comes without a page.
 	Console struct {
+		Frame  FrameID // of the script; empty in a worker
+		Worker WorkerID
+		World  World   // of Args; without it nobody can read them
+		Args   []Value // that the script has written
+		// Release lets the browser forget the objects of Args. It is nil without any.
+		Release func()
+
 		Type, Text   string
 		URL          string
 		Line, Column int
@@ -187,6 +255,24 @@ type (
 	// DialogClosed comes after an answer, and when the dialog goes away by itself.
 	DialogClosed struct{ ID DialogID }
 
+	// FilmFrame is a picture of SetFilm. Size is that of the page, in CSS pixels. No other one
+	// comes before Next, which can be called at any time.
+	FilmFrame struct {
+		JPEG  []byte
+		Size  Size
+		Drawn time.Time // on the screen
+		Next  func()
+	}
+
+	// FileChooserOpened comes when a file input asks for files. Input is of World, which is
+	// the Utility one.
+	FileChooserOpened struct {
+		Frame    FrameID
+		World    World
+		Input    Object
+		Multiple bool
+	}
+
 	// DownloadStarted also comes for a download that is refused. Name is what the server or
 	// the page suggests.
 	DownloadStarted struct {
@@ -217,14 +303,25 @@ func (Navigated) event()           {}
 func (DocumentParsed) event()      {}
 func (WorldCreated) event()        {}
 func (WorldEnded) event()          {}
+func (WorkerStarted) event()       {}
+func (WorkerReady) event()         {}
+func (WorkerEnded) event()         {}
 func (RequestStarted) event()      {}
 func (ResponseStarted) event()     {}
 func (HeadersKnown) event()        {}
 func (RequestEnded) event()        {}
+func (SocketOpened) event()        {}
+func (SocketAsked) event()         {}
+func (SocketAnswered) event()      {}
+func (SocketMessage) event()       {}
+func (SocketFailed) event()        {}
+func (SocketClosed) event()        {}
 func (Console) event()             {}
 func (Exception) event()           {}
 func (BindingCalled) event()       {}
 func (DialogOpened) event()        {}
 func (DialogClosed) event()        {}
+func (FilmFrame) event()           {}
+func (FileChooserOpened) event()   {}
 func (DownloadStarted) event()     {}
 func (DownloadProgress) event()    {}

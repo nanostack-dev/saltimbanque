@@ -11,7 +11,6 @@ package steps
 const (
 	noWait   = "there is no fixed wait: every step waits for its element, and expect waits until the page shows something"
 	noScroll = "there is no scroll step: every step scrolls to its element"
-	noDrag   = "there is no drag step: use the buttons or keys that the page offers for it, or write a Go test with Locator.DragTo"
 	noScript = "there is no step that runs JavaScript: do what a person does on the page, or write a Go test"
 	noReload = "there is no reload step: write goto with the same address"
 	noBack   = "there is no back step: click a link of the page, or write goto with the address"
@@ -23,13 +22,15 @@ const (
 	noDialog = "there is no dialog step: write dialog: accept under the click that opens it"
 	noClose  = "there is no close step: the program that runs the file closes its pages"
 	noLog    = "there is no log step: write name under a step to label it in the report"
-	noHTTP   = "there is no step for requests: check what the page shows"
+	noHTTP   = "there is no step for requests: check what the page shows, or write responds under the step that sends one"
+	toMock   = "mock, to answer requests in place of the server"
 	noCookie = "there is no step for cookies: the program that runs the file sets them"
 	noResize = "there is no resize step: write viewport: 1280x720 at the top of the file"
 	noImport = "there is no way to include another file: write its steps here"
 	noForce  = "there is no force: a step fails when a person could not do it either"
 	noText   = `there is no text here: write it in the element, such as {text: "Sign in"}`
 	noLabel  = "there is no label here: write it in the element, such as {label: Password}"
+	noSource = "there is no source here: the verb holds the element that is dragged, such as drag: button \"Move\""
 	noXPath  = "there is no xpath: use a role and a name, a text or css"
 )
 
@@ -48,6 +49,10 @@ var verbWords = map[string]string{
 	"load": "goto", "url": "goto", "reload": noReload, "refresh": noReload, "back": noBack, "goback": noBack,
 	"forward": noBack, "goforward": noBack,
 
+	"fastforward": "clock with {fast_forward: 30m}", "runfor": "clock with {run_for: 10s}",
+	"pauseat": "clock with {pause_at: ...}", "setfixedtime": "clock with {fixed_time: ...}", "setsystemtime": "clock with {system_time: ...}",
+	"usefaketimers": "clock", "settime": "clock", "freezetime": "clock with {fixed_time: ...}",
+
 	"assert": "expect", "verify": "expect", "see": "expect", "shouldsee": "expect", "should": "expect",
 	"assertvisible": "expect", "tobevisible": "expect", "toexist": "expect", "tobeinthedocument": "expect",
 	"isvisible": "expect", "isdisplayed": "expect", "waitfor": "expect", "waituntil": "expect",
@@ -62,7 +67,8 @@ var verbWords = map[string]string{
 	"waitfortext": "expect with contains", "tohavevalue": "expect with value", "tohavecount": "expect with count",
 	"asserturl": "expect: page with url", "expecturl": "expect: page with url", "tohaveurl": "expect: page with url",
 	"waitforurl": "expect: page with url", "waitfornavigation": "expect: page with url",
-	"tohavetitle":      "expect: page with title",
+	"tohavetitle":         "expect: page with title",
+	"tomatchariasnapshot": "expect with aria", "ariasnapshot": "expect with aria",
 	"waitforloadstate": "there is no wait for a load: goto waits for it, and expect waits until the page shows something",
 
 	"wait": noWait, "sleep": noWait, "pause": noWait, "delay": noWait, "waitfortimeout": noWait, "implicitlywait": noWait,
@@ -80,7 +86,7 @@ var verbWords = map[string]string{
 
 	"scroll": noScroll, "scrollto": noScroll, "scrollby": noScroll, "scrollintoview": noScroll, "scrolldown": noScroll,
 	"scrollintoviewifneeded": noScroll, "swipe": noScroll, "mousewheel": noScroll,
-	"drag": noDrag, "dragto": noDrag, "draganddrop": noDrag, "drop": noDrag,
+	"dragto": "drag", "draganddrop": "drag", "drop": "drag", "dragby": "drag with by", "movemouse": "hover, or drag with by",
 	"evaluate": noScript, "eval": noScript, "execute": noScript, "executescript": noScript, "script": noScript,
 	"js": noScript, "javascript": noScript, "run": noScript,
 	"focus": noFocus, "blur": noFocus,
@@ -94,7 +100,8 @@ var verbWords = map[string]string{
 	"alert": noDialog, "acceptalert": noDialog, "dismissalert": noDialog, "switchtoalert": noDialog, "handledialog": noDialog,
 	"close": noClose, "closepage": noClose, "closetab": noClose, "quit": noClose,
 	"log": noLog, "print": noLog, "echo": noLog, "comment": noLog,
-	"request": noHTTP, "api": noHTTP, "intercept": noHTTP, "route": noHTTP, "waitforresponse": noHTTP, "waitforrequest": noHTTP,
+	"request": noHTTP, "api": noHTTP, "waitforrequest": noHTTP, "waitforresponse": noHTTP,
+	"intercept": toMock, "route": toMock, "stub": toMock, "fulfill": toMock, "mocks": "mock", "mockresponse": toMock, "mockapi": toMock,
 	"setcookie": noCookie, "addcookies": noCookie, "clearcookies": noCookie, "localstorage": noCookie,
 	"resize": noResize, "viewport": noResize, "setviewportsize": noResize, "maximizewindow": noResize,
 	"include": noImport, "import": noImport, "use": noImport,
@@ -104,7 +111,7 @@ var verbWords = map[string]string{
 var optionWords = map[string]string{
 	"with": "text|value", "content": "text|value", "text": "option|value|" + noText, "label": "option|" + noLabel, "choice": "option",
 	"visibletext": "option", "equals": "text", "equal": "text", "is": "text", "exacttext": "text", "havetext": "text",
-	"tohavetext": "text", "include": "contains", "includes": "contains", "containstext": "contains", "hastext": "contains",
+	"tohavetext": "text", "ariasnapshot": "aria", "accessibility": "aria", "include": "contains", "includes": "contains", "containstext": "contains", "hastext": "contains",
 	"tocontaintext": "contains", "regex": "matches", "regexp": "matches", "pattern": "matches", "match": "matches",
 	"not": "state: hidden", "notvisible": "state: hidden", "gone": "state: hidden", "missing": "state: hidden",
 	"visible": "state: visible", "exists": "state: visible", "hidden": "state: hidden", "enabled": "state: enabled",
@@ -117,13 +124,15 @@ var optionWords = map[string]string{
 	"force": noForce, "retry": "timeout_ms", "retries": "timeout_ms", "repeat": "count|" + noLoop,
 	"iframe": "frame", "in": "within", "inside": "within", "parent": "within", "scope": "within", "container": "within",
 	"tab": "page", "window": "page", "description": "name", "comment": "name",
-	"target": "on", "element": "on", "selector": "on",
+	"target": "on|to", "element": "on", "selector": "on",
+	"onto": "to", "dropon": "to", "destination": "to", "distance": "by", "delta": "by", "source": noSource,
 
 	"file": "files", "filename": "files", "path": "files", "paths": "files",
 	"popup": "opens", "newtab": "opens", "newpage": "opens", "download": "downloads",
 	"alert": "dialog", "confirm": "dialog", "prompt": "dialog", "accept": "dialog",
-	"modifier": "modifiers", "mousebutton": "button", "offset": "position", "at": "position",
-	"as": "save_as", "into": "save_as", "to": "save_as|" + noDrag, "save": "save_as", "store": "save_as", "variable": "save_as", "alias": "save_as",
+	"modifier": "modifiers", "mousebutton": "button", "offset": "position|by", "at": "position",
+	"as": "save_as", "into": "save_as", "to": "save_as", "save": "save_as", "store": "save_as", "variable": "save_as", "alias": "save_as",
+	"response": "responds", "waitforresponse": "responds", "request": "responds", "status": "responds",
 	"attr": "attribute", "property": "attribute", "private": "secret", "sensitive": "secret",
 	"role":        "there is no role here: write it in the element, such as {role: button, name: Save}",
 	"css":         `there is no css here: write it in the element, such as {css: ".cart"}`,
@@ -156,14 +165,26 @@ var targetWords = map[string]string{
 	"displayvalue": "there is no way to find a field by its value: use its label", "getbydisplayvalue": "there is no way to find a field by its value: use its label",
 }
 
+// overlayWords are for the entries of overlays.
+var overlayWords = map[string]string{
+	"if": "when", "visible": "when", "overlay": "when", "locator": "when", "handler": "click", "do": "click", "then": "click",
+	"close": "click", "dismiss": "click", "button": "click", "iframe": "frame", "within": "there is no within here: a target can hold has_text and css",
+}
+
 // scriptWords are for the keys at the top of the file.
 var scriptWords = map[string]string{
 	"vars": "inputs", "variables": "inputs", "params": "inputs", "parameters": "inputs", "env": "inputs",
 	"chrome": "browser: chromium", "browsername": "browser", "engine": "browser",
 	"url": "base_url", "baseuri": "base_url", "host": "base_url", "title": "name", "description": "name",
 	"size": "viewport", "resolution": "viewport", "windowsize": "viewport", "viewportsize": "viewport",
+	"phone": "device", "emulate": "device", "mobile": "device", "devicename": "device", "theme": "color_scheme", "darkmode": "color_scheme: dark",
+	"location": "geolocation", "coordinates": "geolocation", "permission": "permissions", "grantpermissions": "permissions",
 	"language": "locale", "lang": "locale", "tz": "timezone", "timezoneid": "timezone", "timeout": "timeout_ms",
+	"time": "clock", "now": "clock", "date": "clock", "faketime": "clock", "starttime": "clock",
 	"test": "steps", "tests": "steps", "flow": "steps", "actions": "steps", "commands": "steps", "scenario": "steps",
+	"mock": "mocks", "routes": "mocks", "intercept": "mocks", "stubs": "mocks",
+	"auth": "http_credentials", "basicauth": "http_credentials", "httpauth": "http_credentials", "credentials": "http_credentials", "login": "http_credentials",
+	"overlay": "overlays", "popups": "overlays", "banners": "overlays", "handlers": "overlays",
 	"include": noImport, "import": noImport, "cookies": noCookie, "headers": "there is no key for headers: the program that runs the file sets them",
 }
 

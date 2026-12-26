@@ -1,0 +1,9 @@
+{
+  "partial": {
+    "PER-07": "DC-034 is about the coverage of scripts, which is not in saltimbanque.",
+    "PER-08": "DC-024, a relative directory, is in TestProfileInRelativeDirectory. DC-030 starts Chromium without the arguments that it needs. DC-031, DC-032 and DC-036 are about hooks of Playwright: see TestPersistentWithoutTimeOrSense.",
+    "PER-09": "CR-022 and CR-023 do not work in the headless shell: see TestProfileStays, which works in all.",
+    "PER-11": "DC-035 is about a selector of a script and DC-038 reads a private value of Playwright.",
+    "PER-12": "CR-036 stops a worker through the protocol, see TestServiceWorkerStartsAgain of internal/chromium. CR-038 is about videos, see VID."
+  }
+}

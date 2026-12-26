@@ -1,0 +1,437 @@
+=== HDL-01 P0 A value that stays in the page is an argument
+# playwright tests/page/page-evaluate-handle.spec.ts:20 EV-101, EV-102, EV-104, EV-106 (Apache-2.0)
+handle nav () => navigator
+want-with nav true n => n === navigator && n.userAgent.includes('Mozilla')
+handle foo () => ({ x: 1, y: 'foo' })
+handle baz (() => ['baz'])()
+want-with foo,baz,foo [{"x":1,"y":"foo"},["baz"],true] (a, b, c) => [a, b, a === c]
+
+=== HDL-02 P0 Handles of plain values
+# playwright tests/page/page-evaluate-handle.spec.ts:33 EV-103, EV-107, EV-109, EV-111 (Apache-2.0)
+handle five () => 5
+want-with five true v => Object.is(v, 5)
+handle inf () => Infinity
+want-with inf true v => Object.is(v, Infinity)
+handle zero () => -0
+want-with zero true v => Object.is(v, -0)
+handle nan () => NaN
+want-with nan,five,five [true,5,5] (n, a, b) => [Object.is(n, NaN), a, b]
+handle big () => 12345678901234567890n
+saltimbanque want-with big true v => v === 12345678901234567890n
+handle none () => undefined
+want-with none true v => v === undefined
+handle nil () => null
+want-with nil true v => v === null
+handle win () => { window.FOO = 123; return window; }
+want-with win 123 w => w.FOO
+
+=== HDL-03 P0 A script on a handle
+# playwright tests/page/jshandle-evaluate.spec.ts:20 JH-005, JH-006 (Apache-2.0)
+handle win () => { window.foo = [1, 2]; return window; }
+want-of win [1,2] w => w.foo
+want-of win [1,2] window.foo
+handle foo of=win w => w.foo
+want-of foo 2 list => list.length
+
+=== HDL-04 P0 The value of a handle
+# playwright tests/page/jshandle-json-value.spec.ts:20 JH-007, JH-008, JH-009 (Apache-2.0)
+handle a () => ({ foo: 'bar' })
+json-of a {"foo":"bar"}
+handle date () => new Date('2017-09-26T00:00:00.000Z')
+json-of date "2017-09-26T00:00:00.000Z"
+handle text () => 'plain'
+json-of text "plain"
+handle none () => undefined
+json-of none null
+handle circle const a = {}; a.b = a; a
+saltimbanque fails any text="circular" json-of circle null
+
+=== HDL-05 P0 One property
+# playwright tests/page/jshandle-properties.spec.ts:21 JH-010, JH-011, JH-012 (Apache-2.0)
+handle a () => ({ two: 2, undefined: undefined, null: null, infinity: Infinity, nan: NaN, nzero: -0, promise: new Promise(() => {}) })
+property two a two
+json-of two 2
+property u a undefined
+want-with u true v => v === undefined
+property n a null
+json-of n null
+property empty a empty
+want-with empty true v => v === undefined
+property inf a infinity
+property nan a nan
+property zero a nzero
+want-with inf,nan,zero [true,true,true] (a, b, c) => [a === Infinity, a !== b && b !== b, Object.is(c, -0)]
+property p a promise
+want-with p true p => p instanceof Promise
+
+=== HDL-06 P0 All properties
+# playwright tests/page/jshandle-properties.spec.ts:69 JH-013, JH-014, JH-015, JH-016, JH-017 (Apache-2.0)
+handle a () => ({ foo: 'bar', list: [1] })
+properties a {"foo":"bar","list":[1]}
+handle n () => 123
+properties n {}
+handle b <<
+  () => {
+    class A { constructor() { this.a = '1'; Object.defineProperty(this, 'hidden', { value: 2, enumerable: false }); } }
+    class B extends A { constructor() { super(); this.b = '2'; } get computed() { return 3; } }
+    B.prototype.inherited = 3;
+    return new B();
+  }
+>>
+properties b {"a":"1","b":"2"}
+content <div id=d><span>a</span><span>b</span></div>
+handle children () => document.querySelector('#d').children
+property first children 0
+want-of first "a" e => e.textContent
+handle keys of=children c => Object.keys(c)
+json-of keys ["0","1"]
+
+=== HDL-07 P0 A handle ends with its document
+# playwright tests/page/page-dispatchevent.spec.ts:219 DE-017 (Apache-2.0)
+goto /frames/one-frame.html
+handle win () => window
+handle inner on=frameLocator("iframe").locator("div") e => e.ownerDocument.defaultView
+want-of inner true w => w.parent !== w
+fails any text="context they were created|only in the document" want-with inner 1 () => 1
+handle mine () => new DataTransfer()
+fails any text="context they were created|only in the document" dispatch-with frameLocator("iframe").locator("div") drop dataTransfer mine
+goto /empty.html
+fails any want-of win 1 () => 1
+fails any want-with win 1 () => 1
+
+=== HDL-08 P0 Release
+# playwright tests/page/jshandle-properties.spec.ts:21 JH-010 (Apache-2.0)
+eval () => { window.objectToDestroy = { hello: 'world' }; window.weakRef = new WeakRef(window.objectToDestroy); }
+handle held () => window.weakRef.deref()
+eval () => { window.objectToDestroy = null; }
+collect-garbage
+want {"hello":"world"} () => window.weakRef.deref()
+release-handle held
+fails any json-of held 1
+fails any want-with held 1 () => 1
+collect-garbage
+soon true () => window.weakRef.deref() === undefined
+
+=== HDL-09 P0 Garbage goes when it is asked for
+# playwright tests/page/page-request-gc.spec.ts:19 RO-149 (Apache-2.0)
+eval () => { window.objectToDestroy = { hello: 'world' }; window.weakRef = new WeakRef(window.objectToDestroy); }
+collect-garbage
+want {"hello":"world"} () => window.weakRef.deref()
+eval () => { window.objectToDestroy = null; }
+collect-garbage
+want true () => window.weakRef.deref() === undefined
+
+=== DSP-01 P0 An event for an element
+# playwright tests/page/page-dispatchevent.spec.ts:19 DE-001, DE-002, DE-005, DE-006 (Apache-2.0)
+goto /input/button.html
+dispatch button click
+want ["Clicked",true,true,true] [result, bubbles, cancelable, composed]
+goto {CROSS}/input/button.html
+dispatch button click
+want "Clicked" result
+
+=== DSP-02 P0 Events for elements that no mouse hits
+# playwright tests/page/page-dispatchevent.spec.ts:33 DE-003, DE-004, DE-007 (Apache-2.0)
+content <<
+  <style>span::before { content: 'q' }
+    #box { display: block; position: relative; width: 200px; height: 50px }
+    #cover, button { position: absolute; left: 0; top: 0; bottom: 0; right: 0 }
+    #cover { pointer-events: none }
+    #box:hover #cover { pointer-events: auto; background: red }</style>
+  <svg height=100 width=100><circle onclick="window.circle = 42" cx=50 cy=50 r=40 fill=red /></svg>
+  <span onclick="window.span = 43"></span>
+  <div id=box><button onclick="window.clicked = true">Click me</button><div id=cover></div></div>
+>>
+dispatch circle click
+dispatch span click
+dispatch button click
+want [42,43,true] [window.circle, window.span, window.clicked]
+
+=== DSP-03 P0 An event waits for its element
+# playwright tests/page/page-dispatchevent.spec.ts:87 DE-008 (Apache-2.0)
+goto /empty.html
+start dispatch span click
+eval () => { const div = document.createElement('div'); div.attachShadow({ mode: 'open' }); document.body.appendChild(div); }
+pending
+eval <<
+  () => {
+    const span = document.createElement('span');
+    span.textContent = 'Hello from shadow';
+    span.addEventListener('click', () => window.clicked = true);
+    document.querySelector('div').shadowRoot.appendChild(span);
+  }
+>>
+finish
+want true window.clicked
+
+=== DSP-04 P0 A drag with data of the page
+# playwright tests/page/page-dispatchevent.spec.ts:127 DE-010, DE-011, DE-012 (Apache-2.0)
+goto /drag-n-drop.html
+handle data () => new DataTransfer()
+dispatch-with #source dragstart dataTransfer data
+dispatch-with #target drop dataTransfer data
+want true document.querySelector('#source').parentElement === document.querySelector('#target')
+
+=== DSP-05 P0 A wheel event
+# playwright tests/page/page-dispatchevent.spec.ts:158 DE-013 (Apache-2.0)
+goto /input/scrollable.html
+handle events on=body e => { const events = []; e.addEventListener('wheel', event => { events.push(event); }); return events; }
+dispatch body wheel {"deltaX":100,"deltaY":200}
+want-of events [1,true,100,200] e => [e.length, e[0] instanceof WheelEvent, e[0].deltaX, e[0].deltaY]
+
+=== DSP-06 P0 Events of the sensors
+# playwright tests/page/page-dispatchevent.spec.ts:175 DE-014, DE-015, DE-016 (Apache-2.0)
+goto /empty.html
+eval () => { for (const type of ['deviceorientation', 'deviceorientationabsolute', 'devicemotion']) document.addEventListener(type, e => { window.last = e; }); }
+dispatch html deviceorientation {"alpha":10,"beta":20,"gamma":30}
+want [10,20,30,false] [last.alpha, last.beta, last.gamma, last.absolute]
+dispatch html deviceorientationabsolute {"alpha":10,"beta":20,"gamma":30,"absolute":true}
+want [10,20,30,true] [last.alpha, last.beta, last.gamma, last.absolute]
+dispatch html devicemotion {"acceleration":{"x":10,"y":20,"z":30},"accelerationIncludingGravity":{"x":15,"y":25,"z":35},"rotationRate":{"alpha":5,"beta":10,"gamma":15},"interval":16}
+want [10,20,30,15,25,35,5,10,15,16] [last.acceleration.x, last.acceleration.y, last.acceleration.z, last.accelerationIncludingGravity.x, last.accelerationIncludingGravity.y, last.accelerationIncludingGravity.z, last.rotationRate.alpha, last.rotationRate.beta, last.rotationRate.gamma, last.interval]
+
+=== DSP-07 P0 Touches in an event
+# playwright tests/library/tap.spec.ts:75 TP-004 (Apache-2.0)
+content <div id=a style="width: 100px; height: 100px"></div>
+eval () => { document.querySelector('#a').addEventListener('touchstart', e => { window.got = [e.touches.length, e.touches[0].clientX, e.touches[1].identifier, e.touches[0].target.id, e.touches[0] instanceof Touch]; }); }
+dispatch #a touchstart {"touches":[{"identifier":7,"clientX":3,"clientY":4},{"identifier":9,"clientX":5,"clientY":6}]}
+want [2,3,9,"a",true] window.got
+
+=== WFF-01 P0 Wait for an expression and for a function
+# playwright tests/page/page-wait-for-function.spec.ts:30 WA-002, WA-007, WA-014, WA-022, WA-023 (Apache-2.0)
+start wait-function window.__FOO === 1
+pending
+eval () => { window.__FOO = 1; }
+finish
+wait-function gives=5 () => 5
+wait-function gives=true (() => true)()
+wait-function args=[1,2] (a, b) => a + b === 3
+wait-function gives={"a":[1]} async () => { await null; return { a: [1] }; }
+wait-function <<
+
+  () => {
+    return true;
+  }
+>>
+
+=== WFF-02 P0 The page reloads while it is looked at
+# playwright tests/page/page-wait-for-function.spec.ts:36 WA-003 (Apache-2.0)
+init-script page () => { window.__RELOADED = true; }
+wait-function () => { if (!window.__RELOADED) window.location.reload(); return true; }
+soon true window.__RELOADED
+
+=== WFF-03 P0 Nothing runs after the end
+# playwright tests/page/page-wait-for-function.spec.ts:58 WA-005, WA-017, WA-018 (Apache-2.0)
+fails timeout wait-function timeout=300ms () => { window.counter = (window.counter || 0) + 1; }
+eval () => { window.saved = window.counter; }
+frames 5
+want [true,true] [window.counter > 1, window.counter === window.saved]
+fails timeout wait-function timeout=50ms false
+
+=== WFF-04 P0 A script that throws
+# playwright tests/page/page-wait-for-function.spec.ts:87 WA-008, WA-009, WA-010 (Apache-2.0)
+fails any text="oh my" wait-function () => { throw new Error('oh my'); }
+fails any text="Bad counter!" wait-function () => { window.counter = (window.counter || 0) + 1; if (window.counter === 3) throw new Error('Bad counter!'); return window.counter === 5 ? 'result' : false; }
+fails any text="globalVar" wait-function () => globalVar === 123
+saltimbanque page-errors []
+
+=== WFF-05 P0 A policy without eval
+# playwright tests/page/page-wait-for-function.spec.ts:110 WA-011 (Apache-2.0)
+route /policy.html "Content-Security-Policy: script-src {PREFIX}" body=hello
+goto /policy.html
+start wait-function () => window.__FOO === 'hit'
+saltimbanque start wait-function window.__FOO === 'hit'
+pending
+eval () => { window.__FOO = 'hit'; }
+finish
+
+=== WFF-06 P0 The window is a value too
+# playwright tests/page/page-wait-for-function.spec.ts:149 WA-015 (Apache-2.0)
+wait-function () => window
+
+=== WFF-07 P0 Wait with a handle
+# playwright tests/page/page-wait-for-function.spec.ts:153 WA-016 (Apache-2.0)
+content <div></div>
+handle div on=div e => e
+start wait-function with=div e => !e.parentElement
+pending
+want-with div true e => { e.remove(); return true; }
+finish
+
+=== WFF-08 P0 A wait goes on over navigations
+# playwright tests/page/page-wait-for-function.spec.ts:193 WA-020, WA-021 (Apache-2.0)
+start wait-function window.__FOO === 1
+goto /empty.html
+pending
+reload
+pending
+goto {CROSS}/grid.html
+pending
+eval () => { window.__FOO = 1; }
+finish
+
+=== WFF-09 P0 The function runs once when it finds something
+# playwright tests/page/page-wait-for-function.spec.ts:229 WA-024, WA-025 (Apache-2.0)
+goto /empty.html
+wait-function () => { console.log('one'); return true; }
+reload
+fails any text="wrong" wait-function () => { console.log('two'); throw new Error('wrong'); }
+reload
+wait-function () => { console.log('three'); return true; }
+frames 3
+console ["one","two","three"]
+
+=== WFF-10 P0 The frame goes away
+# playwright tests/page/page-wait-for-function.spec.ts:269 WA-026 (Apache-2.0)
+goto /frames/one-frame.html
+start fails closed in 1 wait-function () => false
+pending
+eval () => document.querySelector('iframe').remove()
+finish
+
+=== WFF-11 P0 Wait for something of an element
+# playwright tests/page/locator-wait-for-function.spec.ts:19 LO-183, LO-184, LO-185, LO-186 (Apache-2.0)
+content <button id=toggle>Menu</button><div id=b>value</div>
+start wait-function on=#toggle element => element.hasAttribute('aria-expanded')
+pending
+eval () => document.querySelector('#toggle').setAttribute('aria-expanded', 'true')
+finish
+wait-function on=#toggle element => element.textContent === 'Menu'
+handle b on=#b e => e
+wait-function on=#toggle with=b (element, other) => other.textContent === 'value'
+
+=== WFF-12 P0 A promise of a function on an element
+# playwright tests/page/locator-wait-for-function.spec.ts:43 LO-187 (Apache-2.0)
+content <div id=target>no</div>
+fails timeout wait-function timeout=250ms on=#target async element => element.textContent === 'yes'
+wait-function on=#target async element => { await new Promise(f => setTimeout(f, 10)); const result = element.textContent === 'yes'; element.textContent = 'yes'; return result; }
+want "yes" document.querySelector('#target').textContent
+
+=== WFF-13 P0 The element comes later, and others take its place
+# playwright tests/page/locator-wait-for-function.spec.ts:57 LO-188 (Apache-2.0)
+content <span>nothing here</span>
+eval <<
+  () => {
+    let count = 0, last;
+    const tick = () => {
+      const next = document.createElement('div');
+      next.id = 'target';
+      next.textContent = String(++count);
+      last?.remove();
+      document.body.appendChild(next);
+      last = next;
+      if (count < 3)
+        setTimeout(tick, 200);
+    };
+    setTimeout(tick, 200);
+  }
+>>
+wait-function on=#target element => element.textContent === '3'
+
+=== WFF-14 P0 A function on an element that throws
+# playwright tests/page/locator-wait-for-function.spec.ts:81 LO-189, LO-190, LO-200 (Apache-2.0)
+content <div class=x>1</div><div class=x>2</div>
+fails any text="oh my" wait-function on=body () => { throw new Error('oh my'); }
+fails any text="async oh my" wait-function on=body async () => { throw new Error('async oh my'); }
+fails ambiguous wait-function on=div.x () => true
+
+=== TAG-01 P0 A script from an address
+# playwright tests/page/page-add-script-tag.spec.ts:20 AT-001, AT-002, AT-003 (Apache-2.0)
+goto /empty.html
+fails any script-tag url
+script-tag url /injectedfile.js
+want 42 window.__injected
+script-tag module url /es6/es6import.js
+want 42 window.__es6injected
+
+=== TAG-02 P0 A script from a file
+# playwright tests/page/page-add-script-tag.spec.ts:43 AT-004, AT-007, AT-008 (Apache-2.0)
+goto /empty.html
+script-tag path injectedfile.js
+want [42,true] [window.__injected, window.__injectedError.stack.includes('injectedfile.js')]
+script-tag module path es6/es6pathimport.js
+wait-function gives=42 window.__es6injected
+
+=== TAG-03 P0 A script as a text
+# playwright tests/page/page-add-script-tag.spec.ts:50 AT-005, AT-009 (Apache-2.0)
+goto /empty.html
+script-tag content window.__injected = 35;
+want 35 window.__injected
+script-tag module content import num from '/es6/es6module.js'; window.__es6injected = num;
+wait-function gives=42 window.__es6injected
+
+=== TAG-04 P0 A script that does not load
+# playwright tests/page/page-add-script-tag.spec.ts:57 AT-006, AT-012 (Apache-2.0)
+goto /empty.html
+fails any text="{PREFIX}/this_does_not_exist.js" script-tag url {PREFIX}/this_does_not_exist.js
+
+=== TAG-05 P0 A policy that forbids scripts
+# playwright tests/page/page-add-script-tag.spec.ts:93 AT-010, AT-011 (Apache-2.0)
+goto /csp.html
+fails any text="Content Security Policy|content security policy" script-tag content window.__injected = 35;
+fails any text="Content Security Policy|content security policy" script-tag url {CROSS}/injectedfile.js
+want "undefined" typeof window.__injected
+
+=== TAG-06 P0 A style sheet from an address
+# playwright tests/page/page-add-style-tag.spec.ts:20 AT-013, AT-014, AT-015 (Apache-2.0)
+goto /empty.html
+fails any style-tag url
+fails any style-tag url /nonexistfile.css
+style-tag url /injectedstyle.css
+want "rgb(255, 0, 0)" getComputedStyle(document.body).backgroundColor
+
+=== TAG-07 P0 A style sheet from a file and as a text
+# playwright tests/page/page-add-style-tag.spec.ts:48 AT-016, AT-017, AT-018 (Apache-2.0)
+goto /empty.html
+style-tag path injectedstyle.css
+want ["rgb(255, 0, 0)",true] [getComputedStyle(document.body).backgroundColor, document.querySelector('style').innerHTML.includes('injectedstyle.css')]
+style-tag content body { background-color: green; }
+want "rgb(0, 128, 0)" getComputedStyle(document.body).backgroundColor
+
+=== TAG-08 P0 A policy that forbids styles
+# playwright tests/page/page-add-style-tag.spec.ts:70 AT-019, AT-020 (Apache-2.0)
+goto /csp.html
+fails any text="Content Security Policy|content security policy" style-tag content body { background-color: green; }
+fails any text="Content Security Policy|content security policy" style-tag url {CROSS}/injectedstyle.css
+want "rgba(0, 0, 0, 0)" getComputedStyle(document.body).backgroundColor
+
+=== TAG-09 P1 Tags in an iframe, and with the policy turned off
+# playwright tests/library/browsercontext-csp.spec.ts:20 CS-001 (Apache-2.0)
+options csp
+goto /csp.html
+script-tag content window.__injected = 42;
+want 42 window.__injected
+goto /frames/one-frame.html
+in 1 script-tag content window.__injected = 43;
+in 1 style-tag content body { background-color: green; }
+want [43,"undefined"] [frames[0].__injected, typeof window.__injected]
+
+=== EXT-302 P1 A page whose clock stands still is looked at
+# saltimbanque, no upstream test.
+clock install 1000
+clock pause 2000
+start wait-function window.__FOO === 1
+start wait-function on=body () => window.__FOO === 1
+sleep 150ms
+eval () => { window.__FOO = 1; }
+finish
+want 2000 Date.now()
+
+=== EXT-303 P1 An iframe out of view is looked at
+# saltimbanque, no upstream test. It draws no frames.
+content <div style="height: 5000px"></div><iframe src="{CROSS}/empty.html"></iframe>
+saltimbanque start in 1 wait-function window.__FOO === 1
+sleep 150ms
+in 1 eval () => { window.__FOO = 1; }
+saltimbanque finish
+
+=== EXT-304 P1 A page without scripts is looked at, and gets a style
+# saltimbanque, no upstream test.
+options noscript
+content <iframe></iframe><div>here</div>
+saltimbanque start wait-function document.querySelector('p')
+sleep 150ms
+eval () => document.body.append(document.createElement('p'))
+saltimbanque finish
+saltimbanque style-tag content div { color: rgb(1, 2, 3) }
+saltimbanque want "rgb(1, 2, 3)" getComputedStyle(document.querySelector('div')).color

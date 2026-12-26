@@ -19,8 +19,8 @@ export default ({ unquote }) => ({
       r.shared.installed.push(await who.exposeBinding(name, functions[what]));
     },
     remove: (r, a) => r.shared.installed[+a.next()].dispose(),
-    'new-page': async r => {
-      r.page = await r.context.newPage();
+    'new-page': async (r, a) => {
+      r.page = await r.context.newPage({ background: a.options().has('background') });
       r.tabs.push(r.page);
     },
   },

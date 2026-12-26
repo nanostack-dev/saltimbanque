@@ -1,0 +1,11 @@
+{
+  "partial": {
+    "EMU-06": "VP-004 is about the list of devices, see TestDevices. VP-009 is TAP-09, and VP-015 is about WebKit.",
+    "EMU-11": "It is for the headless shell. In the full Chromium, the first script of an iframe of another site sees a screen of 800 pixels, and at times a width of 0. Playwright 1.66.1 has the same there.",
+    "EMU-12": "EM-019 compares pictures of two pages."
+  },
+  "differences": {
+    "EMU-17": "A shared worker and a service worker have the user agent, language and time zone here. Playwright gives a service worker only the last two, and a shared worker nothing.",
+    "EXT-300": "Playwright counts from the corner of the page, so the page itself is over the button."
+  }
+}

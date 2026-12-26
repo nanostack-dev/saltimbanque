@@ -2,10 +2,12 @@ package saltimbanque
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
@@ -24,6 +26,7 @@ type obstacle struct {
 	state   string           // of the element, see injected.Result
 	matches []injected.Match // of an ambiguous selector
 	missing *spot            // where nothing was found
+	cause   error            // for Error.Err
 
 	// wait returns when the page has changed enough for another try. It is set when
 	// the try has sent no input.
@@ -51,21 +54,32 @@ type attempts struct {
 	late    bool // the first look happens even when no time is left
 
 	quickFrames bool // do not wait for iframes: without them the check passes
+	overlays    bool // the functions of AddLocatorHandler come first
 }
 
-// act runs an action with the default limit for actions.
+// act runs what reads an element, with the default limit for actions.
 func (l *Locator) act(ctx context.Context, op string, try func(context.Context, *spot) error) error {
-	return l.perform(ctx, op, func(ctx context.Context) error {
+	return l.attempt(ctx, attempts{op: op}, try)
+}
+
+func (l *Locator) attempt(ctx context.Context, a attempts, try func(context.Context, *spot) error) error {
+	a.locator = l
+	return l.perform(ctx, a.op, func(ctx context.Context) error {
 		ctx, cancel := l.page.actionContext(ctx)
 		defer cancel()
-		return attempts{op: op, locator: l}.run(ctx, try)
+		return a.run(ctx, try)
 	})
 }
 
-// gesture is act for what uses the mouse, the keyboard or the focus. A page has one of
+// change is act for an action. With force, nobody closes an overlay for it.
+func (l *Locator) change(ctx context.Context, op string, force bool, try func(context.Context, *spot) error) error {
+	return l.attempt(ctx, attempts{op: op, overlays: !force}, try)
+}
+
+// gesture is change for what uses the mouse, the keyboard or the focus. A page has one of
 // each: of two clicks at the same time, one would get the events of the other.
-func (l *Locator) gesture(ctx context.Context, op string, try func(context.Context, *spot) error) error {
-	return l.act(ctx, op, inTurn(try))
+func (l *Locator) gesture(ctx context.Context, op string, force bool, try func(context.Context, *spot) error) error {
+	return l.change(ctx, op, force, inTurn(try))
 }
 
 func inTurn(try func(context.Context, *spot) error) func(context.Context, *spot) error {
@@ -77,6 +91,9 @@ func inTurn(try func(context.Context, *spot) error) func(context.Context, *spot)
 // With keep, a try that works leaves the turn to the caller.
 func (s *spot) takeTurn(ctx context.Context, keep bool, try func(context.Context, *spot) error) error {
 	once := func() error {
+		if err := ctx.Err(); err != nil {
+			return err // take would also blame an action that is not there
+		}
 		if s.page.gesture.take(ctx) != nil {
 			return &obstacle{reason: "another action on this page has not ended"}
 		}
@@ -132,16 +149,32 @@ func (a attempts) run(ctx context.Context, try func(context.Context, *spot) erro
 	if err := a.locator.invalid(a.op); err != nil {
 		return err
 	}
+	c := a.locator.page.context
+	c.tellLog(ctx, func() string { return "waiting for " + a.locator.String() })
+	told := ""
 	var last *obstacle
+	var passed *overlay // its function has run for the next try
 	for first := true; ; first = false {
 		began := time.Now()
-		err := a.once(ctx, first, try)
+		err := a.once(ctx, first, passed, try)
 		if err == nil {
 			return nil
+		}
+		passed = nil
+		if o, ok := errors.AsType[*overlaid](err); ok {
+			c.tellLog(ctx, func() string { return "  the function for an overlay runs" })
+			if err = a.locator.page.closeOverlay(ctx, o.by); err == nil {
+				passed = o.by
+				continue
+			}
 		}
 		if o, ok := errors.AsType[*obstacle](err); ok {
 			if last == nil || o.final || !o.passing() {
 				last = o
+			}
+			if last.reason != told {
+				told = last.reason
+				c.tellLog(ctx, func() string { return "  " + told })
 			}
 			if o.final || a.instant || a.quickFrames && errors.Is(o.kind, ErrNotFound) {
 				return a.failure(ctx, last, nil)
@@ -160,7 +193,7 @@ func (a attempts) run(ctx context.Context, try func(context.Context, *spot) erro
 }
 
 // once makes one try, from the main frame down.
-func (a attempts) once(ctx context.Context, first bool, try func(context.Context, *spot) error) error {
+func (a attempts) once(ctx context.Context, first bool, passed *overlay, try func(context.Context, *spot) error) error {
 	deadline, _ := ctx.Deadline()
 	if first && a.late {
 		var cancel context.CancelFunc
@@ -176,24 +209,41 @@ func (a attempts) once(ctx context.Context, first bool, try func(context.Context
 	}
 	runHook(p.hooks.beforeAttempt)
 	s := &spot{page: p, frame: p.mainFrame(), visible: true, deadline: deadline, instant: a.instant}
+	if a.overlays {
+		if err := s.findOverlays(ctx, passed); err != nil {
+			return err
+		}
+	}
 	if root := a.locator.root; root != nil {
 		if err := s.descend(ctx, root); err != nil {
 			return err
 		}
 	}
-	for _, selector := range a.locator.frames {
+	frames, selector := a.locator.hops()
+	for _, selector := range frames {
 		s.instant = a.instant || a.quickFrames
 		if err := s.enter(ctx, selector); err != nil {
 			return err
 		}
 	}
-	selector, err := s.owners(ctx, a.locator.selector)
+	selector, err := s.owners(ctx, selector)
 	if err != nil {
 		return err
 	}
 	s.selector, s.instant, s.locator = selector, a.instant, a.locator.String()
+	if by := actionOf(ctx); by != nil {
+		by.spot = s
+		if typing[a.op] {
+			if err := by.tellTyping(ctx, s); err != nil {
+				return err
+			}
+		}
+	}
 	return try(ctx, s)
 }
+
+// typing are the actions that change an element without the mouse.
+var typing = map[string]bool{"clear": true, "fill": true, "press": true, "select": true, "type": true, "upload": true}
 
 // lookGrace is how long the first look may go on after the deadline.
 const lookGrace = 500 * time.Millisecond
@@ -247,11 +297,18 @@ func (a attempts) failure(ctx context.Context, last *obstacle, err error) error 
 	if errors.Is(e.Err, context.Canceled) {
 		e.Reason += ", then the caller cancelled"
 	}
+	if last.cause != nil {
+		if e.Err != nil {
+			e.Err = fmt.Errorf("%w: %w", e.Err, last.cause)
+		} else {
+			e.Err = last.cause
+		}
+	}
 	matches := last.matches
 	if last.missing != nil && !a.instant && !a.quickFrames && !errors.Is(e.Err, context.Canceled) {
 		matches = last.missing.explain(ctx)
 	}
-	e.Matches = describeMatches(matches)
+	e.Matches = describeMatches(matches, &p.context.secrets)
 	return p.withoutSecrets(e)
 }
 
@@ -289,6 +346,7 @@ type spot struct {
 	hasTurn  bool      // to use the page: do not keep it waiting
 	hydrated *document // its scripts had their time
 	found    int64     // the element that the last look of hydrate has found, or 0
+	overlays *overlays // to look for first; nil without one, and once the page got input
 }
 
 // iframe is an iframe element on the way to a frame.
@@ -330,6 +388,8 @@ func (s *spot) budget() time.Duration {
 	switch {
 	case s.instant || left <= 0:
 		return 0
+	case s.overlays != nil && (s.overlays.elsewhere || s.frame.parent != nil):
+		return min(left, overlayLook)
 	case !s.visible || s.inert != nil: // only a walk from the top can see a change
 		return min(left, 100*time.Millisecond)
 	case left < pollSlice*4/3: // no short slice at the end
@@ -349,7 +409,7 @@ func (s *spot) queryFor(budget time.Duration) injected.Query {
 	}
 	return injected.Query{
 		Selector: s.selector, Strict: true, FrameVisible: s.visible, FrameInert: s.inert,
-		BudgetMS: int(budget.Milliseconds()), AmbiguityMS: ambiguity, Yield: s.hasTurn,
+		BudgetMS: int(budget.Milliseconds()), AmbiguityMS: ambiguity, Yield: s.hasTurn, Overlays: s.overlaysHere(),
 	}
 }
 
@@ -421,6 +481,11 @@ func (s *spot) into(inner *Frame, r injected.ResolveResult) {
 
 // verdict turns the status of an answer into an error, nil for OK.
 func (s *spot) verdict(r injected.Result) error {
+	if s.overlays != nil {
+		if err := s.overlays.seen(s, r); err != nil {
+			return err
+		}
+	}
 	o := &obstacle{kind: ErrNotReady, reason: r.Reason, state: r.State}
 	switch r.Status {
 	case injected.OK:
@@ -428,6 +493,11 @@ func (s *spot) verdict(r injected.Result) error {
 	case injected.Detached:
 		return errNoNode
 	case injected.Missing:
+		if ref, ok := strings.CutPrefix(s.selector, "aria-ref="); ok && !strings.Contains(ref, " >> ") {
+			o.kind, o.final = ErrNotFound, true // nothing in the page brings it back
+			o.reason = ref + " is not in the last snapshot of its frame: take a new one with AriaForAI"
+			return o
+		}
 		here := *s
 		o.kind, o.missing = ErrNotFound, &here
 		return s.orWait(o, nil, nil)
@@ -495,16 +565,63 @@ const documentLimit = 2 * time.Second
 func (f *Frame) adapter(ctx context.Context) (*handle, error) {
 	short, cancel := context.WithTimeout(ctx, documentLimit)
 	defer cancel()
-	a, err := f.object(short, utilityWorld, "adapter", f.page.context.source())
+	a, err := f.script(short)
 	if err != nil && short.Err() != nil && ctx.Err() == nil {
 		return nil, &obstacle{kind: ErrNotReady, reason: "the frame has no document yet"}
 	}
 	return a, err
 }
 
+func (f *Frame) script(ctx context.Context) (*handle, error) {
+	c := f.page.context
+	source := c.source()
+	if c.pageScript == "" {
+		a, err := f.object(ctx, utilityWorld, "adapter", source)
+		return a, c.engineError(err)
+	}
+	for {
+		// The two worlds have to be of one document.
+		x, err := f.context(ctx, mainWorld)
+		if err == nil {
+			_, err = x.lazy(ctx, "engines", c.pageScript)
+		}
+		if err != nil {
+			return nil, c.engineError(err)
+		}
+		a, err := f.object(ctx, utilityWorld, "adapter", source)
+		if err != nil {
+			return nil, c.engineError(err)
+		}
+		if now, err := f.context(ctx, mainWorld); err != nil || now == x {
+			return a, err
+		}
+	}
+}
+
+// engineError tells that a script of SelectorEngine cannot be read. It is part of a larger
+// one, which works without it.
+func (c *BrowserContext) engineError(err error) error {
+	if e, ok := errors.AsType[*scriptError](err); ok && len(c.cfg.engines) > 0 {
+		return &obstacle{kind: ErrInvalid, final: true, reason: "SelectorEngine: " + e.Error()}
+	}
+	return err
+}
+
 // source is the injected script for this context.
 func (c *BrowserContext) source() string {
-	c.sourceOnce.Do(func() { c.script = injected.Source(string(c.browser.name), c.cfg.testIDAttribute) })
+	c.sourceOnce.Do(func() {
+		o := injected.Options{
+			Browser: string(c.browser.name), TestIDAttribute: c.cfg.testIDAttribute,
+			Mobile: c.cfg.page.Mobile, Engines: c.cfg.engines,
+		}
+		if len(o.Engines) > 0 {
+			o.EnginesKey = "saltimbanque-" + rand.Text() // the page cannot guess it
+		}
+		c.script = injected.Source(o)
+		if slices.ContainsFunc(o.Engines, func(e selectorEngine) bool { return e.InPage }) {
+			c.pageScript = injected.PageEngines(o.EnginesKey, o.Engines)
+		}
+	})
 	return c.script
 }
 
@@ -541,7 +658,7 @@ func (h *handle) ask(ctx context.Context, m injected.Method, args, out any) erro
 
 // send calls a function of the injected script without waiting for it.
 func (h *handle) send(m injected.Method, args any) {
-	if list, err := callArguments([]any{args}); err == nil {
+	if list, err := callArguments(h.ctx.js, []any{args}); err == nil {
 		h.ctx.js.Post(driver.Call{Source: injected.Function(m), Function: true, This: &h.object, Args: list})
 	}
 }

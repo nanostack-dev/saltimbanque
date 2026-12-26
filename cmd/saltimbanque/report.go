@@ -42,7 +42,7 @@ func describe(s steps.StepResult) string {
 	return strings.Join(strings.Fields(printable(action)), " ")
 }
 
-func printSummary(w io.Writer, r *steps.Result, pictures []savedPicture, downloads []savedDownload) {
+func (r report) print(w io.Writer) {
 	for _, d := range r.Dialogs {
 		fmt.Fprintf(w, "  dialog in step %d: %s %q, %s\n", d.Step+1, d.Type, d.Message, d.Answer)
 	}
@@ -54,15 +54,21 @@ func printSummary(w io.Writer, r *steps.Result, pictures []savedPicture, downloa
 	for _, name := range slices.Sorted(maps.Keys(r.Values)) {
 		fmt.Fprintf(w, "  %s = %s\n", name, printable(r.Values[name].String()))
 	}
-	for _, p := range pictures {
+	for _, p := range r.Screenshots {
 		if p.Path != "" {
 			fmt.Fprintf(w, "  screenshot %s: %s\n", printable(p.Name), p.Path)
 		}
 	}
-	for _, d := range downloads {
+	for _, d := range r.Downloads {
 		if d.Path != "" {
 			fmt.Fprintf(w, "  download %s: %s\n", printable(d.Name), d.Path)
 		}
+	}
+	if r.Trace != "" {
+		fmt.Fprintf(w, "  trace: %s, open it with: npx playwright show-trace %[1]s\n", r.Trace)
+	}
+	if r.Video != "" {
+		fmt.Fprintf(w, "  video: %s\n", r.Video)
 	}
 	n := map[steps.Status]int{}
 	for _, s := range r.Steps {
@@ -111,8 +117,6 @@ type report struct {
 	*steps.Result
 	Screenshots []savedPicture  `json:"screenshots,omitempty"`
 	Downloads   []savedDownload `json:"downloads,omitempty"`
-}
-
-func newReport(r *steps.Result, pictures []savedPicture, downloads []savedDownload) report {
-	return report{r, pictures, downloads}
+	Trace       string          `json:"trace,omitempty"`
+	Video       string          `json:"video,omitempty"`
 }

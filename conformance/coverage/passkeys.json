@@ -1,0 +1,5 @@
+{
+  "partial": {
+    "PSK-05": "AU-022: a negative count does not compile in Go. The first half of the counter in a second context is in PSK-04."
+  }
+}

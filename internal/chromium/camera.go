@@ -1,7 +1,10 @@
 package chromium
 
 import (
+	"cmp"
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
@@ -19,14 +22,43 @@ func (p *Page) Screenshot(ctx context.Context, s driver.Shot) ([]byte, error) {
 	}
 	args := params{"format": s.Format, "captureBeyondViewport": s.BeyondWindow, "clip": params{
 		"x": s.Region.X + layout.Visual.PageX, "y": s.Region.Y + layout.Visual.PageY,
-		"width": s.Region.Width, "height": s.Region.Height, "scale": 1,
+		"width": s.Region.Width, "height": s.Region.Height, "scale": cmp.Or(s.Zoom, 1),
 	}}
 	if s.Quality > 0 {
 		args["quality"] = s.Quality
+	}
+	if s.Transparent {
+		const method = "Emulation.setDefaultBackgroundColorOverride"
+		defer p.top.cdp.Send(method, params{}, nil) // also when ctx ends before the answer
+		if err := p.call(ctx, method, params{"color": params{"r": 0, "g": 0, "b": 0, "a": 0}}, nil); err != nil {
+			return nil, err
+		}
 	}
 	var res struct {
 		Data []byte `json:"data"`
 	}
 	err := p.call(ctx, "Page.captureScreenshot", args, &res)
+	// A busy machine sometimes has no frame for it. The next call draws one.
+	for tries := 1; tries < 3 && hasNoFrame(err); tries++ {
+		err = p.call(ctx, "Page.captureScreenshot", args, &res)
+	}
+	if s.BeyondWindow {
+		p.restoreTouch()
+	}
 	return res.Data, err
+}
+
+func hasNoFrame(err error) bool {
+	refused, ok := errors.AsType[*driver.Refused](err)
+	return ok && strings.Contains(refused.Text, "Unable to capture screenshot")
+}
+
+// restoreTouch turns touch events on again: Chromium forgets them with a picture of more than
+// the window.
+func (p *Page) restoreTouch() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.settings.Touch {
+		p.top.cdp.Send("Emulation.setTouchEmulationEnabled", params{"enabled": true}, nil)
+	}
 }

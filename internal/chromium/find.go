@@ -14,15 +14,30 @@ import (
 )
 
 // Find returns the program that SALTIMBANQUE_CHROMIUM names, else the browser that
-// "saltimbanque install" downloaded, else one of the system.
-func (Kind) Find(headed bool) (string, error) {
+// "saltimbanque install" downloaded, else one of the system. A channel is one place only.
+func (Kind) Find(headed bool, channel string) (string, error) {
+	const withWindow = "run \"saltimbanque install --headed\""
+	switch channel {
+	case "":
+	case "chromium":
+		if path := installedBrowser(fullNames); path != "" {
+			return path, nil
+		}
+		return "", errors.New("the full Chromium is not installed: " + withWindow)
+	default:
+		return findChannel(channel)
+	}
 	if path := os.Getenv("SALTIMBANQUE_CHROMIUM"); path != "" {
 		return driver.Program("SALTIMBANQUE_CHROMIUM", path)
 	}
-	if path := installedBrowser(headed); path != "" {
+	names := slices.Concat(shellNames, fullNames)
+	if headed {
+		names = fullNames
+	}
+	if path := installedBrowser(names); path != "" {
 		return path, nil
 	}
-	for _, name := range programNames(headed) {
+	for _, name := range names {
 		if path, err := exec.LookPath(name); err == nil {
 			return path, nil
 		}
@@ -32,12 +47,15 @@ func (Kind) Find(headed bool) (string, error) {
 			return path, nil
 		}
 	}
+	if headed {
+		return "", errors.New("no browser with a window is installed: " + withWindow)
+	}
 	return "", errors.New("no Chromium found: run \"saltimbanque install\", set SALTIMBANQUE_CHROMIUM or use the Executable option")
 }
 
 // installedBrowser looks below <user cache>/saltimbanque, where each version has its
 // own directory. The newest one wins.
-func installedBrowser(headed bool) string {
+func installedBrowser(names []string) string {
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return ""
@@ -48,7 +66,6 @@ func installedBrowser(headed bool) string {
 		return ""
 	}
 	slices.SortFunc(versions, func(a, b fs.DirEntry) int { return compareVersions(b.Name(), a.Name()) })
-	names := programNames(headed)
 	for _, v := range versions {
 		best := len(names)
 		found := ""
@@ -87,13 +104,11 @@ func compareVersions(a, b string) int {
 	return slices.Compare(number(a), number(b))
 }
 
-func programNames(headed bool) []string {
-	full := []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome", "Chromium", "Google Chrome for Testing", "Google Chrome"}
-	if headed {
-		return full
-	}
-	return append([]string{"chrome-headless-shell", "headless_shell"}, full...)
-}
+// The names of the program: the first one that is there wins.
+var (
+	shellNames = []string{"chrome-headless-shell", "headless_shell"} // without a window
+	fullNames  = []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome", "Chromium", "Google Chrome for Testing", "Google Chrome"}
+)
 
 func knownPlaces() []string {
 	switch runtime.GOOS {

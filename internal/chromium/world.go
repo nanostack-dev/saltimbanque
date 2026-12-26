@@ -100,22 +100,26 @@ func (l *largeScripts) command(p evaluateParams) cdp.Encoded {
 func (w *World) command(c driver.Call, waits bool) (method string, args any) {
 	byValue := waits && !c.Keep
 	if !c.Function {
-		p := evaluateParams{Expression: c.Source, UniqueContextID: w.unique, ReturnByValue: byValue, AwaitPromise: waits, UserGesture: waits}
+		p := evaluateParams{Expression: c.Source, UniqueContextID: w.unique, ReturnByValue: byValue, AwaitPromise: waits, UserGesture: waits && !c.Quiet}
 		if len(c.Source) >= largeScript {
 			return "Runtime.evaluate", w.large.command(p)
 		}
 		return "Runtime.evaluate", p
 	}
-	p := callFunctionParams{Function: c.Source, Arguments: make([]argument, len(c.Args)), ReturnByValue: byValue, AwaitPromise: waits, UserGesture: waits}
+	p := callFunctionParams{Function: c.Source, Arguments: make([]argument, len(c.Args)), ReturnByValue: byValue, AwaitPromise: waits, UserGesture: waits && !c.Quiet}
 	if c.This != nil {
 		p.ObjectID = c.This.Ref
 	} else {
 		p.UniqueContextID = w.unique
 	}
 	for i, a := range c.Args {
-		p.Arguments[i] = argument{Value: a.JSON, UnserializableValue: a.Number}
-		if a.Object != nil {
+		switch {
+		case a.Object != nil:
 			p.Arguments[i].ObjectID = a.Object.Ref
+		case a.Number != "":
+			p.Arguments[i].UnserializableValue = a.Number
+		default:
+			p.Arguments[i].Value = a.JSON
 		}
 	}
 	return "Runtime.callFunctionOn", p
@@ -175,13 +179,49 @@ func (w *World) result(r cdp.Reply) (driver.Value, error) {
 	if res.Exception != nil {
 		return driver.Value{}, &driver.ScriptError{Message: res.Exception.message()}
 	}
-	if res.Result.ObjectID != "" {
-		return driver.Value{Object: w.object(res.Result.ObjectID)}, nil
-	}
-	return res.Result.value(), nil
+	return w.value(&res.Result), nil
 }
 
 func (w *World) object(id string) *driver.Object { return &driver.Object{World: w, Ref: id} }
+
+// value returns a value, which stays in the world if it is an object.
+func (w *World) value(o *remoteObject) driver.Value {
+	if o.ObjectID != "" {
+		return driver.Value{Object: w.object(o.ObjectID)}
+	}
+	return o.value()
+}
+
+// Properties returns the own properties that are enumerable. The browser hands out the
+// others too, so they are released.
+func (w *World) Properties(ctx context.Context, o driver.Object) ([]driver.Property, error) {
+	var res struct {
+		Result []struct {
+			Name       string        `json:"name"`
+			Enumerable bool          `json:"enumerable"`
+			Value      *remoteObject `json:"value"`
+			Get        *remoteObject `json:"get"`
+			Set        *remoteObject `json:"set"`
+			Symbol     *remoteObject `json:"symbol"`
+		} `json:"result"`
+	}
+	if err := about(ctx, o, "Runtime.getProperties", params{"ownProperties": true}, &res); err != nil {
+		return nil, err
+	}
+	var list []driver.Property
+	for _, r := range res.Result {
+		if r.Enumerable && r.Value != nil && r.Symbol == nil {
+			list = append(list, driver.Property{Name: r.Name, Value: w.value(r.Value)})
+			r.Value = nil
+		}
+		for _, other := range []*remoteObject{r.Value, r.Get, r.Set, r.Symbol} {
+			if other != nil && other.ObjectID != "" {
+				w.Release(driver.Object{Ref: other.ObjectID})
+			}
+		}
+	}
+	return list, nil
+}
 
 // scriptFailure tells a value that cannot be returned, which is final, from a document
 // that is gone.

@@ -1,6 +1,10 @@
 package injected
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/nanostack-dev/saltimbanque/internal/aria"
+)
 
 // The adapter rejects a call when a field is absent, because Playwright's script
 // reads an absent field as false or "not asked". So no field here may ever have
@@ -17,6 +21,7 @@ const (
 	Covered   Status = "covered"   // another element would get the click
 	Detached  Status = "detached"  // the held element left the page: look it up again
 	Unmet     Status = "unmet"     // the expectation does not hold yet
+	Overlaid  Status = "overlaid"  // nothing was done, because the overlay with the number ID is visible
 	Failed    Status = "failed"    // final: a wrong selector or the wrong kind of element
 )
 
@@ -38,6 +43,16 @@ type Query struct {
 	BudgetMS     int    `json:"budgetMs"`     // keep it at 1000 or less, then call again
 	AmbiguityMS  int    `json:"ambiguityMs"`  // may extend the budget
 	Yield        bool   `json:"yield"`        // answer as soon as something in the page must change first, do not wait for it
+
+	Overlays []Overlay `json:"overlays"` // that must be closed first; null for none
+}
+
+// Overlay is something that covers a page, such as a cookie banner. Every look of a call
+// asks for it before it does anything.
+type Overlay struct {
+	ID       int64  `json:"id"` // not of an element: Go numbers them
+	Selector string `json:"selector"`
+	Wait     bool   `json:"wait"` // somebody has closed it: wait until it is gone
 }
 
 // Inert says why an iframe takes no input, in the words of the adapter that saw it:
@@ -49,6 +64,7 @@ type Match struct {
 	Selector string `json:"selector"` // an engine string that finds only this element
 	Preview  string `json:"preview"`  // <button id="b1">Save</button>
 	Note     string `json:"note"`     // why it is listed: "its role is link"
+	Around   string `json:"around"`   // what a person reads together with the element
 }
 
 // Result is the part that all results share.
@@ -113,6 +129,7 @@ const (
 const (
 	GuardNone  = ""      // no hit test: force, screenshots
 	GuardMouse = "mouse" // hit test now, and again when the press arrives
+	GuardTouch = "touch" // the same for a tap, whose click comes when the touch is over
 	GuardHover = "hover" // the same for mousemove
 	GuardDrag  = "drag"  // hit test now only: the dragged element covers the target
 )
@@ -198,6 +215,7 @@ type StopResult struct {
 	Swallowed bool     `json:"swallowed"` // missed or a trial
 	Arrived   bool     `json:"arrived"`   // a press event reached the element
 	Clicked   bool     `json:"clicked"`   // click, auxclick or contextmenu reached it too
+	Declined  bool     `json:"declined"`  // the page cancelled the touch, so the browser sends no click
 	Strayed   bool     `json:"strayed"`   // the element moved away from the release, which the page did not see: the guard stays, use Finish
 	Attached  bool     `json:"attached"`  // the element is still in the page
 	Disabled  bool     `json:"disabled"`  // it is disabled now
@@ -315,11 +333,26 @@ type FilledResult struct {
 	Locked   string `json:"locked"`  // why the field did not get the text: it was locked before. Fill it again
 }
 
+// SelectTextArgs waits until an element is visible, then selects its text.
+type SelectTextArgs struct {
+	Query
+	Force bool `json:"force"`
+}
+
+// DropArgs is what DropFunction puts into the hands of the mouse. Point is relative to
+// the viewport of the frame.
+type DropArgs struct {
+	Files []File            `json:"files"`
+	Text  map[string]string `json:"text"`
+	Point Point             `json:"point"`
+}
+
 // Choice picks an option. All fields that are set must match.
 type Choice struct {
-	Label *string `json:"label"`
-	Value *string `json:"value"`
-	Index *int    `json:"index"`
+	Option *string `json:"option"` // the value or the label
+	Label  *string `json:"label"`
+	Value  *string `json:"value"`
+	Index  *int    `json:"index"`
 }
 
 // SelectArgs waits until every choice exists and is enabled, then selects.
@@ -355,6 +388,15 @@ type File struct {
 	LastModifiedMS int64  `json:"lastModifiedMs"`
 }
 
+// ChooseArgs gives files to an input that a page may not have in its document. Without Set it
+// only looks whether the input takes them.
+type ChooseArgs struct {
+	Count     int    `json:"count"`
+	Directory bool   `json:"directory"`
+	Set       bool   `json:"set"`
+	Files     []File `json:"files"`
+}
+
 // SetFilesArgs puts files into the input that Upload checked.
 type SetFilesArgs struct {
 	ID    int64  `json:"id"`
@@ -380,7 +422,9 @@ type ExpectArgs struct {
 	ExpectedText   []ExpectedText `json:"expectedText"`
 	ExpectedNumber float64        `json:"expectedNumber"`
 	UseInnerText   bool           `json:"useInnerText"`
+	Pseudo         string         `json:"pseudo"`   // before, after or empty, for "to.have.css"
 	Snapshot       bool           `json:"snapshot"` // slow: once, with BudgetMS 0, for the error
+	Template       aria.Node      `json:"template"` // for "to.match.aria"
 }
 
 // PassesWhenMissing decides without a page, for an iframe that does not exist.
@@ -402,15 +446,16 @@ func (a *ExpectArgs) PassesWhenMissing() bool {
 type ExpectResult struct {
 	Result
 	Holds    bool            `json:"holds"`    // before IsNot is applied
-	Received json.RawMessage `json:"received"` // a string, a list, a number or null
+	Received json.RawMessage `json:"received"` // a string, a list, a number, null or an aria.Tree
 	Missing  bool            `json:"missing"`  // no element
 	Snapshot string          `json:"snapshot"` // accessibility tree as YAML
 }
 
-// What ReadArgs can read. The first three answer at once for all matches.
+// What ReadArgs can read. The first four answer at once for all matches.
 const (
 	ReadCount        = "count"
 	ReadInnerTexts   = "inner texts"
+	ReadTextContents = "text contents"
 	ReadBoxes        = "boxes" // []Rect of the visible matches, to mask a screenshot
 	ReadTextContent  = "text content"
 	ReadInnerText    = "inner text"
@@ -418,7 +463,6 @@ const (
 	ReadInputValue   = "input value"
 	ReadAttribute    = "attribute" // null when the attribute is absent
 	ReadBox          = "box"       // Rect, or null when nothing is drawn
-	ReadAriaSnapshot = "aria snapshot"
 	ReadPreview      = "preview"
 	ReadVisible      = "visible" // a missing element is not visible, but hidden
 	ReadHidden       = "hidden"
@@ -441,6 +485,77 @@ type ReadArgs struct {
 type ReadResult struct {
 	Result
 	Value json.RawMessage `json:"value"`
+}
+
+// NormalizeResult is the selector that fits an element best.
+type NormalizeResult struct {
+	Result
+	Selector string `json:"selector"`
+}
+
+// DecorateArgs says what lies over the document for who watches it, in place of what the last
+// call said. Without anything, nothing is left.
+type DecorateArgs struct {
+	Overlays []Layer `json:"overlays"`
+	Hidden   bool    `json:"hidden"` // the overlays
+	Cursor   *Point  `json:"cursor"` // where it is; nil for none
+	Mark     *Mark   `json:"mark"`   // of the action that comes now
+}
+
+// Layer is HTML that fills the viewport.
+type Layer struct {
+	ID   string `json:"id"`
+	HTML string `json:"html"`
+}
+
+// Mark shows an action. The CSS is empty for what is not shown.
+type Mark struct {
+	ID           int64  `json:"id"` // one that is there already goes on
+	Title        string `json:"title"`
+	Position     string `json:"position"` // of the title
+	DurationMS   int64  `json:"durationMs"`
+	Point        *Point `json:"point"`
+	Moves        bool   `json:"moves"` // the cursor goes to Point
+	Box          *Rect  `json:"box"`
+	TitleCSS     string `json:"titleCss"`
+	PointCSS     string `json:"pointCss"`
+	HighlightCSS string `json:"highlightCss"`
+}
+
+// HighlightArgs draws boxes in place of those of the last call. Without any, nothing is left.
+type HighlightArgs struct {
+	List []Highlighted `json:"list"`
+}
+
+// Highlighted is a locator whose elements get a box and a text.
+type Highlighted struct {
+	Selector string `json:"selector"`
+	CSS      string `json:"css"` // for the box
+	Text     string `json:"text"`
+}
+
+// AriaArgs asks for the accessible content of an element.
+type AriaArgs struct {
+	Query
+	ForAI  bool `json:"forAI"`
+	Boxes  bool `json:"boxes"`
+	Depth  int  `json:"depth"`  // of the elements that are shown, from 0; -1 is all
+	Number int  `json:"number"` // for the refs of a document that has none yet
+}
+
+// AriaResult holds the content as an aria.Tree.
+type AriaResult struct {
+	Result
+	Tree    json.RawMessage `json:"tree"`
+	BaseURI string          `json:"baseURI"`
+	Number  int             `json:"number"`  // that the refs of this document have
+	IFrames []AriaIFrame    `json:"iframes"` // whose content belongs into the tree
+}
+
+// AriaIFrame is an iframe element in an aria.Tree.
+type AriaIFrame struct {
+	Ref   string `json:"ref"`
+	Depth int    `json:"depth"`
 }
 
 // ExplainArgs asks why a selector finds nothing, or how to tell its matches apart.

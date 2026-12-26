@@ -1,0 +1,98 @@
+[
+ {
+  "id": "TAP-01",
+  "priority": "P0",
+  "title": "The events of a tap",
+  "upstream": "playwright tests/library/tap.spec.ts:22 TA-001, TA-009"
+ },
+ {
+  "id": "TAP-02",
+  "priority": "P0",
+  "title": "A trial of a tap",
+  "upstream": "playwright tests/library/tap.spec.ts:57 TA-002"
+ },
+ {
+  "id": "TAP-03",
+  "priority": "P0",
+  "title": "A page that cancels the touch gets no click",
+  "upstream": "playwright tests/library/tap.spec.ts:69 TA-003, TA-004"
+ },
+ {
+  "id": "TAP-04",
+  "priority": "P0",
+  "title": "A tap that starts a navigation without an answer",
+  "upstream": "playwright tests/library/tap.spec.ts:101 TA-005"
+ },
+ {
+  "id": "TAP-05",
+  "priority": "P0",
+  "title": "A tap with modifiers",
+  "upstream": "playwright tests/library/tap.spec.ts:110 TA-006"
+ },
+ {
+  "id": "TAP-06",
+  "priority": "P0",
+  "title": "The touches of a tap at a point",
+  "upstream": "playwright tests/library/tap.spec.ts:126 TA-007"
+ },
+ {
+  "id": "TAP-07",
+  "priority": "P0",
+  "title": "A tap waits until the element is visible",
+  "upstream": "playwright tests/library/tap.spec.ts:175 TA-008"
+ },
+ {
+  "id": "TAP-08",
+  "priority": "P0",
+  "title": "Events with touches of the caller",
+  "upstream": "playwright tests/library/locator-dispatchevent-touch.spec.ts:21 TA-010"
+ },
+ {
+  "id": "TAP-09",
+  "priority": "P0",
+  "title": "A tap needs a touch screen",
+  "upstream": "playwright packages/playwright-core/src/server/frames.ts:1291 and input.ts"
+ },
+ {
+  "id": "TAP-10",
+  "priority": "P0",
+  "title": "A tap in iframes and in a scrolled page",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "TAP-11",
+  "priority": "P0",
+  "title": "A tap on a phone whose page is zoomed out",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "TAP-12",
+  "priority": "P0",
+  "title": "The element moves away in the middle of a tap",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "TAP-13",
+  "priority": "P0",
+  "title": "The element leaves in the middle of a tap",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "TAP-14",
+  "priority": "P0",
+  "title": "A tap waits for what covers the element",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "TAP-15",
+  "priority": "P0",
+  "title": "A cover that comes with the finger",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "TAP-16",
+  "priority": "P0",
+  "title": "A tap on a link and on a checkbox",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ }
+]

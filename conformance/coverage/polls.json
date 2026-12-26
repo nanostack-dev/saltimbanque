@@ -1,0 +1,7 @@
+{
+  "not_ported": {
+    "POL-01": "Belongs to Go code and to go test: TestEventually here and in saltimbanquetest. There is no poll with matchers, because a Go function compares by itself.",
+    "POL-02": "Belongs to go test: TestSoftChecks in saltimbanquetest.",
+    "POL-03": "Belongs to go test: TestAriaFiles in saltimbanquetest. The path is fixed, and the template sets how children compare."
+  }
+}

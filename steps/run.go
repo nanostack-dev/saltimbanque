@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ const (
 
 	holdsLimit  = time.Second           // for one search; after it, the text counts as a secret
 	shortLimit  = 5 * time.Second       // for all texts during a run; after it, they are hidden
+	writeLimit  = 2 * time.Minute       // for each file of Options, such as HAR
 	finishLimit = 2 * time.Second       // for all texts at the end
 	settleLimit = 50 * time.Millisecond // how long the effects of the last action may take
 )
@@ -45,6 +47,12 @@ type Options struct {
 	// before the first step. An error stops the run before the first step. Values
 	// marked secret are kept out of the result.
 	Resolve func(name string) (text string, secret bool, err error)
+	// Secrets are texts that the program knows and that no report may show, as those that Resolve
+	// marks secret: they stay out of the result, of errors and of the files below, and pictures
+	// cover them. Run knows them before it cuts a long text, so that no part of one is left at
+	// the end. A step that types one counts as secret. They stay in the browser context, as with
+	// saltimbanque.BrowserContext.AddSecrets.
+	Secrets []string
 	// OnStep receives each step when it starts, with status running, and when it
 	// ends. It is called in order, from the goroutine of Run. A page or a dialog that
 	// comes after the end of the step that caused it is a warning of that step in the
@@ -57,6 +65,23 @@ type Options struct {
 	// OpenFile returns a file by the name used in files. A Body that is an
 	// io.Closer is closed after the upload.
 	OpenFile func(name string) (saltimbanque.File, error)
+	// HAR gets a HAR file with the requests of the run, without the secrets. A step that fails does
+	// not keep it back.
+	HAR io.Writer
+	// Trace gets a trace, which Playwright's viewer opens: npx playwright show-trace FILE. It
+	// shows the page before and after each step, and what the page has sent and logged. The
+	// secrets are covered. Every step takes longer with it.
+	Trace io.Writer
+	// Video gets a video of the page that the run starts with: an mp4 file with AV1, which
+	// Chrome, Edge and Firefox play. Pages that open later are not in it.
+	Video io.Writer
+	// VideoFormat is mp4, the default, webm or gif. The last two need the program ffmpeg, in PATH or
+	// at the path in the variable SALTIMBANQUE_FFMPEG.
+	VideoFormat string
+	// VideoWithSecrets allows a Video of a script with secrets. Nothing can cover them in a
+	// video: everybody who gets it sees what the page shows of them. Password fields show dots.
+	// Without it, Run refuses such a script before the first step.
+	VideoWithSecrets bool
 
 	// ScreenshotOnFailure adds a picture named "failure" when a step fails.
 	ScreenshotOnFailure bool
@@ -69,7 +94,9 @@ type Options struct {
 
 // Run executes the steps on a page and stops at the first failure. Create the
 // browser with script.LaunchOptions and the page with script.ContextOptions. During
-// the run, Run answers the dialogs that no function of Page.OnDialog has answered.
+// the run, Run answers the dialogs that no function of Page.OnDialog has answered. A script
+// with http_credentials replaces the credentials of the browser context, and removes them at
+// the end.
 //
 // The result is never nil. The error is nil when every step passed or was
 // skipped, a *StepError when a step failed, and another error when the run
@@ -82,18 +109,61 @@ func Run(ctx context.Context, p *saltimbanque.Page, script *Script, options Opti
 //
 //  1. prepare checks the script, gives the names their values and covers the secrets.
 //  2. It compares the browser of the script with that of the page.
-//  3. meet prepares the page, and later each page that opens, before the next step.
-//  4. The steps run. At the end, everything that meet has started is stopped.
+//  3. The login and the mocks start. meet prepares the page, and later each page that opens, before the
+//     next step.
+//  4. The steps run, while the files of Options, such as HAR, are recorded. At the end, everything that meet has started is stopped.
 func run(ctx context.Context, root page, script *Script, options Options) (*Result, error) {
 	r := newRunner(root, script, options)
 	r.caller = ctx
 	started := time.Now()
 	err := r.prepare(ctx)
 	if err == nil {
-		err = r.steps(ctx)
+		err = r.recorded(ctx, []recording{{what: recordHAR, to: options.HAR}, {what: recordTrace, to: options.Trace}, {recordVideo, options.Video, options.VideoFormat, options.VideoWithSecrets}})
 	}
 	r.finish(ctx, time.Since(started), err)
 	return r.result, err
+}
+
+// recording is a file about the run: the name of the field of Options, and its value.
+type recording struct {
+	what        string
+	to          io.Writer
+	format      string // of a video
+	withSecrets bool
+}
+
+const (
+	recordHAR   = "HAR"
+	recordTrace = "Trace"
+	recordVideo = "Video"
+)
+
+// recorded does the steps while the files are recorded.
+func (r *runner) recorded(ctx context.Context, files []recording) error {
+	if len(files) == 0 {
+		return r.steps(ctx)
+	}
+	file := files[0]
+	if file.to == nil {
+		return r.recorded(ctx, files[1:])
+	}
+	stop, err := r.root.record(ctx, file)
+	if err != nil {
+		return r.unwritten(file, err)
+	}
+	err = r.recorded(ctx, files[1:])
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeLimit)
+	defer cancel()
+	if failed := stop(ctx); failed != nil && err == nil {
+		return r.unwritten(file, failed)
+	} else if failed != nil {
+		r.warn(&r.result.Steps[len(r.result.Steps)-1], r.unwritten(file, failed).Error())
+	}
+	return err
+}
+
+func (r *runner) unwritten(file recording, err error) error {
+	return r.clean(err, "write Options."+file.what+": "+err.Error())
 }
 
 type runner struct {
@@ -110,6 +180,7 @@ type runner struct {
 	known     []page           // open pages that were noticed
 	announced map[page]int     // pages that are opening, and the step that caused each
 	stops     []func()         // for the end of the run
+	over      chan struct{}    // closed at the end of the run
 	secrets   []secretField
 	bytes     int       // size of the pictures kept
 	saved     int       // size of the saved texts
@@ -126,6 +197,7 @@ type runner struct {
 	leftDialogs int
 	reported    int       // dialogs that already gave a warning
 	refused     []refusal // downloads that did not give a warning yet
+	notes       []note    // of mocks that did not give a warning yet
 	leftRefused int
 }
 
@@ -142,11 +214,6 @@ type refusal struct {
 	name string
 }
 
-type awaitedDialog struct {
-	answer Answer
-	opened chan struct{}
-}
-
 func newRunner(root page, script *Script, options Options) *runner {
 	if options.MaxScreenshots <= 0 {
 		options.MaxScreenshots = defaultMaxPictures
@@ -156,7 +223,7 @@ func newRunner(root page, script *Script, options Options) *runner {
 	}
 	r := &runner{
 		root: root, script: script, options: options,
-		values: map[string]Value{}, pages: map[string]page{}, announced: map[page]int{},
+		values: map[string]Value{}, pages: map[string]page{}, announced: map[page]int{}, over: make(chan struct{}),
 		result: &Result{Name: script.Name, Status: Failed, Values: map[string]Value{}, Steps: make([]StepResult, len(script.Steps))},
 	}
 	for i := range script.Steps {
@@ -168,8 +235,11 @@ func newRunner(root page, script *Script, options Options) *runner {
 
 // prepare finds every reason not to start.
 func (r *runner) prepare(ctx context.Context) error {
+	for _, secret := range r.options.Secrets {
+		r.hide(secret)
+	}
 	if err := r.script.Validate(); err != nil {
-		return err
+		return r.cleanProblems(err)
 	}
 	var problems Problems
 	add := func(path string, err error) {
@@ -212,10 +282,34 @@ func (r *runner) prepare(ctx context.Context) error {
 	if len(problems) > 0 {
 		return problems
 	}
+	if secret := r.anySecret(); r.options.Video != nil && !r.options.VideoWithSecrets && secret != "" {
+		return fmt.Errorf("%w: a video cannot cover %s: leave out Options.Video, or set Options.VideoWithSecrets when everybody who gets the video may see what the page shows of it", saltimbanque.ErrInvalid, secret)
+	}
 	if want, got := r.script.Browser, r.root.browser(); want != "" && want != got {
 		return fmt.Errorf("%w: the script asks for %s, but the page is in %s", saltimbanque.ErrUnsupported, want, got)
 	}
-	return nil
+	return r.checkClock()
+}
+
+// anySecret names a secret of the script, or returns "".
+func (r *runner) anySecret() string {
+	if slices.ContainsFunc(r.options.Secrets, func(s string) bool { return s != "" }) {
+		return "the texts of Options.Secrets"
+	}
+	for _, name := range slices.Sorted(maps.Keys(r.values)) {
+		if r.values[name].secret {
+			return "the secret {{" + name + "}}"
+		}
+	}
+	for _, s := range r.script.Steps {
+		if s.Secret {
+			return "the secret {{" + s.SaveAs + "}}"
+		}
+	}
+	if r.script.HTTPCredentials != nil {
+		return "the password of http_credentials"
+	}
+	return ""
 }
 
 func stepPath(i int) string { return fmt.Sprintf("steps[%d]", i) }
@@ -275,6 +369,16 @@ func (r *runner) checkEarly(s Step) error {
 	if err != nil {
 		return err
 	}
+	if s.Mock != nil {
+		if _, err := requestPattern(r.script.BaseURL, s.Mock.URL); err != nil {
+			return err
+		}
+	}
+	if s.Responds != nil {
+		if _, err := requestPattern(r.script.BaseURL, s.Responds.URL); err != nil {
+			return err
+		}
+	}
 	address := s.Goto
 	if s.URL != nil {
 		address = s.URL.Is
@@ -307,6 +411,14 @@ func (r *runner) fillIn(s Step) (filled Step, secret bool, err error) {
 	return filled, secret, err
 }
 
+// typesSecret reports whether the step types one of Options.Secrets, which stands in the script.
+func (r *runner) typesSecret(s *Step) bool {
+	if len(r.options.Secrets) == 0 {
+		return false
+	}
+	return s.Value != nil && r.holdsSecret(*s.Value) || s.Option != "" && r.holdsSecret(s.Option)
+}
+
 func (r *runner) steps(ctx context.Context) error {
 	if ms := r.script.TimeoutMS; ms > 0 {
 		limit := &limitError{time.Duration(ms) * time.Millisecond, "the timeout_ms of the script", true}
@@ -314,13 +426,23 @@ func (r *runner) steps(ctx context.Context) error {
 		ctx, cancel = context.WithTimeoutCause(ctx, limit.after, limit)
 		defer cancel()
 	}
+	if err := r.installClock(ctx); err != nil {
+		return err
+	}
 	r.known = r.root.siblings()
-	r.meet(r.root)
 	defer func() {
+		close(r.over)
 		for _, stop := range r.stops {
 			stop()
 		}
 	}()
+	if err := r.logIn(ctx); err != nil {
+		return err
+	}
+	if err := r.startMocks(ctx); err != nil {
+		return err
+	}
+	r.meet(r.root)
 	for i := range r.script.Steps {
 		if err := r.runStep(ctx, i); err != nil {
 			return err
@@ -340,6 +462,7 @@ func (r *runner) runStep(ctx context.Context, i int) error {
 	}
 
 	s, secret, err := r.fillIn(r.script.Steps[i])
+	secret = secret || r.typesSecret(&s)
 	res.Name, res.Target = r.short(s.Name, maxShown), r.short(s.Subject(), maxShown)
 	res.Secret = secret && s.Fill != nil
 	if s.target() != nil && r.holdsSecret(s.Subject()) {
@@ -347,6 +470,13 @@ func (r *runner) runStep(ctx context.Context, i int) error {
 	}
 	res.Status = Running
 	r.notify(*res)
+	if r.options.Trace != nil {
+		title := res.Name
+		if title == "" {
+			title = strings.TrimSpace(string(res.Verb) + " " + res.Target)
+		}
+		defer r.root.group(title)()
+	}
 
 	started := time.Now()
 	limit := limitOf(&s)
@@ -528,6 +658,10 @@ func (r *runner) finish(ctx context.Context, took time.Duration, err error) {
 	}
 
 	clean := func(s *string, limit int) { *s = r.redact.Short(ctx, *s, limit) }
+	clean(&res.Name, maxShown)
+	for i := range res.Screenshots {
+		clean(&res.Screenshots[i].Name, maxShown)
+	}
 	for i := range res.Steps {
 		s := &res.Steps[i]
 		clean(&s.Name, maxShown)

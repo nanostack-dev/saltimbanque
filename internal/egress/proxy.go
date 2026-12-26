@@ -37,13 +37,15 @@ const (
 
 // Proxy is a running proxy.
 type Proxy struct {
-	dialer    DialFunc
-	refusals  []error
-	listener  net.Listener
-	server    *http.Server
-	ctx       context.Context
-	cancel    context.CancelFunc
-	halfLimit time.Duration
+	dialer     DialFunc // through the chain, if there is one
+	chain      *Chain
+	intercepts *Interception // nil: TLS connections pass as they are
+	refusals   []error
+	listener   net.Listener
+	server     *http.Server
+	ctx        context.Context
+	cancel     context.CancelFunc
+	halfLimit  time.Duration
 
 	running   sync.WaitGroup // connections and tunnels
 	served    chan struct{}
@@ -61,12 +63,23 @@ type Proxy struct {
 // browser sees a failed connection, as it would without a proxy. Without
 // refusals, every error counts as one.
 func Start(dial DialFunc, refusals ...error) (*Proxy, error) {
+	return StartChained(dial, nil, nil, refusals...)
+}
+
+// StartChained is Start for connections that go to a second proxy. dial opens those too, so
+// nothing goes around it. intercepts can be nil too.
+func StartChained(dial DialFunc, chain *Chain, intercepts *Interception, refusals ...error) (*Proxy, error) {
+	if intercepts != nil {
+		if err := intercepts.prepare(); err != nil {
+			return nil, fmt.Errorf("start the network proxy: %w", err)
+		}
+	}
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("start the network proxy: %w", err)
 	}
 	p := &Proxy{
-		dialer: dial, refusals: refusals, listener: l, halfLimit: halfClosedLimit,
+		dialer: chain.Dialer(dial), chain: chain, intercepts: intercepts, refusals: refusals, listener: l, halfLimit: halfClosedLimit,
 		served: make(chan struct{}), conns: map[*conn]struct{}{}, failures: map[string]error{},
 	}
 	p.ctx, p.cancel = context.WithCancel(context.Background())

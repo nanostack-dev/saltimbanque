@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/chromium/cdp"
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
@@ -29,11 +30,12 @@ type session struct {
 	contexts  map[int]*World
 	net       source
 	workers   map[string]*source // by session id
-	handles   consoleHandles
+	handles   *consoleHandles
 	scripts   map[int]string // ids of the browser by number; empty until the answer comes
 	bindings  map[string]bool
 	dialog    driver.DialogID // the last one
 	wish      driver.FrameID  // asked for a document, and the browser has not started on it
+	window    int             // that shows the page; 0 without one
 	waiting   int             // answers of the set-up that are missing
 	sentAll   bool
 	committed bool // the page shows a document that can be the final one
@@ -44,12 +46,14 @@ type targetInfo struct {
 	Type             string         `json:"type"`
 	OpenerID         string         `json:"openerId"`
 	BrowserContextID string         `json:"browserContextId"`
+	URL              string         `json:"url"`
 	ParentFrameID    driver.FrameID `json:"parentFrameId"`
 }
 
 type attachedEvent struct {
 	SessionID  string     `json:"sessionId"`
 	TargetInfo targetInfo `json:"targetInfo"`
+	Waits      bool       `json:"waitingForDebugger"`
 }
 
 type detachedEvent struct {
@@ -90,7 +94,7 @@ func decode[T any](raw json.RawMessage) T {
 }
 
 func newSession(p *Page, connection *cdp.Session, targetID string) *session {
-	s := &session{page: p, cdp: connection, targetID: targetID, contexts: map[int]*World{}, workers: map[string]*source{}, net: source{cdp: connection}, scripts: map[int]string{}, bindings: map[string]bool{}}
+	s := &session{page: p, cdp: connection, targetID: targetID, contexts: map[int]*World{}, handles: &consoleHandles{session: connection}, workers: map[string]*source{}, net: source{cdp: connection}, scripts: map[int]string{}, bindings: map[string]bool{}}
 	p.sessions[targetID] = s
 	return s
 }
@@ -101,6 +105,9 @@ func (s *session) start() {
 	s.cdp.Handle(s.onEvent)
 
 	s.setUp("Page.enable", nil)
+	if s.parent == nil && s.page.film != nil {
+		s.page.startFilm()
+	}
 	s.ask("Page.getFrameTree", nil, func(raw json.RawMessage, err error) {
 		if err == nil {
 			s.onFrameTree(decode[struct {
@@ -121,25 +128,25 @@ func (s *session) start() {
 	watch := s.page.watch
 	s.setUp("Network.enable", networkParams(watch))
 	s.net.on, s.net.keeps = true, watch.Bodies > 0
-	if watch.Intercept {
-		for _, c := range intercepting(&s.net, true) {
-			s.setUp(c.method, c.args)
-		}
+	for _, c := range intercepting(&s.net, driver.Watch{}, watch) {
+		s.setUp(c.method, c.args)
 	}
 	// Must come before the target runs. Children that attach before the frame tree
 	// is known wait in s.early.
 	s.setUp("Target.setAutoAttach", autoAttach)
 	s.emulate()
-	s.sendScripts(func(method string, args any, then func(json.RawMessage)) {
+	s.sendScripts(func(method string, args any, then func(json.RawMessage, error)) {
 		s.ask(method, args, func(raw json.RawMessage, err error) {
 			if then != nil {
-				then(raw)
+				then(raw, err)
 			}
 			s.answered(err)
 		})
 	})
-	s.setUp("Runtime.runIfWaitingForDebugger", nil)
-	s.sentAll = true
+	s.beginRecordings(func() {
+		s.setUp("Runtime.runIfWaitingForDebugger", nil)
+		s.sentAll = true
+	})
 }
 
 var autoAttach = params{"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true}
@@ -208,6 +215,10 @@ func (s *session) onEvent(method string, raw json.RawMessage) {
 				p.dialog = nil
 			}
 			p.tell(driver.DialogClosed{ID: s.dialog})
+		case "Page.screencastFrame":
+			s.onFilmFrame(raw)
+		case "Page.fileChooserOpened":
+			s.onFileChooser(raw)
 		case "Input.dragIntercepted":
 			p.dragStarted(decode[struct {
 				Data json.RawMessage `json:"data"`
@@ -220,8 +231,12 @@ func (s *session) onEvent(method string, raw json.RawMessage) {
 			s.fulfillEmpty(decode[struct {
 				RequestID string `json:"requestId"`
 			}](raw).RequestID)
+		case "Fetch.authRequired":
+			p.net.onAuthRequired(s.cdp, p.watch.Logins, raw)
 		default:
 			switch {
+			case strings.HasPrefix(method, "Network.webSocket"):
+				p.net.onSocketEvent(&s.net, &p.watch, method, raw)
 			case strings.HasPrefix(method, "Network."): // a popup asks for its document early
 				p.net.onEvent(&s.net, p.watch.Requests, method, raw)
 			case s.treeKnown: // or the reply that is to come contains what events say
@@ -306,7 +321,7 @@ func (s *session) onRendererEvent(method string, raw json.RawMessage) {
 	case "Runtime.executionContextsCleared":
 		s.dropContexts()
 	case "Runtime.consoleAPICalled", "Runtime.exceptionThrown":
-		s.page.onConsoleEvent(s.cdp, &s.handles, method, raw)
+		s.page.onConsoleEvent(s.handles, "", func(id int) *World { return s.contexts[id] }, method, raw)
 	case "Runtime.bindingCalled":
 		s.onBindingCalled(raw)
 	case "Log.entryAdded":
@@ -434,8 +449,15 @@ func (s *session) onFrameNavigated(f framePayload, initial bool) {
 	p.tell(driver.Navigated{Frame: f.ID, ID: driver.NavigationID(f.LoaderID), URL: f.URL + f.URLFragment, Name: f.Name})
 	if before != f.LoaderID {
 		p.net.abandon(func(h *hop) bool { return h.frame == at && (h.loader == before || h.from.worker != nil) })
+		p.endWorkers(at)
+		// The document before took the one with it that would tell. At the start there was
+		// none, and the answer with the first one can come after its first events.
+		if at == s.root && !initial {
+			s.closeSockets()
+		}
 	}
 	if !initial && at == p.main {
+		p.documentAt = time.Now()
 		s.committed = true
 		s.checkReady()
 	}
@@ -509,7 +531,7 @@ func (s *session) onAttached(via *cdp.Session, e attachedEvent) {
 		iframe.parent, iframe.around = s, e.TargetInfo.ParentFrameID
 		iframe.start()
 	case "worker":
-		s.startWorker(child)
+		s.startWorker(child, e.TargetInfo, s.root)
 	default:
 		// The browser session owns service workers. Every other target must run on,
 		// or the page waits for it for ever.
@@ -527,43 +549,49 @@ func letGo(via, child *cdp.Session) {
 	})
 }
 
-func (s *session) startWorker(w *cdp.Session) {
-	src := &source{cdp: w, worker: s.root, on: s.page.watch.Requests, keeps: s.page.watch.Bodies > 0}
+// startWorker prepares a worker that waits for its debugger. around is the frame that it is
+// in when the browser does not tell.
+func (s *session) startWorker(w *cdp.Session, info targetInfo, around *frame) {
+	if f := s.page.frames[info.ParentFrameID]; f != nil {
+		around = f
+	}
+	script := &workerScript{id: driver.WorkerID(w.ID()), session: w, large: &s.page.browser.large, handles: &consoleHandles{session: w}, tell: s.page.tell, end: s.page.end}
+	src := &source{cdp: w, worker: around, script: script, on: workerNetwork(s.page.watch), keeps: s.page.watch.Bodies > 0}
 	s.workers[w.ID()] = src
-	handles := new(consoleHandles)
+	s.page.tell(driver.WorkerStarted{Worker: script.id, URL: info.URL})
 	w.Handle(func(method string, raw json.RawMessage) {
 		s.page.change(func() {
 			switch method {
 			case "Target.attachedToTarget":
 				if e := decode[attachedEvent](raw); e.TargetInfo.Type == "worker" {
-					s.startWorker(s.page.browser.conn.Session(e.SessionID))
+					s.startWorker(s.page.browser.conn.Session(e.SessionID), e.TargetInfo, around)
 				} else {
 					letGo(w, s.page.browser.conn.Session(e.SessionID))
 				}
 			case "Target.detachedFromTarget":
 				s.onDetached(decode[detachedEvent](raw))
 			case "Runtime.consoleAPICalled", "Runtime.exceptionThrown":
-				s.page.onConsoleEvent(w, handles, method, raw)
+				s.page.onConsoleEvent(script.handles, script.id, func(int) *World { return script.world }, method, raw)
 			default:
-				if strings.HasPrefix(method, "Network.") {
+				switch {
+				case strings.HasPrefix(method, "Network.webSocket"):
+					s.page.net.onSocketEvent(src, &s.page.watch, method, raw)
+				case strings.HasPrefix(method, "Network."):
 					s.page.net.onEvent(src, s.page.watch.Requests, method, raw)
+				default:
+					script.onEvent(method, raw)
 				}
 			}
 		})
 	})
-	w.Send("Runtime.enable", nil, nil)
+	script.listen(s.page.change)
 	if watch := s.page.watch; src.on {
 		w.Send("Network.enable", networkParams(watch), nil)
 	}
-	if s.page.watch.Intercept {
-		for _, c := range intercepting(src, true) {
-			w.Send(c.method, c.args, nil)
-		}
+	for _, c := range intercepting(src, driver.Watch{}, s.page.watch) {
+		w.Send(c.method, c.args, nil)
 	}
-	// A worker inherits the user agent but not the languages.
-	if ua := userAgentOverride(&s.page.context.settings); ua != nil {
-		w.Send("Emulation.setUserAgentOverride", ua, nil)
-	}
+	s.page.settle(src, nil)
 	w.Send("Target.setAutoAttach", autoAttach, nil)
 	w.Send("Runtime.runIfWaitingForDebugger", nil, nil)
 }
@@ -571,8 +599,7 @@ func (s *session) startWorker(w *cdp.Session) {
 func (s *session) onDetached(e detachedEvent) {
 	p := s.page
 	if w := s.workers[e.SessionID]; w != nil {
-		delete(s.workers, e.SessionID)
-		p.net.abandon(func(h *hop) bool { return h.from == w })
+		s.dropWorker(w)
 		w.cdp.Close(cdp.ErrSessionClosed)
 		return
 	}
@@ -597,6 +624,31 @@ func (s *session) onDetached(e detachedEvent) {
 	})
 }
 
+// dropWorker forgets a worker that has ended, or whose document is gone: its detach comes
+// a moment later.
+func (s *session) dropWorker(w *source) {
+	delete(s.workers, w.cdp.ID())
+	s.page.net.abandon(func(h *hop) bool { return h.from == w })
+	s.page.net.closeSockets(func(from *source) bool { return from == w })
+	w.script.gone()
+}
+
+// endWorkers ends the workers of a frame.
+func (p *Page) endWorkers(f *frame) {
+	for _, s := range p.sessions {
+		for _, w := range s.workers {
+			if w.worker == f {
+				s.dropWorker(w)
+			}
+		}
+	}
+}
+
+// closeSockets ends the WebSockets of the process and its workers.
+func (s *session) closeSockets() {
+	s.page.net.closeSockets(func(from *source) bool { return from == &s.net || s.workers[from.cdp.ID()] == from })
+}
+
 // dispose forgets a session whose target is gone.
 func (s *session) dispose() {
 	for _, other := range s.page.sessions {
@@ -605,8 +657,10 @@ func (s *session) dispose() {
 		}
 	}
 	for _, w := range s.workers {
+		s.dropWorker(w)
 		w.cdp.Close(cdp.ErrSessionClosed)
 	}
+	s.closeSockets()
 	s.dropContexts()
 	if s.page.sessions[s.targetID] == s {
 		delete(s.page.sessions, s.targetID)

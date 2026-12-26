@@ -2,8 +2,9 @@ package saltimbanque
 
 import (
 	"net/http"
-	"strings"
 	"time"
+
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
 
 // Default limits for calls whose context has no deadline.
@@ -16,83 +17,107 @@ const (
 const DefaultMaxDownload = 256 << 20
 
 type contextConfig struct {
-	width, height     int
-	baseURL           string
-	locale            string
-	timezone          string
-	userAgent         string
-	headers           map[string]string
-	colorScheme       string
-	ignoreHTTPSErrors bool
-	testIDAttribute   string
-	actionTimeout     time.Duration
-	expectTimeout     time.Duration
-	hydrationGrace    time.Duration
-	storageState      *StorageState
-	maxDownload       int64
-	acceptDownloads   bool
-	history           bool
-	keepBodies        int64
+	page                driver.Settings // of the pages when they open
+	noViewport          bool
+	device              error    // why there is no such device
+	permissions         []string // for all origins
+	blockServiceWorkers bool
+	baseURL             string
+	testIDAttribute     string
+	actionTimeout       time.Duration
+	navigationTimeout   time.Duration // 0 is actionTimeout
+	expectTimeout       time.Duration
+	hydrationGrace      time.Duration
+	storageState        *StorageState
+	maxDownload         int64
+	acceptDownloads     bool
+	history             bool
+	keepBodies          int64
+	proxy               *ProxyServer
+	credentials         []HTTPCredentials
+	certificates        []ClientCertificate
+	onlyVisible         bool
+	engines             []selectorEngine
+	video               *videoConfig // nil without videos
 }
 
 // ContextOption configures an isolated browser context, or the context that
 // NewPage creates.
-type ContextOption interface{ applyContext(*contextConfig) }
+type ContextOption interface {
+	PersistentOption
+	applyContext(*contextConfig)
+}
 
 type contextOption func(*contextConfig)
 
 func (o contextOption) applyContext(c *contextConfig) { o(c) }
 
-// Viewport sets the page size, at most 25 million pixels. The default is 1280 by 720.
-func Viewport(width, height int) ContextOption {
-	return contextOption(func(c *contextConfig) { c.width, c.height = width, height })
+func (o contextOption) applyPersistent(_ *launchConfig, c *contextConfig) { o(c) }
+
+// SharedOption works for a context and for a client of NewAPI.
+type SharedOption interface {
+	ContextOption
+	APIOption
 }
 
-// BaseURL resolves relative addresses given to Goto, WaitForURL and ToHaveURL.
-func BaseURL(url string) ContextOption {
-	return contextOption(func(c *contextConfig) { c.baseURL = url })
+type sharedOption func(*contextConfig)
+
+func (o sharedOption) applyContext(c *contextConfig) { o(c) }
+
+func (o sharedOption) applyPersistent(_ *launchConfig, c *contextConfig) { o(c) }
+func (o sharedOption) applyAPI(c *apiConfig)                             { o(&c.contextConfig) }
+
+// HTTPOption works for a context, for a client of NewAPI and for one of its requests.
+type HTTPOption interface {
+	SharedOption
+	RequestOption
+}
+
+type httpOption struct {
+	sharedOption
+	requestOption
+}
+
+// Viewport sets the page size, at most 25 million pixels. The default is 1280 by 720.
+func Viewport(width, height int) ContextOption {
+	return contextOption(func(c *contextConfig) { c.noViewport, c.page.Size = false, driver.Size{Width: width, Height: height} })
+}
+
+// BaseURL resolves relative addresses given to Goto, WaitForURL, ToHaveURL and APIContext.
+func BaseURL(url string) SharedOption {
+	return sharedOption(func(c *contextConfig) { c.baseURL = url })
 }
 
 // Locale sets navigator.language, Accept-Language and number formats.
 func Locale(tag string) ContextOption {
-	return contextOption(func(c *contextConfig) { c.locale = tag })
+	return contextOption(func(c *contextConfig) { c.page.Locale = tag })
 }
 
 // Timezone sets the time zone, for example "Europe/Paris".
 func Timezone(id string) ContextOption {
-	return contextOption(func(c *contextConfig) { c.timezone = id })
+	return contextOption(func(c *contextConfig) { c.page.Timezone = id })
 }
 
 // UserAgent replaces the user agent.
-func UserAgent(ua string) ContextOption {
-	return contextOption(func(c *contextConfig) { c.userAgent = ua })
+func UserAgent(ua string) SharedOption {
+	return sharedOption(func(c *contextConfig) { c.page.UserAgent = ua })
 }
 
 // Headers adds these headers to every request. Several values of one name go out as one,
 // with commas between them, or semicolons for Cookie.
-func Headers(h http.Header) ContextOption {
-	return contextOption(func(c *contextConfig) {
-		c.headers = map[string]string{}
-		for name, values := range h {
-			separator := ", "
-			if http.CanonicalHeaderKey(name) == "Cookie" {
-				separator = "; "
-			}
-			if len(values) > 0 {
-				c.headers[name] = strings.Join(values, separator)
-			}
-		}
-	})
-}
-
-// ColorScheme sets prefers-color-scheme: "light" (default) or "dark".
-func ColorScheme(s string) ContextOption {
-	return contextOption(func(c *contextConfig) { c.colorScheme = s })
+func Headers(h http.Header) HTTPOption {
+	return httpOption{
+		func(c *contextConfig) { c.page.Headers = joinHeaders(h) },
+		func(c *requestConfig) { c.headers = joinHeaders(h) },
+	}
 }
 
 // IgnoreHTTPSErrors accepts invalid certificates.
-func IgnoreHTTPSErrors() ContextOption {
-	return contextOption(func(c *contextConfig) { c.ignoreHTTPSErrors = true })
+func IgnoreHTTPSErrors() HTTPOption {
+	return httpOption{
+		func(c *contextConfig) { c.page.IgnoreHTTPSErrors = true },
+		func(c *requestConfig) { c.ignoreHTTPSErrors = true },
+	}
 }
 
 // TestIDAttribute changes the attribute GetByTestID reads. Default: data-testid.
@@ -101,8 +126,8 @@ func TestIDAttribute(name string) ContextOption {
 }
 
 // Timeouts replaces the default limits for actions and expectations.
-func Timeouts(action, expect time.Duration) ContextOption {
-	return contextOption(func(c *contextConfig) { c.actionTimeout, c.expectTimeout = action, expect })
+func Timeouts(action, expect time.Duration) SharedOption {
+	return sharedOption(func(c *contextConfig) { c.actionTimeout, c.expectTimeout = action, expect })
 }
 
 // HydrationGrace bounds the time an action waits for a server-rendered control
@@ -140,7 +165,13 @@ func History() ContextOption {
 	return contextOption(func(c *contextConfig) { c.history = true })
 }
 
-// WithStorageState starts the context with saved cookies and local storage.
-func WithStorageState(s *StorageState) ContextOption {
-	return contextOption(func(c *contextConfig) { c.storageState = s })
+// WithStorageState starts the context with saved cookies and storage.
+func WithStorageState(s *StorageState) SharedOption {
+	return sharedOption(func(c *contextConfig) { c.storageState = s })
+}
+
+// NavigationTimeout is the limit for Goto, Reload, GoBack, GoForward, SetContent, WaitForURL
+// and WaitForLoadState without a deadline. The default is the limit for actions of Timeouts.
+func NavigationTimeout(d time.Duration) ContextOption {
+	return contextOption(func(c *contextConfig) { c.navigationTimeout = d })
 }
