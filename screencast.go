@@ -235,7 +235,7 @@ func (c *casting) deliver() {
 }
 
 // Stop ends what Start has begun and writes the file of VideoFile. It works after the page was
-// closed too. Without Start it does nothing.
+// closed too. Without Start it does nothing. ErrVideoCut means the same as for Video.SaveAs.
 //
 // OnFrame gets no new picture after Stop. A call that has begun can still run, because Stop can be
 // called from its function.
@@ -294,5 +294,5 @@ func (c *casting) save(ctx context.Context) error {
 		return c.video.err
 	}
 	err = writeFile(c.path, func(out io.Writer) error { _, err := io.Copy(out, in); return err })
-	return errors.Join(err, in.Close(), c.video.forget(ctx))
+	return errors.Join(cmp.Or(err, in.Close()), c.video.forget(ctx)) // ErrVideoCut says that all is written
 }

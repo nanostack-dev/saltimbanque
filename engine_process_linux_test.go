@@ -52,7 +52,7 @@ func TestHelpersAreCollected(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 6 {
-		b, err := Launch(testContext(t))
+		b, err := launchTest(testContext(t))
 		if err != nil {
 			t.Fatal(err)
 		}

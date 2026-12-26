@@ -24,7 +24,7 @@ const sizes = "() => [innerWidth, innerHeight, screen.width, screen.height, devi
 func TestWindow(t *testing.T) {
 	full := needsDisplay(t)
 	s := startServer(t)
-	b, err := Launch(testContext(t), full, Headed())
+	b, err := launchTest(testContext(t), full, Headed())
 	do(t, err)
 	t.Cleanup(func() { do(t, b.Close()) })
 	open := func(opts ...ContextOption) *Page {
@@ -64,7 +64,7 @@ func TestWindow(t *testing.T) {
 // A browser with a window has the clipboard of the machine. A page can write to it, but not read it.
 func TestClipboardOfTheMachine(t *testing.T) {
 	full := needsDisplay(t)
-	b, err := Launch(testContext(t), full, Headed())
+	b, err := launchTest(testContext(t), full, Headed())
 	do(t, err)
 	t.Cleanup(func() { do(t, b.Close()) })
 	_, err = b.NewPage(testContext(t), Permissions("clipboard-read"))

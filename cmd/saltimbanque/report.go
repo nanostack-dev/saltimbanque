@@ -34,6 +34,16 @@ func printStep(w io.Writer, s steps.StepResult) {
 	}
 }
 
+// printLateWarnings writes the warnings that came after the end of their step, such as one about
+// the video. printed says how many of each step are there already.
+func printLateWarnings(w io.Writer, list []steps.StepResult, printed []int) {
+	for i, s := range list {
+		for _, warning := range s.Warnings[min(printed[i], len(s.Warnings)):] {
+			fmt.Fprintf(w, "  warning in step %d: %s\n", i+1, printable(warning))
+		}
+	}
+}
+
 func describe(s steps.StepResult) string {
 	action := strings.TrimSpace(string(s.Verb) + " " + s.Target)
 	if s.Name != "" {

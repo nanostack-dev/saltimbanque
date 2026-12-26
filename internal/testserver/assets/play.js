@@ -16,21 +16,34 @@ async input => {
     const steps = [...picture.getImageData(x, y, 1, 1).data].slice(0, 3).map(v => v < 70 ? 0 : v < 185 ? 1 : 2).join('');
     return names[steps] ?? steps;
   };
-  const colors = [];
-  let end = '', corner = '';
+  // The colors of each picture by its time, as the player tells it. A busy machine can show the
+  // picture of a seek late, and leaves some out while it plays, so do both.
+  const pictures = new Map();
+  let seen = () => {};
+  const look = (_, { mediaTime }) => {
+    picture.drawImage(video, 0, 0);
+    pictures.set(mediaTime, { middle: colorAt(width / 2, height / 2), corner: colorAt(width - 15, height - 15) });
+    seen();
+    video.requestVideoFrameCallback(look);
+  };
+  video.requestVideoFrameCallback(look);
   for (let at = 0; at < video.duration; at += 0.1) {
     // On a busy machine, the picture can come after the event that the seek is over.
-    const shown = new Promise(ok => video.requestVideoFrameCallback(ok));
+    const shown = new Promise(ok => seen = ok);
     await new Promise(ok => {
       video.onseeked = ok;
       video.currentTime = at;
     });
     await Promise.race([shown, new Promise(ok => setTimeout(ok, 500))]);
-    picture.drawImage(video, 0, 0);
-    end = colorAt(width / 2, height / 2);
-    corner = colorAt(width - 15, height - 15);
-    if (colors.at(-1) !== end)
-      colors.push(end);
   }
-  return { width, height, seconds: video.duration, colors, end, corner };
+  video.playbackRate = 4;
+  video.currentTime = 0;
+  const ended = new Promise(ok => video.onended = ok);
+  await video.play();
+  await ended;
+  await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const inOrder = [...pictures].sort(([a], [b]) => a - b).map(([, colors]) => colors);
+  const colors = inOrder.map(p => p.middle).filter((c, i, all) => c !== all[i - 1]);
+  const last = inOrder.at(-1);
+  return { width, height, seconds: video.duration, colors, end: last.middle, corner: last.corner };
 }

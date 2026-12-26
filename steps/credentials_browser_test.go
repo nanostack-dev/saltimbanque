@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 	"github.com/nanostack-dev/saltimbanque/steps"
 )
 
@@ -21,7 +22,7 @@ func TestCredentialsInAPage(t *testing.T) {
 		_, _ = io.WriteString(w, "<h1>Welcome</h1>")
 	}))
 	defer server.Close()
-	browser, err := saltimbanque.Launch(t.Context())
+	browser, err := testserver.Launch(func() (*saltimbanque.Browser, error) { return saltimbanque.Launch(t.Context()) })
 	if err != nil {
 		t.Fatal(err)
 	}

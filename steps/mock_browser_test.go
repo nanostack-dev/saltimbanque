@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 	"github.com/nanostack-dev/saltimbanque/steps"
 )
 
@@ -49,7 +50,7 @@ func serveAPI(t *testing.T) string {
 }
 
 func TestMocksInAPage(t *testing.T) {
-	browser, err := saltimbanque.Launch(t.Context())
+	browser, err := testserver.Launch(func() (*saltimbanque.Browser, error) { return saltimbanque.Launch(t.Context()) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +139,7 @@ func TestRespondsIgnoresEarlierRequests(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	browser, err := saltimbanque.Launch(t.Context())
+	browser, err := testserver.Launch(func() (*saltimbanque.Browser, error) { return saltimbanque.Launch(t.Context()) })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -655,9 +655,13 @@ type Recording interface {
 	// parts, one every few seconds.
 	Copy(ctx context.Context, to io.Writer) error
 
-	// Stop ends the video and writes the rest, when it has the last document. Without to, the
-	// rest is thrown away at once.
-	Stop(ctx context.Context, to io.Writer) error
+	// Stop ends the video and writes the rest, when it has what the page shows. The browser
+	// repeats the last picture at the end, so the file tells how old that is: when it is older than
+	// rest, nothing proves that the video has the last change of the page. rest can be longer than
+	// the video, and is less than 0 when the page has not drawn although it could.
+	//
+	// Without to, the rest of the file is thrown away at once.
+	Stop(ctx context.Context, to io.Writer) (rest time.Duration, err error)
 }
 
 // Watchable is a Page of which several can take pictures at once.

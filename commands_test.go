@@ -208,7 +208,7 @@ func commandsOfARun(t *testing.T, done func(action string, c cost)) {
 	var b *Browser
 	var p *Page
 	step("launch", func(ctx context.Context) (err error) {
-		b, err = Launch(ctx, WithChromium(ChromiumOptions{Args: []string{"--site-per-process"}}), Logger(slog.New(log)))
+		b, err = launchTest(ctx, WithChromium(ChromiumOptions{Args: []string{"--site-per-process"}}), Logger(slog.New(log)))
 		return err
 	})
 	t.Cleanup(func() { b.Close() })

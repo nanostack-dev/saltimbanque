@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
@@ -38,8 +39,8 @@ func (p *Page) Screenshot(ctx context.Context, s driver.Shot) ([]byte, error) {
 		Data []byte `json:"data"`
 	}
 	err := p.call(ctx, "Page.captureScreenshot", args, &res)
-	// A busy machine sometimes has no frame for it. The next call draws one.
-	for tries := 1; tries < 3 && hasNoFrame(err); tries++ {
+	// A busy machine sometimes has no frame for it. The next call draws one, or the one after.
+	for limit := time.Now().Add(noFrameLimit); hasNoFrame(err) && time.Now().Before(limit) && pause(ctx, 20*time.Millisecond) == nil; {
 		err = p.call(ctx, "Page.captureScreenshot", args, &res)
 	}
 	if s.BeyondWindow {
@@ -47,6 +48,9 @@ func (p *Page) Screenshot(ctx context.Context, s driver.Shot) ([]byte, error) {
 	}
 	return res.Data, err
 }
+
+// noFrameLimit is for a page that can never be drawn, such as one that is too large.
+const noFrameLimit = 2 * time.Second
 
 func hasNoFrame(err error) bool {
 	refused, ok := errors.AsType[*driver.Refused](err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,10 +27,15 @@ func testContext(t *testing.T) context.Context {
 // processOf returns the process of a browser that Launch has started.
 func processOf(b *Browser) *process { return b.host.(*process) }
 
+// launchTest is Launch for a test. See testserver.Launch.
+func launchTest(ctx context.Context, opts ...LaunchOption) (*Browser, error) {
+	return testserver.Launch(func() (*Browser, error) { return Launch(ctx, opts...) })
+}
+
 func launchBrowser(t *testing.T, opts ...LaunchOption) *Browser {
 	t.Helper()
 	testserver.Browser(t)
-	b, err := Launch(testContext(t), opts...)
+	b, err := launchTest(testContext(t), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,3 +188,15 @@ func pressCSS(t *testing.T, p *Page, css string) {
 }
 
 func startServer(t *testing.T) *testserver.Server { return testserver.Start(t) }
+
+// quickest returns the shortest time of a few runs. A slow machine makes one of them late, what is
+// wrong with the engine all of them. It stops at the first one within the limit.
+func quickest(limit time.Duration, run func()) time.Duration {
+	best := time.Duration(math.MaxInt64)
+	for tries := 0; tries < 5 && best > limit; tries++ {
+		began := time.Now()
+		run()
+		best = min(best, time.Since(began))
+	}
+	return best
+}

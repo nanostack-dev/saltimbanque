@@ -26,6 +26,9 @@ type clip struct {
 // play plays a video in a browser and says what it saw.
 func play(t *testing.T, b *Browser, path string) (c clip) {
 	t.Helper()
+	if filepath.Ext(path) == videoExt {
+		apart(t, path)
+	}
 	player := pageOf(t, b)
 	content(t, player, `<input type=file>`)
 	js, err := testserver.Asset("play.js")
@@ -35,6 +38,26 @@ func play(t *testing.T, b *Browser, path string) (c clip) {
 	do(t, input.Evaluate(testContext(t), string(js), &c))
 	do(t, player.Close())
 	return c
+}
+
+// apart checks that no two pictures are less than a millisecond apart: Chrome shows only the first
+// of them, and that until the page changes again.
+func apart(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	do(t, err)
+	f, err := os.Create(filepath.Join(t.TempDir(), "copy.mp4"))
+	do(t, err)
+	defer f.Close()
+	_, err = f.Write(data)
+	do(t, err)
+	file, err := finishVideo(f, 25)
+	do(t, err)
+	now, err := os.ReadFile(f.Name())
+	do(t, err)
+	if file.parts > 0 && string(now) != string(data) {
+		t.Error("the video has pictures that are too close to each other")
+	}
 }
 
 // paint gives the whole page a color, and returns when the page has shown it for a while.
@@ -328,7 +351,8 @@ func TestFinishVideo(t *testing.T) {
 		}
 		return box("moof", box("mfhd", "xxxx")+box("traf", box("tfhd", "x")+box("trun", run))) + box("mdat", strings.Repeat("x", 5000))
 	}
-	start, one := box("ftyp", "xx")+box("moov", strings.Repeat("x", 600)), part(40, 50)
+	start, one := box("ftyp", "xx")+box("moov", box("mvhd", "x")+box("trak", box("mdia", box("mdhd", number(0, 0, 0, 1000, 0, 0))))), part(40, 50)
+	long := box("moov", box("trak", box("mdia", box("mdhd", number(1<<24, 0, 0, 0, 0, 500, 0)))))
 	large := number(1) + "mdat" + number(0, 20) + "xxxx"
 	for name, c := range map[string]struct {
 		text, want string
@@ -343,20 +367,170 @@ func TestFinishVideo(t *testing.T) {
 		"with an index":     {start + one + one + box("mfra", "xxx"), start + one + one + box("mfra", "xxx"), 2},
 		"other bytes":       {start + one + strings.Repeat("\x00", 50), start + one, 1},
 		"a large one":       {start + large, start + large, 1},
-		"at the same time":  {start + part(0, 0, 40, 50, 0), start + part(1, 1, 38, 50, 1), 1},
-		"with little time":  {start + part(0, 0, 0, 2, 50), start + part(1, 1, 1, 1, 48), 1},
+		"at the same time":  {start + part(0, 0, 240, 50, 0), start + part(40, 40, 160, 50, 1), 1},
+		"less than a frame": {start + part(0, 0, 40, 50), start + part(13, 13, 14, 50), 1},
+		"with little time":  {start + part(0, 0, 0, 2, 50), start + part(10, 10, 10, 10, 12), 1},
+		"later":             {start + part(30, 0, 500, 1), start + part(30, 40, 460, 1), 1},
+		"short":             {start + part(3, 1, 2, 5), start + part(3, 1, 2, 5), 1},
 		"a run without end": {start + box("moof", box("traf", box("trun", number(0x100, 9, 0)[:11]))) + large, start + box("moof", box("traf", box("trun", number(0x100, 9, 0)[:11]))) + large, 1},
 	} {
 		f, err := os.CreateTemp(t.TempDir(), "")
 		do(t, err)
 		_, err = f.WriteString(c.text)
 		do(t, err)
-		parts, err := finishVideo(f)
+		file, err := finishVideo(f, 25)
 		do(t, errors.Join(err, f.Close()))
 		got, err := os.ReadFile(f.Name())
 		do(t, err)
-		if string(got) != c.want || parts != c.parts {
-			t.Errorf("%s: %d parts and %q, want %d and %q", name, parts, got, c.parts, c.want)
+		if string(got) != c.want || file.parts != c.parts {
+			t.Errorf("%s: %d parts and %q, want %d and %q", name, file.parts, got, c.parts, c.want)
+		}
+	}
+	// How long the last picture was there when the browser ended the video.
+	for text, want := range map[string]time.Duration{
+		start: 0, one: 0, // without a scale
+		start + part(40):                 0,
+		start + part(40, 50):             40 * time.Millisecond,
+		start + part(40, 50, 60):         50 * time.Millisecond,
+		start + part(0, 90, 60):          90 * time.Millisecond, // as the browser has it
+		start + part(40, 50) + part(60):  50 * time.Millisecond, // the end is in a part of its own
+		start + part(40, 50) + one[:100]: 40 * time.Millisecond,
+		long + part(40, 50):              80 * time.Millisecond,
+	} {
+		f, err := os.CreateTemp(t.TempDir(), "")
+		do(t, err)
+		_, err = f.WriteString(text)
+		do(t, err)
+		file, err := finishVideo(f, 25)
+		do(t, errors.Join(err, f.Close()))
+		if file.still != want {
+			t.Errorf("%q: got %v, want %v", text[:min(len(text), 200)], file.still, want)
+		}
+	}
+}
+
+// A page that closes right after a change has it in its video. The browser itself leaves it out in
+// 3 of 4 videos: it takes the next picture later, and throws away what is not encoded yet.
+func TestVideoHasTheLastChange(t *testing.T) {
+	b := launchBrowser(t)
+	for range 8 {
+		p := pageOf(t, b, Viewport(320, 240))
+		path := filepath.Join(t.TempDir(), "a.mp4")
+		do(t, p.Screencast().Start(testContext(t), VideoFile(path)))
+		paint(t, p, "white")
+		script[any](t, p, `() => new Promise(ok => requestAnimationFrame(() => {
+			document.body.style.background = 'blue';
+			requestAnimationFrame(() => {
+				document.body.style.background = 'red';
+				ok();
+			});
+		}))`)
+		do(t, p.Close())
+		do(t, p.Screencast().Stop(testContext(t)))
+		if got := play(t, b, path); got.Colors[len(got.Colors)-1] != "red" {
+			t.Errorf("it shows %v, want red at the end", got.Colors)
+		}
+	}
+}
+
+// A page that draws nothing any more holds its end up for a moment only, and its video has what
+// was on the screen.
+func TestVideoOfABusyPage(t *testing.T) {
+	t.Parallel()
+	b := launchBrowser(t)
+	for name, js := range map[string]string{
+		"computes": `() => { setTimeout(() => { for (;;); }, 100) }`,
+		"asks":     `() => { setTimeout(() => alert('hi'), 100) }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := pageOf(t, b, RecordVideo())
+			p.OnDialog(func(*Dialog) error { <-t.Context().Done(); return nil }) // nobody answers
+			content(t, p, `<body style="background:red">`)
+			paint(t, p, "red")
+			script[any](t, p, js)
+			time.Sleep(200 * time.Millisecond)
+			do(t, p.Close())
+			if got := play(t, b, saved(t, p.Video())); got.Colors[len(got.Colors)-1] != "red" {
+				t.Errorf("it shows %v, want red at the end", got.Colors)
+			}
+		})
+	}
+}
+
+// fakeRecording is a video whose browser has ended it in this way.
+type fakeRecording struct {
+	file string
+	rest time.Duration
+	err  error
+}
+
+func (f fakeRecording) Copy(context.Context, io.Writer) error { return nil }
+
+func (f fakeRecording) Stop(_ context.Context, to io.Writer) (time.Duration, error) {
+	_, err := io.WriteString(to, f.file)
+	return f.rest, errors.Join(f.err, err)
+}
+
+// Nobody gets a video that may lack its end without a word, and everybody gets the video.
+func TestVideoWithoutProofOfItsEnd(t *testing.T) {
+	t.Parallel()
+	b := launchBrowser(t)
+	film := func(from fakeRecording) *Video {
+		p := pageOf(t, b)
+		p.browser.mu.Lock()
+		v := &Video{page: p, cfg: newVideoConfig(nil), path: filepath.Join(t.TempDir(), "own.mp4"), stopping: make(chan struct{}), over: make(chan struct{}), turn: newTurn()}
+		p.browser.mu.Unlock()
+		v.end()
+		v.record(from)
+		return v
+	}
+	for cut, want := range map[error]string{ // nothing was written
+		driver.ErrClosed:         "the page was gone before",
+		context.DeadlineExceeded: "within 10s",
+	} {
+		errorHas(t, film(fakeRecording{err: cut}).SaveAs(testContext(t), filepath.Join(t.TempDir(), "a.mp4")), "save the video: ", want)
+	}
+	first := pageOf(t, b, RecordVideo())
+	paint(t, first, "red")
+	do(t, first.Close())
+	whole, err := os.ReadFile(saved(t, first.Video()))
+	do(t, err)
+	// ErrVideoCut means that the video is saved, so an error of the disk comes alone.
+	file := filepath.Join(t.TempDir(), "file")
+	do(t, os.WriteFile(file, nil, 0o600))
+	cast := &casting{video: film(fakeRecording{file: string(whole), rest: -1}), path: filepath.Join(file, "a.mp4")}
+	if err := cast.save(testContext(t)); err == nil || errors.Is(err, ErrVideoCut) {
+		t.Errorf("a file that cannot be written: %v", err)
+	}
+	for name, c := range map[string]struct {
+		from fakeRecording
+		want string // empty when the end is there
+	}{
+		"proven":      {fakeRecording{rest: time.Hour}, ""},
+		"too old":     {fakeRecording{rest: time.Nanosecond}, "the browser took its last picture"},
+		"not drawn":   {fakeRecording{rest: -1}, "the page did not draw"},
+		"gone before": {fakeRecording{err: driver.ErrClosed}, ""},
+		"not in time": {fakeRecording{rest: time.Hour, err: context.DeadlineExceeded}, "the browser did not end the recording"},
+	} {
+		c.from.file = string(whole)
+		v := film(c.from)
+		path := filepath.Join(t.TempDir(), "a.mp4")
+		err := v.SaveAs(testContext(t), path)
+		if (err != nil) != (c.want != "") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if c.want != "" {
+			failsWith(t, err, ErrVideoCut)
+			errorHas(t, err, "save the video: ", c.want)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != string(whole) {
+			t.Errorf("%s: %d bytes, want %d: %v", name, len(got), len(whole), err)
+		}
+		in, err := v.Open(testContext(t))
+		do(t, err)
+		if err := in.Close(); errors.Is(err, ErrVideoCut) != (c.want != "") {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

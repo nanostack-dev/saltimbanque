@@ -4118,7 +4118,7 @@ func (s *Screencast) Start(opts ...saltimbanque.ScreencastOption) {
 }
 
 // Stop ends what Start has begun and writes the file of VideoFile. It works after the page was
-// closed too. Without Start it does nothing.
+// closed too. Without Start it does nothing. ErrVideoCut means the same as for Video.SaveAs.
 //
 // OnFrame gets no new picture after Stop. A call that has begun can still run, because Stop can be
 // called from its function.
@@ -4241,7 +4241,8 @@ func (v *Video) Delete() {
 //	p.Video().Export("checkout.gif", saltimbanque.ExportSpeed(2), saltimbanque.ExportWidth(800))
 //
 // It needs the program ffmpeg, in PATH or at the path in the variable SALTIMBANQUE_FFMPEG.
-// Without it the error matches exec.ErrNotFound. One conversion runs at a time.
+// Without it the error matches exec.ErrNotFound. One conversion runs at a time. ErrVideoCut means
+// the same as for SaveAs.
 func (v *Video) Export(path string, opts ...saltimbanque.ExportOption) {
 	v.s.Helper()
 	ctx, cancel := v.s.call()
@@ -4256,7 +4257,8 @@ func (v *Video) Ext() string {
 	return v0
 }
 
-// Open waits until the page is closed and opens the video.
+// Open waits until the page is closed and opens the video. The Close of what it returns says when
+// the end can be missing, as SaveAs does.
 func (v *Video) Open() io.ReadCloser {
 	v.s.Helper()
 	ctx, cancel := v.s.call()
@@ -4270,7 +4272,9 @@ func (v *Video) Open() io.ReadCloser {
 // missing. The path must have the extension of Ext. It works until the browser is closed.
 //
 // The video is there whatever has happened to the page. After a crash of the browser, or when the
-// page has closed itself, its last seconds are missing.
+// page has closed itself, its last seconds are missing. When nothing proves that the video shows
+// the last change of a page that you have closed, which takes a very busy machine, SaveAs saves it
+// and returns an error that matches ErrVideoCut.
 func (v *Video) SaveAs(path string) {
 	v.s.Helper()
 	ctx, cancel := v.s.call()

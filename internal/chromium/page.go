@@ -49,7 +49,7 @@ type Page struct {
 	gone       bool         // closed or crashed
 	discarded  bool
 	recordings []*recording // to begin before the page runs
-	documentAt time.Time    // when the last document came, see pictureDelay
+	documentAt time.Time    // when the last document came, see documentDelay
 
 	events []driver.Event  // that this change has caused
 	ended  []chan struct{} // to close when the engine knows them

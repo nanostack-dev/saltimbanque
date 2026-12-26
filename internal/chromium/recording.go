@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/chromium/cdp"
@@ -74,7 +75,7 @@ func (r *recording) start(limit time.Time) {
 	r.session.Send("Page.startScreenRecording", params{
 		"maxWidth": r.video.Size.Width, "maxHeight": r.video.Size.Height, "frameRate": r.video.Rate,
 	}, func(raw json.RawMessage, err error) {
-		if err != nil && strings.Contains(err.Error(), "Not attached to an active page") && time.Now().Before(limit) {
+		if isCommitting(err) && time.Now().Before(limit) {
 			time.AfterFunc(20*time.Millisecond, func() { r.start(limit) })
 			return
 		}
@@ -108,43 +109,111 @@ func (r *recording) Copy(ctx context.Context, to io.Writer) error {
 }
 
 // Stop is a part of driver.Recording.
-func (r *recording) Stop(ctx context.Context, to io.Writer) error {
+func (r *recording) Stop(ctx context.Context, to io.Writer) (rest time.Duration, err error) {
 	if err := r.ready(ctx); err != nil {
-		return err
+		return 0, err
 	}
+	var shown time.Time
 	if to == nil {
 		to = io.Discard
-	} else if err := r.awaitPicture(ctx, to); err != nil {
-		return err
+	} else if shown, err = r.awaitPicture(ctx, to); err != nil {
+		return 0, err
+	}
+	rest = -1
+	if !shown.IsZero() {
+		rest = time.Since(shown)
 	}
 	if err := r.session.Call(ctx, "Page.stopScreenRecording", nil, nil); err != nil {
-		return translate(err)
+		return 0, translate(err)
 	}
 	if err := r.Copy(ctx, to); err != nil {
-		return err
+		return 0, err
 	}
 	r.session.Send("IO.close", params{"handle": r.stream}, nil)
 	r.root.Send("Target.detachFromTarget", params{"sessionId": r.session.ID()}, nil)
-	return nil
+	return rest, nil
 }
 
-// pictureDelay is how long the browser can take until a video shows a new document. It looks
-// again after a second when it does not find at once where the page is drawn, which is so for one
-// of ten documents on a busy machine.
-const pictureDelay = 1200 * time.Millisecond
+// The recorder of the browser takes a picture when the page draws, but at most one in each period
+// of the frame rate, and the end of the recording throws away what is on its way to the encoder.
+// So the last change of a page that ends right after it was in 1 of 4 videos. Nothing tells what
+// the encoder has. These times bound how long the end waits:
+const (
+	// The recorder looks again after a second when it does not find at once where a new document
+	// is drawn, which is so for one of ten documents on a busy machine.
+	documentDelay = 1200 * time.Millisecond
+	// A page draws nothing while its script computes or a dialog is open. Then the recorder still
+	// takes what is on the screen, once in a second, and has it after two.
+	drawLimit = 2500 * time.Millisecond
+)
 
-// awaitPicture copies what is there, and waits until the last document is in the video.
-func (r *recording) awaitPicture(ctx context.Context, to io.Writer) error {
+// aTask is over when the page has done a task. The clock of a test does not stop it, as a timer.
+const aTask = `new Promise(done => { const c = new MessageChannel(); c.port1.onmessage = () => done(0); c.port2.postMessage(0) })`
+
+// awaitPicture copies what is there, and waits until the video has what the page shows. A picture
+// that the encoder got after shown has it. shown is zero when nothing tells what the page shows.
+func (r *recording) awaitPicture(ctx context.Context, to io.Writer) (shown time.Time, err error) {
 	if err := r.Copy(ctx, to); err != nil {
-		return err // the page is gone
+		return shown, err // the page is gone
 	}
 	r.page.mu.Lock()
-	rest := pictureDelay - time.Since(r.page.documentAt)
+	rest := documentDelay - time.Since(r.page.documentAt)
 	r.page.mu.Unlock()
-	if rest <= 0 {
-		return nil
+	if err := pause(ctx, rest); err != nil {
+		return shown, err
 	}
-	timer := time.NewTimer(rest)
+	// The first drawing has the last change of the page. The recorder can leave it out when it
+	// has just taken another one, but not the second. That is with the encoder when the third
+	// one is over, which takes the same way.
+	limited, cancel := context.WithTimeout(ctx, drawLimit)
+	defer cancel()
+	began := time.Now()
+	var runs atomic.Bool // the page does its tasks. A script of ours runs even within one that never ends
+	r.session.Send("Runtime.evaluate", params{"expression": aTask, "awaitPromise": true}, func(_ json.RawMessage, err error) { runs.Store(err == nil) })
+	for i := range 3 {
+		if i == 1 {
+			err = pause(limited, time.Second/time.Duration(r.video.Rate)+time.Millisecond)
+		}
+		if err == nil {
+			err = r.draw(limited)
+		}
+		switch {
+		case ctx.Err() != nil:
+			return shown, ctx.Err()
+		case err != nil && i == 0 && !runs.Load(): // it can draw nothing new, so what was on the screen has to do
+			return began, nil
+		case err != nil:
+			return shown, nil
+		case i == 0:
+			shown = time.Now()
+		}
+	}
+	return shown, nil
+}
+
+// draw makes the page draw all of its window, and returns when that is on the screen. The picture
+// is not needed: in this session no size is emulated, so the page does not notice.
+func (r *recording) draw(ctx context.Context) error {
+	for {
+		err := r.session.Call(ctx, "Page.captureScreenshot", params{"format": "jpeg", "quality": 0, "optimizeForSpeed": true}, nil)
+		if err = translate(err); !hasNoFrame(err) && !isCommitting(err) {
+			return err
+		}
+		if err := pause(ctx, 20*time.Millisecond); err != nil {
+			return err
+		}
+	}
+}
+
+func isCommitting(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "Not attached to an active page")
+}
+
+func pause(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
 	case <-timer.C:

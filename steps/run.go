@@ -73,7 +73,8 @@ type Options struct {
 	// secrets are covered. Every step takes longer with it.
 	Trace io.Writer
 	// Video gets a video of the page that the run starts with: an mp4 file with AV1, which
-	// Chrome, Edge and Firefox play. Pages that open later are not in it.
+	// Chrome, Edge and Firefox play. Pages that open later are not in it. When its end can be
+	// missing, see saltimbanque.ErrVideoCut, the last step has a warning.
 	Video io.Writer
 	// VideoFormat is mp4, the default, webm or gif. The last two need the program ffmpeg, in PATH or
 	// at the path in the variable SALTIMBANQUE_FFMPEG.
@@ -154,10 +155,15 @@ func (r *runner) recorded(ctx context.Context, files []recording) error {
 	err = r.recorded(ctx, files[1:])
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeLimit)
 	defer cancel()
-	if failed := stop(ctx); failed != nil && err == nil {
+	failed, last := stop(ctx), &r.result.Steps[len(r.result.Steps)-1]
+	switch {
+	case failed == nil:
+	case errors.Is(failed, saltimbanque.ErrVideoCut): // the file is there, and the steps did their work
+		r.warn(last, failed.Error())
+	case err == nil:
 		return r.unwritten(file, failed)
-	} else if failed != nil {
-		r.warn(&r.result.Steps[len(r.result.Steps)-1], r.unwritten(file, failed).Error())
+	default:
+		r.warn(last, r.unwritten(file, failed).Error())
 	}
 	return err
 }

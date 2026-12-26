@@ -20,11 +20,16 @@ jobs:
       - run: go run ./cmd/saltimbanque install --headed
       - name: Start a display, and get ffmpeg for the tests that convert videos
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg xvfb
+          # A mirror of the packages sometimes does not answer.
+          for try in 1 2 3; do
+            sudo timeout 3m sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg xvfb' && break
+            [[ $try != 3 ]]
+          done
           Xvfb :99 -screen 0 1600x1200x24 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
-      - run: go test -race -p 2 -timeout 30m ./...
+      # The conformance cases have the machine for themselves, as in ci.yml.
+      - run: go test -race -timeout 30m ./conformance
+      - run: go test -race -p 2 -timeout 30m $(go list ./... | grep -vx "$(go list .)/conformance")
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
