@@ -21,6 +21,9 @@ var (
 	ErrInvalid     = errors.New("invalid argument")
 	ErrBlocked     = errors.New("address is not allowed")
 	ErrUnsupported = errors.New("not supported by the browser")
+
+	// ErrVideoCut comes with a video that is saved all the same.
+	ErrVideoCut = errors.New("the video is saved, but the last change of the page can be missing in it")
 )
 
 // Error says what failed, on which target and why. It never holds a value typed

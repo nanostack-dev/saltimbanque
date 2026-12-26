@@ -58,7 +58,7 @@ func (e *cleanError) Unwrap() []error { return e.causes }
 var kinds = []error{
 	saltimbanque.ErrNotFound, saltimbanque.ErrAmbiguous, saltimbanque.ErrNotReady, saltimbanque.ErrCovered, saltimbanque.ErrNavigation,
 	saltimbanque.ErrExpectation, saltimbanque.ErrNotApplied, saltimbanque.ErrClosed, saltimbanque.ErrCrashed, saltimbanque.ErrInvalid,
-	saltimbanque.ErrBlocked, saltimbanque.ErrUnsupported, context.DeadlineExceeded, context.Canceled,
+	saltimbanque.ErrBlocked, saltimbanque.ErrUnsupported, saltimbanque.ErrVideoCut, context.DeadlineExceeded, context.Canceled,
 }
 
 // clean gives err a new text and drops everything that may hold a secret.

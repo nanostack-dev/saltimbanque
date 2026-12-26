@@ -192,9 +192,10 @@
   let ended = null;
 
   // Calls step until it is done or the budget of the call is used. The first look
-  // always runs. step returns {done, result, until, pause, blocked}: until extends the
+  // always runs. step returns {done, result, until, pause, blocked, isOpen}: until extends the
   // budget, pause sets the time to the next look, and blocked says that something in
-  // the page must change first, which ends a call that yields.
+  // the page must change first, which ends a call that yields. After isOpen comes another look,
+  // whatever time is left: its result is not whole.
   async function poll(args, step) {
     const state = { call: args.call, stopped: false, result: null };
     polls.set(args.call, state);
@@ -215,7 +216,7 @@
       state.result = look.result;
       if (look.done || state.stopped || yields && look.blocked)
         return look.result;
-      const left = Math.max(deadline, look.until || 0) - now();
+      const left = Math.max(deadline, look.until || 0, look.isOpen ? now() + 100 : 0) - now();
       if (left <= 0)
         return look.result;
       const pause = look.pause === undefined ? Math.max(1, pauseAfter(now() - began)) : look.pause;
@@ -288,6 +289,7 @@
       this.due = -Infinity;
       this.isFresh = false;
       this.ambiguousSince = null;
+      this.isPageAsked = false;
       const found = query.found && heldElement(query.found);
       if (found) {
         this.elements = [found];
@@ -302,8 +304,10 @@
       this.due = now() + pauseAfter(now() - began);
       if (!this.query.strict || this.elements.length < 2)
         this.ambiguousSince = null;
-      else if (this.ambiguousSince === null)
+      else if (this.ambiguousSince === null) {
         this.ambiguousSince = now();
+        this.isPageAsked = false;
+      }
     }
 
     // Returns {el} or a look for poll that says why there is no element yet.
@@ -321,10 +325,15 @@
         return { result: { status: 'missing', reason: 'no element matches', count }, pause: 16, blocked: true };
       if (this.ambiguousSince === null)
         return { el: this.elements[0] };
-      const until = this.ambiguousSince + this.query.ambiguityMs;
       const result = { status: 'ambiguous', reason: `${count} elements match`, count };
-      if (now() < until)
-        return { result, until, pause: 16 };
+      if (now() < this.ambiguousSince + this.query.ambiguityMs)
+        return { result, pause: 16, isOpen: true };
+      // A machine that draws slowly may have run no timer of the page in all that time, and one of them
+      // may take the old element away. The pause is a timer too, and comes after those.
+      if (this.query.ambiguityMs && !this.isPageAsked) {
+        this.isPageAsked = true;
+        return { result, pause: 17, isOpen: true };
+      }
       return done({ ...result, matches: candidates(this.elements) });
     }
   }
@@ -334,7 +343,7 @@
     const lookup = new Lookup(args);
     return poll(args, () => {
       const found = lookup.next(true);
-      return found.el ? act(found.el, lookup) : { ...found, pause: undefined };
+      return found.el ? act(found.el, lookup) : { ...found, pause: found.pause > 16 ? found.pause : undefined }; // 16 is a frame
     });
   }
 

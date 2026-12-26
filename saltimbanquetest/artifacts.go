@@ -126,7 +126,10 @@ func (s *scope) saveVideos() {
 			err = v.SaveAs(ctx, path)
 			cancel()
 		}
-		if err != nil {
+		switch {
+		case errors.Is(err, saltimbanque.ErrVideoCut):
+			s.Log(err)
+		case err != nil:
 			_ = os.Remove(path) // it is empty
 			s.Log(fmt.Sprintf("no video: %v", err))
 			continue

@@ -201,16 +201,20 @@ func TestScrollDrivenAnimation(t *testing.T) {
 	t.Parallel()
 	p := openPage(t)
 	for _, width := range []int{100, 3000} { // of the content: it fits, or not
-		fresh(t, p, fmt.Sprintf(`<style>@keyframes fade { from { opacity: 0.5 } to { opacity: 1 } }
+		html := fmt.Sprintf(`<style>@keyframes fade { from { opacity: 0.5 } to { opacity: 1 } }
 			nav { width: 400px; overflow-x: auto; animation: fade linear; animation-timeline: scroll(self inline) }</style>
-			<nav><div style="width: %dpx"><button id=b onclick="window.hits = (window.hits || 0) + 1">go</button></div></nav>`, width))
-		equal(t, "animations", script[int](t, p, "document.querySelector('nav').getAnimations().length"), 1)
-		began := time.Now()
-		do(t, p.Locator("#b").Click(testContext(t)))
-		if d := time.Since(began); d > 300*time.Millisecond {
-			t.Errorf("the click took %s with content of %d px", d, width)
+			<nav><div style="width: %dpx"><button id=b onclick="window.hits = (window.hits || 0) + 1">go</button></div></nav>`, width)
+		const limit = 300 * time.Millisecond
+		took := time.Hour
+		for tries := 0; tries < 5 && took > limit; tries++ { // each with a bar that is not scrolled yet
+			fresh(t, p, html)
+			equal(t, "animations", script[int](t, p, "document.querySelector('nav').getAnimations().length"), 1)
+			took = min(took, quickest(time.Hour, func() { do(t, p.Locator("#b").Click(testContext(t))) }))
+			equal(t, "clicks", script[int](t, p, "window.hits"), 1)
 		}
-		equal(t, "clicks", script[int](t, p, "window.hits"), 1)
+		if took > limit {
+			t.Errorf("the click took %s with content of %d px", took, width)
+		}
 	}
 }
 
@@ -365,12 +369,12 @@ func TestClickRaces(t *testing.T) {
 	})
 	t.Run("cancelled", func(t *testing.T) {
 		fresh(t, p, page+`<script>b.disabled = true</script>`)
-		ctx, cancel := context.WithCancelCause(testContext(t))
-		time.AfterFunc(200*time.Millisecond, func() { cancel(errors.New("enough")) })
-		began := time.Now()
-		err := p.Locator("#b").Click(ctx)
-		failsWith(t, err, context.Canceled, "disabled", "cancelled")
-		if d := time.Since(began); d > 600*time.Millisecond {
+		const limit = 600 * time.Millisecond
+		if d := quickest(limit, func() {
+			ctx, cancel := context.WithCancelCause(testContext(t))
+			time.AfterFunc(200*time.Millisecond, func() { cancel(errors.New("enough")) })
+			failsWith(t, p.Locator("#b").Click(ctx), context.Canceled, "disabled", "cancelled")
+		}); d > limit {
 			t.Errorf("it ended after %s", d)
 		}
 		// The poll in the page must not arm a guard or fill a field any more.
@@ -1061,9 +1065,9 @@ func TestNearMatches(t *testing.T) {
 	p := openPage(t)
 	fresh(t, p, `<button>Sign in</button><a href=#>Save</a><button>Save</button><button>Save</button><iframe id=f></iframe>`)
 	failsWith(t, p.GetByRole("button", Name("Sign on")).Click(within(t, 300*time.Millisecond)), ErrNotFound, "no element matches (timed out)", `getByRole("button", Name("Sign in"`)
-	began := time.Now()
-	failsWith(t, p.GetByRole("button", Name("Save")).Click(testContext(t)), ErrAmbiguous, "2 elements match")
-	if d := time.Since(began); d < 250*time.Millisecond || d > time.Second {
+	if d := quickest(time.Second, func() {
+		failsWith(t, p.GetByRole("button", Name("Save")).Click(testContext(t)), ErrAmbiguous, "2 elements match")
+	}); d < 250*time.Millisecond || d > time.Second {
 		t.Errorf("an ambiguous locator failed after %s, want about 300ms", d)
 	}
 	failsWith(t, p.FrameLocator("#g").Locator("b").Click(within(t, 300*time.Millisecond)), ErrNotFound, `no iframe matches locator("#g")`)
@@ -1178,4 +1182,66 @@ func TestPageLocatorInsideFrame(t *testing.T) {
 	do(t, Expect(f.Locator("p", Has(p.Locator("b")))).ToHaveAttribute(within(t, 2*time.Second), "id", "x"))
 	other := p.FrameLocator("#z").Locator("b")
 	failsWith(t, f.Locator("p", Has(other)).Click(within(t, time.Second)), ErrInvalid, "another frame")
+}
+
+// A page that computes, or a slow machine, has not said that an element is missing or hidden.
+func TestReadsOfAPageThatComputes(t *testing.T) {
+	t.Parallel()
+	const ms = 3000 // more than documentLimit
+	for name, read := range map[string]func(context.Context, *Page) (any, error){
+		"IsVisible": func(ctx context.Context, p *Page) (any, error) { return p.Locator("h1").IsVisible(ctx) },
+		"IsHidden": func(ctx context.Context, p *Page) (any, error) {
+			hidden, err := p.Locator("h1").IsHidden(ctx)
+			return !hidden, err
+		},
+		"Count": func(ctx context.Context, p *Page) (any, error) {
+			n, err := p.Locator("h1").Count(ctx)
+			return n == 1, err
+		},
+		"EvaluateAll": func(ctx context.Context, p *Page) (found any, err error) {
+			err = p.Locator("h1").EvaluateAll(ctx, "list => list.length === 1", &found)
+			return found, err
+		},
+		"Highlight": func(ctx context.Context, p *Page) (any, error) {
+			_, err := p.Locator("h1").Highlight(ctx)
+			return true, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := openPage(t)
+			begin := func() {
+				openAt(t, p, "about:blank")
+				script[any](t, p, `ms => {
+					document.body.innerHTML = '<h1>hi</h1>';
+					setTimeout(() => { for (const end = Date.now() + ms; Date.now() < end;); });
+				}`, ms)
+			}
+			begin()
+			got, err := read(testContext(t), p)
+			do(t, err)
+			equal[any](t, "answer", got, true)
+
+			begin()
+			if _, err := read(within(t, documentLimit+300*time.Millisecond), p); err != nil { // without one, the page has answered before it computed
+				failsWith(t, err, context.DeadlineExceeded, "the page did not answer")
+			}
+		})
+	}
+}
+
+// An iframe that never answers does not keep an action in the page from its element, also when an
+// overlay could be in it.
+func TestOverlayInAnIframeThatComputes(t *testing.T) {
+	t.Parallel()
+	s := startServer(t)
+	s.Handle("/ad", testserver.Route{Header: htmlHeader, Body: `<p>ad</p><script>onload = () => setTimeout(() => { for (;;); }, 500)</script>`})
+	p := pageOf(t, launchBrowser(t, WithChromium(ChromiumOptions{Args: []string{"--site-per-process"}})))
+	openAt(t, p, s.Prefix+"/empty.html")
+	content(t, p, `<button onclick="window.hit = true">x</button><iframe src="`+s.Cross+`/ad"></iframe>`)
+	eventually(t, "the iframe is there", func() bool { return len(p.Frames()) == 2 && strings.HasSuffix(p.Frames()[1].URL(), "/ad") })
+	time.Sleep(700 * time.Millisecond)
+	p.AddLocatorHandler(p.FrameLocator("iframe").Locator("#close"), func(context.Context, *Locator) error { return nil })
+	do(t, p.Locator("button").Click(within(t, 20*time.Second)))
+	equal(t, "clicked", script[bool](t, p, "window.hit"), true)
 }

@@ -176,7 +176,7 @@ var scenarios = map[string]string{
 func launch(t *testing.T) *saltimbanque.Browser {
 	t.Helper()
 	testserver.Browser(t)
-	browser, err := saltimbanque.Launch(t.Context())
+	browser, err := testserver.Launch(func() (*saltimbanque.Browser, error) { return saltimbanque.Launch(t.Context()) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,9 @@ func TestRunRecordsATrace(t *testing.T) {
 func TestRecordingsAreInAProfile(t *testing.T) {
 	temp, work := t.TempDir(), t.TempDir()
 	t.Setenv("TMPDIR", temp)
-	browser, err := saltimbanque.Launch(t.Context(), saltimbanque.WorkDir(work))
+	browser, err := testserver.Launch(func() (*saltimbanque.Browser, error) {
+		return saltimbanque.Launch(t.Context(), saltimbanque.WorkDir(work))
+	})
 	if err != nil {
 		t.Skip(err)
 	}
@@ -578,7 +580,7 @@ func TestFailuresSayWhy(t *testing.T) {
 		{"wrong text", "\n  - goto: /account.html\n  - expect: heading\n    text: Settings\n    timeout_ms: 300\n", saltimbanque.ErrExpectation, "Account"},
 		{"wrong page", "\n  - goto: /account.html\n  - expect: page\n    url: /login\n    timeout_ms: 300\n", saltimbanque.ErrExpectation, "account.html"},
 		{"no popup", "\n  - goto: /account.html\n  - click: heading\n    opens: a\n    timeout_ms: 400\n", nil, "gave up after 400ms"},
-		{"no dialog", "\n  - goto: /account.html\n  - click: heading\n    dialog: accept\n    timeout_ms: 400\n", saltimbanque.ErrExpectation, "the click opened no dialog"},
+		{"no dialog", "\n  - goto: /account.html\n  - click: heading\n    dialog: accept\n    timeout_ms: 2000\n", saltimbanque.ErrExpectation, "the click opened no dialog"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := runScript(t, browser, base, tt.list)

@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/nanostack-dev/saltimbanque/internal/testserver"
+	"github.com/nanostack-dev/saltimbanque/steps"
 )
 
 type outcome struct {
@@ -273,6 +274,15 @@ func TestRunFilms(t *testing.T) {
 	got = command(t, nil, "", "run", write(t, tiny+"  - click: button \"Buy\"\n    timeout_ms: 300\n"), "--input", "url="+url, "--video", path, "--json")
 	if got.code != exitFailed || !strings.Contains(got.out, `"video": "`) {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A warning that comes after the end of its step is not lost, and none comes twice.
+func TestLateWarnings(t *testing.T) {
+	var out strings.Builder
+	printLateWarnings(&out, []steps.StepResult{{}, {Warnings: []string{"early", "the end\x1b can be missing"}}}, []int{0, 1})
+	if got := out.String(); got != "  warning in step 2: the end  can be missing\n" {
+		t.Errorf("%q", got)
 	}
 }
 

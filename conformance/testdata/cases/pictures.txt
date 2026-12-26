@@ -164,7 +164,9 @@ picture full size=500x1000
 
 === IMG-14 P1 Pictures of the whole page while it loads again
 # playwright tests/page/page-screenshot.spec.ts:550 SS-039 (Apache-2.0)
+# While the digits in the boxes load, the grid is some pixels higher. The style prevents that.
 options viewport=500x500
+init-script page () => { const s = new CSSStyleSheet(); s.replaceSync('.box { vertical-align: top }'); document.adoptedStyleSheets = [s]; }
 goto /grid.html
 start repeat 5 <<
   reload

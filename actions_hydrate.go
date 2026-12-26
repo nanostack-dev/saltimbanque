@@ -215,5 +215,6 @@ func (l *Locator) handles(ctx context.Context) ([]*handle, error) {
 }
 
 // noFrame reports whether an instant attempt failed only because an iframe on the
-// way is not there, or has no document: then nothing matches.
+// way is not there, or has no document: then nothing matches. A page that computes is another
+// matter: who asks it waits.
 func noFrame(err error) bool { return errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotReady) }

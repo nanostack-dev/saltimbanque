@@ -231,7 +231,7 @@ func TestCredentialsErrors(t *testing.T) {
 // The full browser shows an error of its own for a login that waits, and not what the server says.
 func TestCredentialsThatAreRefusedInTheFullBrowser(t *testing.T) {
 	t.Parallel()
-	b, err := Launch(testContext(t), Executable(testserver.FullBrowser(t)))
+	b, err := launchTest(testContext(t), Executable(testserver.FullBrowser(t)))
 	do(t, err)
 	t.Cleanup(func() { do(t, b.Close()) })
 	s := startServer(t)

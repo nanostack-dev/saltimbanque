@@ -15,9 +15,11 @@ import (
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
 
+const draw = "Page.captureScreenshot"
+
 // answeringBrowser returns a page of a browser that is only an echo: each command gets the
 // answer true, and no event ever comes. It refuses each command of notYet once, as while a
-// document commits.
+// document commits, or a busy machine has no frame for a picture.
 func answeringBrowser(t *testing.T, notYet ...string) *Page {
 	t.Helper()
 	messages, theirs := io.Pipe()
@@ -40,10 +42,14 @@ func answeringBrowser(t *testing.T, notYet ...string) *Page {
 			}
 			if i := slices.Index(notYet, c.Method); i >= 0 {
 				notYet = slices.Delete(notYet, i, i+1)
-				fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"error":{"code":-32000,"message":"Not attached to an active page"}}`+"\x00", c.ID, c.SessionID)
+				why := "Not attached to an active page"
+				if c.Method == draw {
+					why = "Unable to capture screenshot"
+				}
+				fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"error":{"code":-32000,"message":%q}}`+"\x00", c.ID, c.SessionID, why)
 				continue
 			}
-			fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"result":{"result":{"type":"boolean","value":true}}}`+"\x00", c.ID, c.SessionID)
+			fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"result":{"eof":true,"result":{"type":"boolean","value":true}}}`+"\x00", c.ID, c.SessionID)
 		}
 	}()
 	conn := cdp.NewConn(messages, ours, nil)
@@ -111,6 +117,36 @@ func TestVideoBeginsWhileADocumentCommits(t *testing.T) {
 	r := p.recordings[0]
 	r.begin(p, func() {})
 	if err := r.ready(ctx); err != nil {
+		t.Error(err)
+	}
+}
+
+// A page whose scripts run but that never draws does not tell what it shows, so nothing proves that
+// its video has the last change.
+func TestVideoOfAPageThatDoesNotDraw(t *testing.T) {
+	for name, c := range map[string]struct {
+		refused int // drawings
+		proven  bool
+	}{"draws later": {2, true}, "never": {10000, false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := answeringBrowser(t, slices.Repeat([]string{draw}, c.refused)...)
+			r := &recording{root: p.browser.root, page: p, video: driver.Video{Rate: 25}, begun: make(chan struct{})}
+			r.begin(p, func() {})
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			rest, err := r.Stop(ctx, io.Discard)
+			if err != nil || (rest >= 0) != c.proven {
+				t.Errorf("rest %v, %v", rest, err)
+			}
+		})
+	}
+}
+
+// A busy machine had no frame three times in a row.
+func TestScreenshotWithoutAFrame(t *testing.T) {
+	p := answeringBrowser(t, slices.Repeat([]string{draw}, 10)...)
+	if _, err := p.Screenshot(t.Context(), driver.Shot{}); err != nil {
 		t.Error(err)
 	}
 }

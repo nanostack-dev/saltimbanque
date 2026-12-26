@@ -128,7 +128,7 @@ func (s *spot) findOverlays(ctx context.Context, passed *overlay) error {
 	s.overlays = &overlays{list: here, elsewhere: len(elsewhere) > 0}
 	for _, o := range elsewhere {
 		visible := false
-		err := attempts{op: "look for an overlay", locator: o.locator, instant: true}.run(ctx, func(ctx context.Context, s *spot) error {
+		err := attempts{op: "look for an overlay", locator: o.locator, instant: true, skipBusy: true}.run(ctx, func(ctx context.Context, s *spot) error {
 			if !s.visible {
 				return nil
 			}

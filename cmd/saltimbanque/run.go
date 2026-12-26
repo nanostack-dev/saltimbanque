@@ -84,7 +84,7 @@ func (a *app) runScript(ctx context.Context, args []string) int {
 }
 
 // browse runs the script in a new browser. Without a result, no step ran.
-func (a *app) browse(ctx context.Context, script *steps.Script, o *runOptions, store *store) (*steps.Result, error) {
+func (a *app) browse(ctx context.Context, script *steps.Script, o *runOptions, store *store) (result *steps.Result, err error) {
 	launch := script.LaunchOptions()
 	if o.browser != "" {
 		launch = append(launch, saltimbanque.Use(saltimbanque.BrowserName(o.browser)))
@@ -131,9 +131,18 @@ func (a *app) browse(ctx context.Context, script *steps.Script, o *runOptions, s
 	}
 	if !o.json {
 		fmt.Fprintln(a.out, printable(title(script, o.path)))
-		options.OnStep = func(s steps.StepResult) { printStep(a.out, s) }
+		printed := make([]int, len(script.Steps)) // warnings of each step
+		options.OnStep = func(s steps.StepResult) {
+			printStep(a.out, s)
+			printed[s.Index] = len(s.Warnings)
+		}
+		defer func() {
+			if result != nil {
+				printLateWarnings(a.out, result.Steps, printed)
+			}
+		}()
 	}
-	result, err := steps.Run(ctx, page, script, options)
+	result, err = steps.Run(ctx, page, script, options)
 	var failed *steps.StepError
 	if err != nil && !errors.As(err, &failed) {
 		return nil, err

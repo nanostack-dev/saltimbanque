@@ -4,39 +4,87 @@ import (
 	"encoding/binary"
 	"io"
 	"os"
+	"time"
 )
 
 // A fragmented mp4 file is a list of boxes: its size in 4 bytes, a name in 4 bytes, and the
 // content. After "ftyp" and "moov" come the parts, each a "moof" that describes the pictures
 // in the "mdat" behind it.
 
-// finishVideo makes the file that a browser has written ready for players, and returns how many
-// parts it has. Half a part at the end is cut off, because a player stumbles over it.
-func finishVideo(f *os.File) (parts int, err error) {
+// videoFile is what finishVideo has found.
+type videoFile struct {
+	parts int
+
+	// The browser ends a video with its last picture once more, with the time of the end. still is
+	// how long that picture was there by then, or 0 when the file does not tell. In a video of a
+	// few 100 ms it can be less than the truth, see spreadPictures.
+	still time.Duration
+}
+
+// finishVideo makes the file that a browser has written ready for players. Half a part at the end
+// is cut off, because a player stumbles over it. rate is how many pictures in one second the browser
+// has taken at most.
+func finishVideo(f *os.File, rate int) (v videoFile, err error) {
 	end, err := f.Seek(0, io.SeekEnd)
 	if err != nil {
-		return 0, err
+		return v, err
 	}
-	whole := int64(0) // where the last complete part ends
+	scale := uint32(0)
+	var last, before uint32 // how long the last two pictures take
+	whole := int64(0)       // where the last complete part ends
 	for at := int64(0); at < end; {
 		name, start, next := boxAt(f, at, end)
 		if next == 0 {
 			break // cut off
 		}
 		switch name {
+		case "moov":
+			scale = timeScale(f, start, next)
+			whole = next
 		case "moof":
-			if err := spreadPictures(f, start, next); err != nil {
-				return 0, err
+			times, err := spreadPictures(f, start, next, scale, scale/uint32(rate)) //nolint:gosec // 1 to 60
+			if err != nil {
+				return v, err
+			}
+			for _, t := range times {
+				before, last = last, t
 			}
 		case "mdat":
-			parts++
+			v.parts++
 			whole = next
 		default:
 			whole = next
 		}
 		at = next
 	}
-	return parts, f.Truncate(whole)
+	if scale > 0 {
+		v.still = time.Duration(before) * time.Second / time.Duration(scale)
+	}
+	return v, f.Truncate(whole)
+}
+
+// timeScale returns how many units of time a second has in the first track, or 0.
+func timeScale(f *os.File, at, end int64) uint32 {
+	for at < end {
+		name, start, next := boxAt(f, at, end)
+		switch {
+		case next == 0:
+			return 0
+		case name == "trak", name == "mdia":
+			return timeScale(f, start, next)
+		case name == "mdhd":
+			header := make([]byte, 24)
+			if n, _ := f.ReadAt(header, start); n < len(header) {
+				return 0
+			}
+			if header[0] == 1 { // with times of 8 bytes
+				return binary.BigEndian.Uint32(header[20:])
+			}
+			return binary.BigEndian.Uint32(header[12:])
+		}
+		at = next
+	}
+	return 0
 }
 
 // boxAt reads the start of a box. next is 0 when the box is not complete.
@@ -56,43 +104,49 @@ func boxAt(f *os.File, at, end int64) (name string, start, next int64) {
 	return string(header[4:8]), start, at + size
 }
 
-// spreadPictures gives every picture of a part a moment of its own. A busy browser gives the
-// first ones of a video the same time. Of those a player shows only one, often the empty page
-// from before, and that until the page changes again.
-func spreadPictures(f *os.File, at, end int64) error {
+// spreadPictures gives every picture of a part a moment of its own. The browser counts the time of
+// the first picture from the start of the recording, and that of all others from the first one. So
+// the pictures that come next have the same time as the first, for as long as that one took to
+// come: 20 ms, or some 100 ms on a slow machine. A player shows only the first of pictures that are
+// less than a millisecond apart, often the empty page, and that until the page changes again.
+//
+// It returns how long each picture took before. scale is the number of units in a second, and period
+// the time between two pictures that the browser takes one after the other.
+func spreadPictures(f *os.File, at, end int64, scale, period uint32) (times []uint32, err error) {
 	for at < end {
 		name, start, next := boxAt(f, at, end)
 		switch {
 		case next == 0:
-			return nil
+			return nil, nil
 		case name == "traf":
-			return spreadPictures(f, start, next)
+			return spreadPictures(f, start, next, scale, period)
 		case name == "trun":
 			run := make([]byte, next-start)
 			if _, err := f.ReadAt(run, start); err != nil {
-				return err
+				return nil, err
 			}
-			if spreadRun(run) {
-				_, err := f.WriteAt(run, start)
-				return err
+			times, changed := spreadRun(run, max(scale/1000, 1), period)
+			if changed {
+				_, err = f.WriteAt(run, start)
 			}
-			return nil
+			return times, err
 		}
 		at = next
 	}
-	return nil
+	return nil, nil
 }
 
-// spreadRun takes the time for pictures that have none from the next one that has some. It
-// reports whether it has changed something.
-func spreadRun(run []byte) (changed bool) {
+// spreadRun shares the time of a picture with those right before it that have less than least. Each
+// gets a period, or less when there is not enough. It returns the times from before, and reports
+// whether it has changed something.
+func spreadRun(run []byte, least, period uint32) (times []uint32, changed bool) {
 	const (
 		offset, firstFlags       = 0x1, 0x4 // stand before the list
 		duration                 = 0x100    // begins each entry
 		size, flags, composition = 0x200, 0x400, 0x800
 	)
 	if len(run) < 8 {
-		return false
+		return nil, false
 	}
 	has := binary.BigEndian.Uint32(run)
 	list, entry := run[8:], 0
@@ -107,21 +161,35 @@ func spreadRun(run []byte) (changed bool) {
 		}
 	}
 	if has&duration == 0 {
-		return false
+		return nil, false
 	}
-	owed := uint32(0)
-	for ; len(list) >= entry; list = list[entry:] {
-		lasts := binary.BigEndian.Uint32(list)
-		switch {
-		case lasts == 0:
-			owed++
-			binary.BigEndian.PutUint32(list, 1)
+	set := func(i int, lasts uint32) { binary.BigEndian.PutUint32(list[i*entry:], lasts) }
+	first, sum := 0, uint32(0) // of the pictures that share their time
+	for i := 0; (i+1)*entry <= len(list); i++ {
+		lasts := binary.BigEndian.Uint32(list[i*entry:])
+		times = append(times, lasts)
+		sum += lasts
+		n := uint32(i - first + 1) //nolint:gosec // small
+		if sum < n*least {
+			continue
+		}
+		if n > 1 {
 			changed = true
-		case owed > 0:
-			taken := min(owed, lasts-1)
-			owed -= taken
-			binary.BigEndian.PutUint32(list, lasts-taken)
+			share := min(period, sum/n)
+			for ; first < i; first++ {
+				set(first, share)
+				sum -= share
+			}
+			set(i, sum)
+		}
+		first, sum = i+1, 0
+	}
+	// The next part begins with the time that these ones have.
+	for ; first < len(times); first++ {
+		if times[first] == 0 {
+			set(first, 1)
+			changed = true
 		}
 	}
-	return changed
+	return times, changed
 }

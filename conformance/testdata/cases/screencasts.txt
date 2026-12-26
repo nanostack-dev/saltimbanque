@@ -48,7 +48,6 @@ played b {"width": 320, "height": 240, "end": "blue", "corner": "blue"}
 
 === SCN-05 P0 Beside the video of the page
 # playwright tests/library/screencast.spec.ts SC-008 (Apache-2.0)
-# The first red is not asked for: a browser on a busy machine can begin to film late.
 open video=320x240 viewport=320x240
 paint red
 cast start file=a size=320x240
@@ -58,7 +57,7 @@ paint red
 close page
 video save b
 played a {"end": "blue"}
-played b {"colors": {"some": ["blue"]}, "end": "red"}
+played b {"colors": {"some": ["red", "blue"]}, "end": "red"}
 
 === SCN-06 P1 Pictures and a file at once, as mp4
 # playwright tests/library/screencast.spec.ts SC-039 (Apache-2.0)
@@ -272,7 +271,7 @@ soon-picture pixel=50,50,#ff0000 pixel=150,150,#c8c8c8
 # saltimbanque: Playwright has no test for it
 options viewport=600x400
 goto /empty.html
-start cast chapter 1500 "Sign <b>in</b>" "with a code"
+start cast chapter 4000 "Sign <b>in</b>" "with a code"
 soon-picture pixel=270,170,#4c4c4c
 finish
 picture pixel=270,170,#ffffff

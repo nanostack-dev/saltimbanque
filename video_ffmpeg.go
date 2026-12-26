@@ -65,7 +65,8 @@ func (c *exportConfig) check() error {
 //	err := page.Video().Export(ctx, "checkout.gif", saltimbanque.ExportSpeed(2), saltimbanque.ExportWidth(800))
 //
 // It needs the program ffmpeg, in PATH or at the path in the variable SALTIMBANQUE_FFMPEG.
-// Without it the error matches exec.ErrNotFound. One conversion runs at a time.
+// Without it the error matches exec.ErrNotFound. One conversion runs at a time. ErrVideoCut means
+// the same as for SaveAs.
 func (v *Video) Export(ctx context.Context, path string, opts ...ExportOption) error {
 	const op = "export the video"
 	cfg := exportConfig{speed: 1}
@@ -82,6 +83,9 @@ func (v *Video) Export(ctx context.Context, path string, opts ...ExportOption) e
 	program, err := findFFmpeg(kind)
 	if err == nil {
 		err = writeFile(path, func(to io.Writer) error { return v.export(ctx, program, to, kind, cfg) })
+	}
+	if err == nil && cfg.to == 0 {
+		err = v.cut
 	}
 	if err != nil {
 		return v.fail(op, err)

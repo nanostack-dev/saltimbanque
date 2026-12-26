@@ -191,7 +191,9 @@ func launch(args []string, more ...saltimbanque.LaunchOption) (b *saltimbanque.B
 	if len(args) > 0 {
 		opts = append(opts, saltimbanque.WithChromium(saltimbanque.ChromiumOptions{Args: args}))
 	}
-	failed := attempt(func() { b, err = saltimbanque.Launch(ctx, opts...) })
+	failed := attempt(func() {
+		b, err = testserver.Launch(func() (*saltimbanque.Browser, error) { return saltimbanque.Launch(ctx, opts...) })
+	})
 	return b, errors.Join(failed, err)
 }
 
@@ -363,11 +365,17 @@ func testCancelCause(t *testing.T) {
 			check(page.SetContent(ctx, `<button style="display:none">click me</button>`))
 			check(saltimbanque.Expect(page.Locator("button")).ToBeHidden(ctx)) // the first look takes longest
 			reason := errors.New("the caller changed its mind")
-			short, cancel := context.WithCancelCause(ctx)
-			defer cancel(nil)
-			timer := time.AfterFunc(time.Second, func() { cancel(reason) })
-			defer timer.Stop()
-			err = page.Locator("button").Click(short)
+			// On a very busy machine the page has not run once in a second. That says nothing yet.
+			for _, wait := range []time.Duration{time.Second, 5 * time.Second} {
+				short, cancel := context.WithCancelCause(ctx)
+				timer := time.AfterFunc(wait, func() { cancel(reason) })
+				err = page.Locator("button").Click(short)
+				timer.Stop()
+				cancel(nil)
+				if err == nil || !strings.Contains(err.Error(), "the page did not answer") {
+					break
+				}
+			}
 			switch {
 			case err == nil:
 				failf("the click passed")

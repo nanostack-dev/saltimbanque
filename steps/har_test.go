@@ -3,6 +3,7 @@ package steps
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -38,6 +39,24 @@ func TestFilesAroundTheSteps(t *testing.T) {
 	want := []string{"record HAR", "record Trace", "record Video", "group Open", "goto https://a.example", "end of group", "group click button", "end of group", "stop recording", "stop recording", "stop recording"}
 	if !slices.Equal(got, want) {
 		t.Errorf("calls\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A video without proof of its end is written, so the run says so and passes.
+func TestVideoThatCanLackItsEnd(t *testing.T) {
+	for want, fails := range map[Status]error{Passed: saltimbanque.ErrVideoCut, Failed: errors.New("the disk is full")} {
+		p := newFake()
+		p.on = func(_ context.Context, call string) error {
+			if call == "stop recording" {
+				return fmt.Errorf("video: %w", fails)
+			}
+			return nil
+		}
+		res, err := run(t.Context(), p, mustParse(t, "steps:\n  - click: button\n  - click: link\n"), Options{Video: io.Discard})
+		warned := strings.Contains(strings.Join(res.Steps[1].Warnings, " "), "the last change of the page can be missing")
+		if res.Status != want || (err == nil) != (want == Passed) || warned != (want == Passed) {
+			t.Errorf("%v: %v, %v, %q", fails, res.Status, err, res.Steps[1].Warnings)
+		}
 	}
 }
 

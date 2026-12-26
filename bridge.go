@@ -83,14 +83,14 @@ func recordVideo(p *Page, format string, withSecrets bool) (stop func(context.Co
 	return func(ctx context.Context, to io.Writer) error {
 		v.end()
 		if program != "" {
-			return errors.Join(v.export(ctx, program, to, kind, exportConfig{speed: 1}), v.forget(ctx))
+			return errors.Join(cmp.Or(v.export(ctx, program, to, kind, exportConfig{speed: 1}), v.cut), v.forget(ctx))
 		}
 		in, err := v.Open(ctx)
 		if err != nil {
 			return err
 		}
 		_, err = io.Copy(to, in)
-		return errors.Join(err, in.Close(), v.forget(ctx))
+		return errors.Join(cmp.Or(err, in.Close()), v.forget(ctx)) // ErrVideoCut says that all is written
 	}, nil
 }
 

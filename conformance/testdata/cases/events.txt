@@ -61,6 +61,7 @@ eval <<
     fail().catch(() => console.log('end'));
   }
 >>
+soon-events ["console log begin", "console log end"]
 sleep 200ms
 events ["console log begin", "console log end"]
 

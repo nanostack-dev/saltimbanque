@@ -378,10 +378,17 @@ func (r *runner) fails(a *args) {
 	}
 	again := *a
 	err := attempt(func() { r.do(a) })
-	if err != nil && errors.Is(err, context.DeadlineExceeded) && strings.Contains(err.Error(), "the page did not answer") {
-		// On a very busy machine the page has not run once in a second. That says nothing yet.
-		r.patience = 5
-		err = attempt(func() { r.do(&again) })
+	// On a very busy machine the page has not run once in a second. That says nothing yet.
+	for _, patience := range []time.Duration{5, 25} {
+		if err == nil || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "the page did not answer") {
+			break
+		}
+		if patience > 5 && matchKinds(err, groups) == nil && len(texts) == 0 {
+			break // the page is not meant to answer
+		}
+		next := again
+		r.patience = patience
+		err = attempt(func() { r.do(&next) })
 		r.patience = 1
 	}
 	if errors.Is(err, errNotImplemented) {

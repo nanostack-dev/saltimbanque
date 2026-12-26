@@ -80,7 +80,7 @@ func TestFiftyLaunches(t *testing.T) {
 	dir := privateTemp(t)
 	before := runtime.NumGoroutine()
 	for i := range 50 {
-		b, err := Launch(testContext(t))
+		b, err := launchTest(testContext(t))
 		if err != nil {
 			t.Fatal(i, err)
 		}
@@ -114,7 +114,7 @@ func TestHelperProcess(t *testing.T) {
 	if os.Getenv(helperVariable) == "" {
 		t.Skip("run by TestParentIsKilled")
 	}
-	b, err := Launch(context.Background())
+	b, err := launchTest(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestKilledBrowserLeavesNothing(t *testing.T) {
 	unixOnly(t)
 	dir := privateTemp(t)
 	for range 3 {
-		b, err := Launch(testContext(t))
+		b, err := launchTest(testContext(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -618,7 +618,7 @@ func TestLaunchFailures(t *testing.T) {
 // A container often refuses the sandbox. Then the error has to say what to change.
 func TestSandbox(t *testing.T) {
 	testserver.Browser(t)
-	b, err := Launch(testContext(t), WithChromium(ChromiumOptions{Sandbox: true}), WithChromium(ChromiumOptions{Args: []string{"--lang=fr"}}))
+	b, err := launchTest(testContext(t), WithChromium(ChromiumOptions{Sandbox: true}), WithChromium(ChromiumOptions{Args: []string{"--lang=fr"}}))
 	if err != nil {
 		errorHas(t, err, "allow user namespaces or leave out Sandbox of WithChromium")
 		return
@@ -868,7 +868,7 @@ func TestDialerOption(t *testing.T) {
 	s.Handle("/leave", testserver.Route{Redirect: "http://blocked.example/"})
 	var mu sync.Mutex
 	var asked []string
-	b, err := Launch(testContext(t), Dialer(func(ctx context.Context, network, addr string) (net.Conn, error) {
+	b, err := launchTest(testContext(t), Dialer(func(ctx context.Context, network, addr string) (net.Conn, error) {
 		mu.Lock()
 		asked = append(asked, addr)
 		mu.Unlock()

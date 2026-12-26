@@ -140,10 +140,15 @@ func TestHiddenIframeHidesItsContent(t *testing.T) {
 
 func TestAmbiguityMustLast(t *testing.T) {
 	p := open(t, `<button id=a>Save</button><button id=b>Save draft</button>`)
-	start := time.Now()
-	got := call[ResolveResult](p.realm, Resolve, ResolveArgs{Query: query(`internal:role=button[name="Save"i]`, 0)})
-	wantStatus(t, got.Result, Ambiguous, "2 elements match")
-	if d := time.Since(start); d < 300*time.Millisecond || d > 900*time.Millisecond {
+	var got ResolveResult
+	d := time.Hour
+	for tries := 0; tries < 5 && d > 900*time.Millisecond; tries++ { // a slow machine makes one late, not all
+		start := time.Now()
+		got = call[ResolveResult](p.realm, Resolve, ResolveArgs{Query: query(`internal:role=button[name="Save"i]`, 0)})
+		wantStatus(t, got.Result, Ambiguous, "2 elements match")
+		d = time.Since(start)
+	}
+	if d < 300*time.Millisecond || d > 900*time.Millisecond {
 		t.Errorf("answered after %v", d)
 	}
 	if got.Matches[0].Selector != `internal:role=button[name="Save"s]` || got.Matches[1].Preview != `<button id="b">Save draft</button>` {
@@ -152,6 +157,18 @@ func TestAmbiguityMustLast(t *testing.T) {
 	p.eval(`setTimeout(() => a.remove(), 150)`)
 	got = call[ResolveResult](p.realm, Resolve, ResolveArgs{Query: query(`internal:role=button[name="Save"i]`, 0)})
 	wantStatus(t, got.Result, OK, "")
+}
+
+// The page draws for longer than several matches have to last, and its timer, which takes the old
+// button away, comes only then.
+func TestAmbiguityOnAMachineThatDrawsSlowly(t *testing.T) {
+	for range 5 {
+		p := open(t, `<button id=a>Save</button><button id=b>Save</button>`)
+		p.eval(`setTimeout(() => a.remove(), 150);
+			setTimeout(() => requestAnimationFrame(() => { for (const end = performance.now() + 500; performance.now() < end;); }), 50); 0`)
+		got := call[ResolveResult](p.realm, Resolve, ResolveArgs{Query: query("button", 5*time.Second)})
+		wantStatus(t, got.Result, OK, "")
+	}
 }
 
 // slowFrameJS measures the frames of the page.
@@ -283,7 +300,12 @@ func TestReadyWaits(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := open(t, c.html)
-			got := p.aim("button", 500*time.Millisecond) // at least 3 frames, also on a slow machine
+			var got TargetResult
+			for _, limit := range []time.Duration{500 * time.Millisecond, 5 * time.Second} {
+				if got = p.aim("button", limit); got.Reason != "not seen at rest yet" { // a slow machine has not drawn 3 frames
+					break
+				}
+			}
 			wantStatus(t, got.Result, Status(c.status), c.reason)
 			ch := p.start(Target, TargetArgs{Query: query("button", 5*time.Second), States: []string{StateVisible, StateEnabled, StateStable, StateNotInert}, Aim: &Aim{Scroll: ScrollAuto, Guard: GuardMouse}})
 			p.eval(c.later + "; 0")

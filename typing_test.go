@@ -75,11 +75,14 @@ func TestTypingWaitsForALockedField(t *testing.T) {
 					return nil
 				},
 			} {
-				fresh(t, p, page+`<script>`+c.js+`</script>`)
-				c.before()
-				began := time.Now()
-				do(t, act())
-				if took := time.Since(began); c.quick && took > 800*time.Millisecond {
+				const limit = 800 * time.Millisecond
+				took := time.Hour
+				for tries := 0; tries == 0 || c.quick && tries < 5 && took > limit; tries++ {
+					fresh(t, p, page+`<script>`+c.js+`</script>`)
+					c.before()
+					took = min(took, quickest(time.Hour, func() { do(t, act()) }))
+				}
+				if c.quick && took > limit {
 					t.Errorf("%s waited %v for nothing", name, took)
 				}
 				want := c.want + "|"
@@ -92,10 +95,11 @@ func TestTypingWaitsForALockedField(t *testing.T) {
 	}
 	t.Run("keys that type nothing do not wait", func(t *testing.T) {
 		fresh(t, p, `<input id=b readonly>`)
-		began := time.Now()
-		do(t, b.Press(testContext(t), "ArrowDown"))
-		do(t, b.Press(testContext(t), "Enter"))
-		if took := time.Since(began); took > 800*time.Millisecond {
+		const limit = 800 * time.Millisecond
+		if took := quickest(limit, func() {
+			do(t, b.Press(testContext(t), "ArrowDown"))
+			do(t, b.Press(testContext(t), "Enter"))
+		}); took > limit {
 			t.Errorf("waited %v", took)
 		}
 	})

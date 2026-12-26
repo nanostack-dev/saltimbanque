@@ -33,6 +33,7 @@ type Video struct {
 	stopping chan struct{} // closed when somebody wants the end
 	over     chan struct{} // closed when the file is complete, or never will be
 	err      error         // why there is no file; set before over closes
+	cut      error         // why its end can be missing; set before over closes
 
 	turn    turn // for the fields below, and for the files
 	deleted bool
@@ -244,7 +245,8 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 	if isClosed(secret) || v.dropped.Load() {
 		rest = nil
 	}
-	cut := limited(func(ctx context.Context) error { return from.Stop(ctx, rest) })
+	var fresh time.Duration
+	cut := limited(func(ctx context.Context) (err error) { fresh, err = from.Stop(ctx, rest); return err })
 	switch {
 	case isClosed(secret):
 		return errVideoSecret
@@ -254,10 +256,25 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 	if _, ofFile := errors.AsType[*fs.PathError](cut); ofFile {
 		return cut // the disk is full
 	}
-	parts, err := finishVideo(out)
+	file, err := finishVideo(out, v.cfg.rate)
 	switch {
-	case err != nil || parts > 0:
+	case err != nil:
 		return err
+	case file.parts > 0:
+		gone := isClosed(v.page.goneCh)
+		for _, kind := range []error{driver.ErrClosed, driver.ErrCrashed, driver.ErrWorldEnded} {
+			gone = gone || errors.Is(cut, kind)
+		}
+		switch {
+		case gone: // before its video had ended, see SaveAs
+		case cut != nil:
+			v.cut = fmt.Errorf("%w: the browser did not end the recording: %w", ErrVideoCut, cut)
+		case fresh < 0:
+			v.cut = fmt.Errorf("%w: the page did not draw its last change in time", ErrVideoCut)
+		case file.still > fresh:
+			v.cut = fmt.Errorf("%w: the browser took its last picture %v before the end", ErrVideoCut, file.still.Round(time.Millisecond))
+		}
+		return nil
 	case cut == nil:
 		return errVideoEmpty
 	}
@@ -266,6 +283,9 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 			return fmt.Errorf("%w: this version of the browser makes no video, that of \"saltimbanque install\" does: %w", ErrUnsupported, cut)
 		}
 		return fmt.Errorf("the browser did not film the page: %w", cut)
+	}
+	if errors.Is(cut, context.DeadlineExceeded) {
+		return fmt.Errorf("the browser did not hand the video over within %v, so the machine has too much to do: %w", videoLimit, cut)
 	}
 	return errVideoLost
 }
@@ -325,7 +345,9 @@ const videoExt = ".mp4" // of what the browser makes
 // missing. The path must have the extension of Ext. It works until the browser is closed.
 //
 // The video is there whatever has happened to the page. After a crash of the browser, or when the
-// page has closed itself, its last seconds are missing.
+// page has closed itself, its last seconds are missing. When nothing proves that the video shows
+// the last change of a page that you have closed, which takes a very busy machine, SaveAs saves it
+// and returns an error that matches ErrVideoCut.
 func (v *Video) SaveAs(ctx context.Context, path string) error {
 	const op = "save the video"
 	if ext := filepath.Ext(path); !strings.EqualFold(ext, v.Ext()) {
@@ -335,14 +357,23 @@ func (v *Video) SaveAs(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
-	if err := writeFile(path, func(out io.Writer) error { _, err := io.Copy(out, in); return err }); err != nil {
+	err = writeFile(path, func(out io.Writer) error { _, err := io.Copy(out, in); return err })
+	if err = cmp.Or(err, in.Close()); err != nil {
 		return v.fail(op, err)
 	}
 	return nil
 }
 
-// Open waits until the page is closed and opens the video.
+// openVideo is a video that somebody reads.
+type openVideo struct {
+	*os.File
+	cut error
+}
+
+func (o openVideo) Close() error { return errors.Join(o.File.Close(), o.cut) }
+
+// Open waits until the page is closed and opens the video. The Close of what it returns says when
+// the end can be missing, as SaveAs does.
 func (v *Video) Open(ctx context.Context) (io.ReadCloser, error) {
 	return v.open(ctx, "open the video")
 }
@@ -369,7 +400,7 @@ func (v *Video) open(ctx context.Context, op string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, v.fail(op, err)
 	}
-	return f, nil
+	return openVideo{f, v.cut}, nil
 }
 
 // wait returns when the file is complete, or the reason why there is none.

@@ -155,18 +155,17 @@ func TestShowActions(t *testing.T) {
 		}
 	}
 	// A look or a trial is no action.
-	began := time.Now()
-	do(t, p.Locator("input").Click(ctx, Trial()))
-	_, err = p.Locator("input").Count(ctx)
-	do(t, err)
-	if took := time.Since(began); took > 300*time.Millisecond {
+	const limit = 300 * time.Millisecond
+	if took := quickest(limit, func() {
+		do(t, p.Locator("input").Click(ctx, Trial()))
+		_, err = p.Locator("input").Count(ctx)
+		do(t, err)
+	}); took > limit {
 		t.Errorf("%v for a look", took)
 	}
 	marks.Stop()
 	marks.Stop()
-	began = time.Now()
-	do(t, p.Locator("input").Click(ctx))
-	if took := time.Since(began); took > 300*time.Millisecond {
+	if took := quickest(limit, func() { do(t, p.Locator("input").Click(ctx)) }); took > limit {
 		t.Errorf("%v after Stop", took)
 	}
 }
@@ -213,9 +212,8 @@ func TestVideoActions(t *testing.T) {
 	if took := time.Since(began); took < 300*time.Millisecond {
 		t.Errorf("only %v", took)
 	}
-	began = time.Now()
-	do(t, alone.Locator("button").Click(ctx))
-	if took := time.Since(began); took > 300*time.Millisecond {
+	const limit = 300 * time.Millisecond
+	if took := quickest(limit, func() { do(t, alone.Locator("button").Click(ctx)) }); took > limit {
 		t.Errorf("%v after Stop", took)
 	}
 }

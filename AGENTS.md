@@ -31,7 +31,7 @@ Go library, CLI and YAML step format that drive Chromium for end-to-end tests. I
 go run ./cmd/saltimbanque install            # the pinned Chromium; or set SALTIMBANQUE_CHROMIUM
 go run ./cmd/saltimbanque install --headed   # the one for windows and extensions; tests that need it are skipped without it, and those of windows run on Linux under xvfb-run
 go test -race -p 2 -timeout 30m ./...        # 10 minutes and more: run the tests of your change first
-# "exit status 66" at the start of a browser on a Mac is the race detector, which failed in the new process: run it again
+# "exit status 66" at the start of a browser on a Mac is the race detector, which failed in the new process: testserver.Launch starts it again
 go test ./conformance -run 'TestConformance/cases/HIT-05'
 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run ./...
 go generate ./saltimbanquetest               # after a change to an exported name or comment
@@ -101,21 +101,20 @@ This file learns. When a change teaches you something about Chromium, the protoc
 
 ### Navigation
 
-- After a refused `goto`, the late `chrome-error://` page can break the next `goto`. `EXT-11` `TestLateErrorPageIsIgnored`
+- After a refused `goto`, the late `chrome-error://` page can break the next `goto`. A test takes the address from `testserver.ClosedPort`: a port that the system chose and got back goes to the next test server, and then it answers. `EXT-11` `TestLateErrorPageIsIgnored`
 - Status 204, downloads and `mailto:` never commit: only `Network.loadingFailed` ends the wait. `Page.navigate` answers before the browser announces the download that it became. Wait for the announcement, or the next `Download` call gets that file. The page itself learns later still that its navigation is over, and until then Chromium ignores the same link without a word: our browsers have `IgnoreDuplicateNavs` off, and a click in one of others fails. `ACT-11` `NAV-03` `TestDownloads` `TestSameDownloadAgain` `TestLinkThatTheBrowserIgnores`
-- A test that needs a refused address takes `testserver.ClosedPort`. A port that the system chose and got back goes to the next test server, and then the address answers. `EXT-11`
 - To remove some cookies, set them again with the time 0. Clearing all and writing the others back tells the page that those are gone. `COO-05`
 - Execution context numbers are used again after a navigation. Use `uniqueContextId`. `TestStaleWorld`
 - The browser forgets the content of a response when the page leaves, and a `Page.navigate` that follows `Network.getResponseBody` at once wins against it. Ask for the copy when the last byte is there, and navigate when the copy has come. `NET-24` `TestContentOfResponses`
-- A negative expectation on a missing element must fail, or a page that never loaded passes. `AST-02` `AST-08`
+- A negative expectation on a missing element must fail, or a page that never loaded passes. `AST-02` `AST-08` A document that has not answered is not an empty one: while its script computed, `IsVisible` said false after two seconds. `TestReadsOfAPageThatComputes`
 
 ### Process
 
 - Full Google Chrome on macOS outlives a killed parent. The headless shell does not. `LIF-06`
 - After `Target.closeTarget` a page has 500 ms to unload, and each new command starts them again. Full Chromium 148 can also forget the command during a commit. Ask again, but only after 750 ms. `TestCloseDuringNavigation`
 - Chromium sends no event for the download of an iframe that is gone, 1 of 40, and still writes the file. Refuse downloads in the browser unless somebody waits, and search the directory while they are allowed. `TestRefusedDownloads`
-- The browser keeps the last 1,000 console messages with their objects, and more for a client that does not release them, for each worker too. `TestLoggedObjectsAreReleased`
-- The headless shell writes the console of every page to its error output, and our errors show that to all contexts. `--log-level=1` stops it, but only beside `--enable-logging`. `TestConsoleIsNotInErrors`
+- The browser keeps the last 1,000 console messages with their objects, and more for a client that does not release them, for each worker too. `TestLoggedObjectsAreReleased` The headless shell also writes them to its error output, and our errors show that to all contexts. `--log-level=1` stops it, but only beside `--enable-logging`. `TestConsoleIsNotInErrors`
+- The end of a recording throws away the pictures that are not encoded yet: 3 of 4 videos lacked a change right before it. Make the page draw three times, then end it, and see in the file how old its last picture is. `TestVideoHasTheLastChange` The first pictures of a recording can have one time, and a player drops all but the first of pictures less than a millisecond apart, so a red page stayed white: give each a frame. `TestFinishVideo`
 - A dialog that is open stops every script of the page. Answer dialogs outside the path that waits. When one opens while a document of the same process commits, Chromium refuses the answer and the page hangs for ever, in Playwright too: end the page. `DLG-04` `TestDialogThatIsNeverAnswered` `TestDialogWhileThePageIsLeft`
 - With a proxy, the name of a TURN server still went to the DNS of the machine, so a page could send data out in a name. `--host-resolver-rules` stops it. Map to an address: for `~NOTFOUND`, Chromium asked the local network. The last one of two equal switches wins, and `-name` is the same as `--name`: refuse both next to a Dialer. `TestNamesStayInside` `TestRefusedSwitches`
 

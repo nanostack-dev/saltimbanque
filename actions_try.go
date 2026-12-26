@@ -23,6 +23,7 @@ type obstacle struct {
 	kind    error // one of the Err values
 	reason  string
 	final   bool
+	busy    bool             // the frame has a document, which has not answered: that says nothing about it
 	state   string           // of the element, see injected.Result
 	matches []injected.Match // of an ambiguous selector
 	missing *spot            // where nothing was found
@@ -38,11 +39,12 @@ func (o *obstacle) Error() string { return o.reason }
 // passing reports an obstacle that every try meets for a moment. A look that was cut
 // short there says less than the look before it.
 func (o *obstacle) passing() bool {
-	return o.reason == "" || o.state == injected.StateStable && o.reason == "not seen at rest yet"
+	return o.reason == "" || o.busy || o.state == injected.StateStable && o.reason == "not seen at rest yet"
 }
 
 const (
 	pollSlice = time.Second           // one call polls so long in the page, then Go looks around
+	firstLook = pollSlice / 10        // and the first one, so that the reason is known when the caller cancels
 	roundTrip = 30 * time.Millisecond // kept free at the end, so that the page can still give its reason
 )
 
@@ -53,6 +55,7 @@ type attempts struct {
 	instant bool // answers with what is there now
 	late    bool // the first look happens even when no time is left
 
+	skipBusy    bool // an instant answer takes a frame that does not answer for one that is not there
 	quickFrames bool // do not wait for iframes: without them the check passes
 	overlays    bool // the functions of AddLocatorHandler come first
 }
@@ -108,6 +111,9 @@ func (s *spot) takeTurn(ctx context.Context, keep bool, try func(context.Context
 	err := once()
 	if o, ok := errors.AsType[*obstacle](err); ok && o.wait != nil {
 		if err := o.wait(ctx); err != nil {
+			if ctx.Err() != nil && isOnlyTheEnd(err) {
+				return o // the page has said that much
+			}
 			return err
 		}
 		return once()
@@ -169,6 +175,9 @@ func (a attempts) run(ctx context.Context, try func(context.Context, *spot) erro
 			}
 		}
 		if o, ok := errors.AsType[*obstacle](err); ok {
+			if o.busy && a.skipBusy {
+				o.kind, o.busy = ErrNotReady, false
+			}
 			if last == nil || o.final || !o.passing() {
 				last = o
 			}
@@ -176,7 +185,7 @@ func (a attempts) run(ctx context.Context, try func(context.Context, *spot) erro
 				told = last.reason
 				c.tellLog(ctx, func() string { return "  " + told })
 			}
-			if o.final || a.instant || a.quickFrames && errors.Is(o.kind, ErrNotFound) {
+			if o.final || a.instant && !o.busy || a.quickFrames && errors.Is(o.kind, ErrNotFound) {
 				return a.failure(ctx, last, nil)
 			}
 			err = nil
@@ -208,7 +217,7 @@ func (a attempts) once(ctx context.Context, first bool, passed *overlay, try fun
 		return err
 	}
 	runHook(p.hooks.beforeAttempt)
-	s := &spot{page: p, frame: p.mainFrame(), visible: true, deadline: deadline, instant: a.instant}
+	s := &spot{page: p, frame: p.mainFrame(), visible: true, deadline: deadline, instant: a.instant, first: first}
 	if a.overlays {
 		if err := s.findOverlays(ctx, passed); err != nil {
 			return err
@@ -289,8 +298,8 @@ func (a attempts) failure(ctx context.Context, last *obstacle, err error) error 
 	}
 	e := &Error{Op: a.op, Target: target, Kind: last.kind, Reason: last.reason, URL: p.URL()}
 	if err != nil {
-		if says := reasonOf(err); says != reasonOf(context.DeadlineExceeded) && says != context.Canceled.Error() {
-			e.Reason = says // it names what the page was busy with
+		if !isOnlyTheEnd(err) {
+			e.Reason = reasonOf(err) // it names what the page was busy with
 		}
 		e.Err = endOf(ctx)
 	}
@@ -310,6 +319,12 @@ func (a attempts) failure(ctx context.Context, last *obstacle, err error) error 
 	}
 	e.Matches = describeMatches(matches, &p.context.secrets)
 	return p.withoutSecrets(e)
+}
+
+// isOnlyTheEnd reports an error that says nothing but that a context is over.
+func isOnlyTheEnd(err error) bool {
+	says := reasonOf(err)
+	return says == reasonOf(context.DeadlineExceeded) || says == context.Canceled.Error()
 }
 
 // endOf is the end of a context with the reason that its owner gave.
@@ -343,6 +358,7 @@ type spot struct {
 	inert    injected.Inert // nil: all of them take input
 	deadline time.Time
 	instant  bool
+	first    bool      // nothing is known yet of why it could have to wait
 	hasTurn  bool      // to use the page: do not keep it waiting
 	hydrated *document // its scripts had their time
 	found    int64     // the element that the last look of hydrate has found, or 0
@@ -392,6 +408,8 @@ func (s *spot) budget() time.Duration {
 		return min(left, overlayLook)
 	case !s.visible || s.inert != nil: // only a walk from the top can see a change
 		return min(left, 100*time.Millisecond)
+	case s.first:
+		return min(left, firstLook)
 	case left < pollSlice*4/3: // no short slice at the end
 		return left
 	}
@@ -558,7 +576,7 @@ func (s *spot) explain(ctx context.Context) []injected.Match {
 	return r.Matches
 }
 
-// documentLimit is how long a try waits for the document of a frame.
+// documentLimit is how long a try waits for the document of a frame, and for its first answer.
 const documentLimit = 2 * time.Second
 
 // adapter returns the injected script of the frame's document.
@@ -566,10 +584,16 @@ func (f *Frame) adapter(ctx context.Context) (*handle, error) {
 	short, cancel := context.WithTimeout(ctx, documentLimit)
 	defer cancel()
 	a, err := f.script(short)
-	if err != nil && short.Err() != nil && ctx.Err() == nil {
-		return nil, &obstacle{kind: ErrNotReady, reason: "the frame has no document yet"}
+	if err == nil || short.Err() == nil || ctx.Err() != nil {
+		return a, err
 	}
-	return a, err
+	f.page.browser.mu.Lock()
+	there := f.parent == nil || f.worlds[utilityWorld] != nil
+	f.page.browser.mu.Unlock()
+	if there { // its script computes, or the machine is slow
+		return nil, &obstacle{reason: "the page did not answer", busy: true}
+	}
+	return nil, &obstacle{kind: ErrNotReady, reason: "the frame has no document yet"}
 }
 
 func (f *Frame) script(ctx context.Context) (*handle, error) {
