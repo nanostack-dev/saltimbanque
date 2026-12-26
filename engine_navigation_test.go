@@ -579,6 +579,8 @@ func TestSettle(t *testing.T) {
 	if err := s.WaitRequest(testContext(t), "/stall.html"); err != nil {
 		t.Fatal(err)
 	}
+	// The server can have the request before the event about it is here.
+	do(t, p.await(testContext(t), func() bool { return p.main.pending != nil }))
 	short, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	err := p.settle(short)
@@ -626,4 +628,40 @@ func TestDroppedNavigation(t *testing.T) {
 	if !p.navigating() {
 		t.Error("a navigation with a request was dropped")
 	}
+}
+
+// A browser that we have not started can ignore a link. The click has done nothing then, and
+// says so.
+func TestLinkThatTheBrowserIgnores(t *testing.T) {
+	p := openPage(t)
+	content(t, p, `<button>b</button>`)
+	frame := driver.NavigationRequested{Frame: p.main.id}
+	for name, act := range map[string]func(context.Context) error{
+		"click": func(ctx context.Context) error { return p.Locator("button").Click(ctx) },
+		"key":   func(ctx context.Context) error { return p.Locator("button").Press(ctx, "Enter") },
+		"keys":  func(ctx context.Context) error { return p.Keyboard().Press(ctx, "Enter") },
+	} {
+		p.hooks.beforeInput = func() {
+			p.hooks.beforeInput = nil
+			p.browser.receive(p.id, frame, driver.NavigationDropped{Frame: frame.Frame, Why: "ignored for a test"})
+		}
+		t.Log(name)
+		failsWith(t, act(testContext(t)), ErrNavigation, "ignored for a test")
+		do(t, act(testContext(t)))
+	}
+}
+
+// The same download again and again. The page can be late to know that the one before is over.
+func TestSameDownloadAgain(t *testing.T) {
+	s := startServer(t)
+	s.Handle("/file", testserver.Route{Header: map[string]string{"Content-Disposition": "attachment; filename=a.txt"}, Body: "hello"})
+	p := openPage(t, HydrationGrace(0))
+	openAt(t, p, s.Prefix+"/empty.html")
+	content(t, p, `<a href="/file">get</a>`)
+	for range 40 {
+		d, err := p.Download(testContext(t), func(ctx context.Context) error { return p.Locator("a").Click(ctx) })
+		do(t, err)
+		do(t, d.Delete(testContext(t)))
+	}
+	equal(t, "requests", s.Requests("/file"), 40)
 }

@@ -80,6 +80,7 @@ const (
 	ToldStray   = "stray"   // a press came to an element, and no guard was there
 	ToldBlank   = "blank"   // the same, on a place without an element
 	ToldRelease = "release" // a button was released, and no guard was there
+	ToldTapped  = "tapped"  // the click of a tap came without a guard
 	ToldText    = "text"    // a key or a text came to the document
 )
 
@@ -254,6 +255,7 @@ const (
 	Finish     Method = "finish"     // FinishArgs, FinishResult
 	StopGuard  Method = "stop"       // StopArgs, StopResult
 	Stray      Method = "stray"      // StrayArgs, Result: Covered when another element got the press
+	Free       Method = "free"       // FreeArgs, Result
 	Expect     Method = "expect"     // ExpectArgs, ExpectResult
 	Read       Method = "read"       // ReadArgs, ReadResult
 	Aria       Method = "aria"       // AriaArgs, AriaResult

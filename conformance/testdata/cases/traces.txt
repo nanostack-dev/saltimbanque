@@ -214,7 +214,8 @@ repeat file=one,two <<
 options viewport=1024x768
 trace page start
 content <body style="background: red">x</body>
-soon true true
+# As upstream does: the browser sends a picture some time after it has drawn it.
+eval async () => { for (let i = 0; i < 10; i++) { document.body.style.background = ['blue', 'red'][i % 2]; await new Promise(requestAnimationFrame); } }
 click body
 trace page stop a.zip
 traced a.zip screencast-frame {"some": [{"width": 1024, "height": 768, "timestamp": "above:0", "frameSwapWallTime": "above:1000000"}]}

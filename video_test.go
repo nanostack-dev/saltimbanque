@@ -148,6 +148,27 @@ const moving = `<body style="margin:0"><div id=box style="position:absolute;inse
 	turn();
 </script>`
 
+// hasPart reports whether a video that is being copied has a complete part. Before that it can
+// have many bytes that nobody can play.
+func hasPart(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	name := ""
+	for at := int64(0); name != "mdat"; {
+		if name, _, at = boxAt(f, at, info.Size()); at == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // Whatever ends a page, its video can be played or an error says why not.
 func TestVideoThatIsCutOff(t *testing.T) {
 	t.Parallel()
@@ -161,10 +182,7 @@ func TestVideoThatIsCutOff(t *testing.T) {
 			b := launchBrowser(t)
 			p := pageOf(t, b, RecordVideo())
 			content(t, p, moving)
-			eventually(t, "a part is there", func() bool {
-				info, err := os.Stat(p.Video().path)
-				return err == nil && info.Size() > 1000
-			})
+			eventually(t, "a part is there", func() bool { return hasPart(p.Video().path) })
 			end(t, p)
 			path := saved(t, p.Video())
 			if name == "the browser dies" {

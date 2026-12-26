@@ -145,8 +145,10 @@ func (r *Request) JSON(out any) error {
 
 // Response waits for the answer. It is nil when the request failed.
 func (r *Request) Response(ctx context.Context) (*Response, error) {
-	err := r.await(ctx, "wait for the response of", "no answer has come", func() bool { return r.response != nil || r.ended })
-	return r.response, err
+	if err := r.await(ctx, "wait for the response of", "no answer has come", func() bool { return r.response != nil || r.ended }); err != nil {
+		return nil, err // the answer can still come
+	}
+	return r.ResponseNow(), nil
 }
 
 // ResponseNow returns the answer, or nil when none has come yet.
@@ -337,33 +339,44 @@ func (r *Response) Finished(ctx context.Context) error {
 func (r *Response) Body(ctx context.Context) ([]byte, error) {
 	ctx, cancel := withDefaultTimeout(ctx, r.request.context.cfg.actionTimeout)
 	defer cancel()
-	if err := r.load(ctx); err != nil {
+	body, err := r.load(ctx)
+	if err != nil {
 		return nil, r.request.fail("read the body of", err)
 	}
-	return r.body, nil
+	return body, nil
 }
 
 const brokeOff = "the transfer broke: "
 
-// load fetches the content once.
-func (r *Response) load(ctx context.Context) error {
+// store keeps content that has come, and returns what the program gets. Body and a copy can ask at
+// the same time. The first answer stays, because the program has it already.
+// browserState.mu is held.
+func (r *Response) store(body []byte) []byte {
+	if !r.loaded {
+		r.body, r.loaded = body, true
+	}
+	return r.body
+}
+
+// load returns the content, and asks the browser for it when nobody has done so.
+func (r *Response) load(ctx context.Context) ([]byte, error) {
 	q := r.request
 	if err := q.wait(ctx, "the answer has not ended", func() bool { return r.loaded || q.ended && !r.copying }); err != nil {
-		return err
+		return nil, err
 	}
 	mu := &q.context.browser.mu
 	mu.Lock()
-	loaded := r.loaded
+	body, loaded := r.body, r.loaded
 	mu.Unlock()
 	switch {
 	case loaded:
-		return nil
+		return body, nil
 	case r.status >= 300 && r.status <= 399:
-		return errors.New("a redirect has no body")
+		return nil, errors.New("a redirect has no body")
 	case q.failure != "":
-		return errors.New(brokeOff + q.failure)
+		return nil, errors.New(brokeOff + q.failure)
 	case r.content == nil:
-		return errors.New("nobody asked for the content before the answer came; use WaitForResponse, KeepBody or KeepBodies")
+		return nil, errors.New("nobody asked for the content before the answer came; use WaitForResponse, KeepBody or KeepBodies")
 	}
 	type answer struct {
 		body []byte
@@ -375,20 +388,19 @@ func (r *Response) load(ctx context.Context) error {
 	select {
 	case a = <-answers:
 	case <-ctx.Done():
-		return phase("the browser did not send the content", ctx.Err())
+		return nil, phase("the browser did not send the content", ctx.Err())
 	}
 	switch {
 	case errors.Is(a.err, driver.ErrTooLarge):
-		return fmt.Errorf("%w, or nobody needed it any more; use WaitForResponse, or KeepBodies with more bytes", a.err)
+		return nil, fmt.Errorf("%w, or nobody needed it any more; use WaitForResponse, or KeepBodies with more bytes", a.err)
 	case errors.Is(a.err, driver.ErrForgotten):
-		return fmt.Errorf("%w, because the page has left; read the body before, or use WaitForResponse", a.err)
+		return nil, fmt.Errorf("%w, because the page has left; read the body before, or use WaitForResponse", a.err)
 	case a.err != nil:
-		return q.over(a.err)
+		return nil, q.over(a.err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	r.body, r.loaded = a.body, true
-	return nil
+	return r.store(a.body), nil
 }
 
 // Text is Body as a text. It does not look at the encoding that the headers name.

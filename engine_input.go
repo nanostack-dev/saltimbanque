@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
+	"github.com/nanostack-dev/saltimbanque/internal/injected"
 )
 
 var modifierBits = map[string]driver.Modifiers{"Alt": driver.Alt, "Control": driver.Control, "Meta": driver.Meta, "Shift": driver.Shift}
@@ -186,6 +188,31 @@ func (p *Page) tapAt(ctx context.Context, f *Frame, at point) error {
 		e.At = driver.Point(at)
 		return p.dispatch(ctx, f, e)
 	})
+}
+
+// freeFinger makes the browser forget the finger of a tap whose document has left, see free in
+// adapter.js. The page sees nothing of it.
+func (p *Page) freeFinger(ctx context.Context, f *Frame, at point) error {
+	p.browser.mu.Lock()
+	root := f.viewportRoot()
+	p.browser.mu.Unlock()
+	if root == nil {
+		return errContextLost
+	}
+	a, err := root.adapter(ctx)
+	if err != nil {
+		return err
+	}
+	var r injected.Result
+	if err := a.ask(ctx, injected.Free, injected.FreeArgs{On: true}, &r); err != nil {
+		return err
+	}
+	err = p.withInput(ctx, func(s *inputState) error {
+		e := s.event(driver.TouchSwipe)
+		e.At, e.DeltaY = driver.Point(at), -40 // more than a finger that only trembles
+		return p.dispatch(ctx, root, e)
+	})
+	return cmp.Or(err, a.ask(ctx, injected.Free, injected.FreeArgs{}, &r))
 }
 
 // moveMouse moves the pointer. With the left button down it can start and continue

@@ -32,7 +32,7 @@ func TestCommand(t *testing.T) {
 		}
 		return args[i]
 	}
-	if features := only("--disable-features="); !strings.HasSuffix(features, ",Mine") || !strings.Contains(features, "PaintHolding") {
+	if features := only("--disable-features="); !strings.HasSuffix(features, ",Mine") || !strings.Contains(features, "PaintHolding") || !strings.Contains(features, "IgnoreDuplicateNavs") {
 		t.Error(features)
 	}
 	if blink := only("--blink-settings="); !strings.HasSuffix(blink, ",a=1") {

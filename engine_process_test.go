@@ -630,15 +630,17 @@ func TestSandbox(t *testing.T) {
 	equal(t, "script", script[int](t, pageOf(t, b), "1 + 1"), 2)
 }
 
-// Frames come thousands of times a second. Each click must still arrive once, also on a
-// target that a timer moves and on one that is replaced all the time.
+// Frames come thousands of times a second. Each press must still arrive once, also on a
+// target that a timer moves and on one that is replaced all the time. When the timer comes
+// between press and release, the browser makes no click, and the note must say so.
 func TestFastFrames(t *testing.T) {
 	p := pageOf(t, launchBrowser(t, WithChromium(ChromiumOptions{FastFrames: true})), HydrationGrace(0))
 	fresh(t, p, `<style>button { position: absolute } @keyframes turn { to { transform: rotate(1turn) } } i { display: block; animation: turn 1s linear infinite }</style>
 		<i>x</i><button id=moved>moved</button><div id=box><button id=new>new</button></div>
 		<script>
-			window.hits = { moved: 0, new: 0 };
-			addEventListener('click', e => { if (e.target.id in hits) hits[e.target.id]++; });
+			window.hits = { pointerdown: { moved: 0, new: 0 }, click: { moved: 0, new: 0 } };
+			for (const type in hits)
+				addEventListener(type, e => { if (e.target.id in hits[type]) hits[type][e.target.id]++; });
 			let step = 0;
 			setInterval(() => { moved.style.left = 200 + (++step % 40 < 20 ? step % 20 * 10 : 0) + 'px'; }, 16);
 			setInterval(() => { box.innerHTML = '<button id=new style="top: 100px">new</button>'; }, 25);
@@ -648,11 +650,19 @@ func TestFastFrames(t *testing.T) {
 		t.Errorf("%d frames in half a second", frames)
 	}
 	const times = 100
+	lost := 0
 	for range times {
 		do(t, p.Locator("#moved").Click(testContext(t)))
 		do(t, p.Locator("#new").Click(testContext(t)))
+		p.browser.mu.Lock()
+		if strings.Contains(p.lostClick.note, "replaced or removed the element before the button was released") {
+			lost++
+		}
+		p.browser.mu.Unlock()
 	}
-	equal(t, "clicks", script[string](t, p, "JSON.stringify(hits)"), fmt.Sprintf(`{"moved":%d,"new":%[1]d}`, times))
+	t.Logf("%d clicks had their element replaced between press and release", lost)
+	equal(t, "what the page saw", script[string](t, p, "JSON.stringify(hits)"),
+		fmt.Sprintf(`{"pointerdown":{"moved":%d,"new":%[1]d},"click":{"moved":%[1]d,"new":%d}}`, times, times-lost))
 }
 
 func TestBrowserEnvironment(t *testing.T) {

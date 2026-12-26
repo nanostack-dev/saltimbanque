@@ -66,6 +66,9 @@ func (k *Keyboard) send(ctx context.Context, op, row, target string, opts []Acti
 		case b.navigated() && errors.Is(err, context.DeadlineExceeded):
 			return p.fail(op, target, ErrNavigation, reasonOf(err), err)
 		}
+		if o, ok := errors.AsType[*obstacle](err); ok {
+			return p.fail(op, target, o.kind, o.reason, err)
+		}
 		return ignoreLost(err)
 	})
 }

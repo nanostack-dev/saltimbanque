@@ -237,7 +237,8 @@ func (c *casting) deliver() {
 // Stop ends what Start has begun and writes the file of VideoFile. It works after the page was
 // closed too. Without Start it does nothing.
 //
-// OnFrame gets no picture after Stop. Stop can be called from its function.
+// OnFrame gets no new picture after Stop. A call that has begun can still run, because Stop can be
+// called from its function.
 func (s *Screencast) Stop(ctx context.Context) error {
 	const op = "stop screencast"
 	p := s.page

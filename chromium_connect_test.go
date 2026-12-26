@@ -18,9 +18,9 @@ import (
 	"github.com/nanostack-dev/saltimbanque/internal/websocket"
 )
 
-func connectChromiumTo(t *testing.T, endpoint string, o ChromiumConnect, opts ...ConnectOption) (*Browser, *BrowserContext) {
+func connectChromiumTo(t *testing.T, endpoint string, o ChromiumConnect) (*Browser, *BrowserContext) {
 	t.Helper()
-	b, err := ConnectChromium(testContext(t), endpoint, o, opts...)
+	b, err := ConnectChromium(testContext(t), endpoint, o)
 	do(t, err)
 	t.Cleanup(func() { do(t, b.Close()) })
 	equal(t, "contexts", len(b.Contexts()), 1)
@@ -119,23 +119,17 @@ func TestConnectChromiumPagesThatDoNotAnswer(t *testing.T) {
 
 func TestConnectChromiumDownloads(t *testing.T) {
 	at, srv, ctx := testserver.Debugged(t), startServer(t), testContext(t)
-	// The second download was missed once on GitHub, and never in 500 tries elsewhere.
-	var log syncBuffer
-	t.Cleanup(func() {
-		if text := log.String(); t.Failed() {
-			t.Logf("the end of the protocol log:\n%s", text[max(0, len(text)-20_000):])
-		}
-	})
 	srv.Handle("/file", testserver.Route{Header: map[string]string{"Content-Disposition": "attachment; filename=a.txt"}, Body: "hello"})
+	srv.Handle("/other", testserver.Route{Header: map[string]string{"Content-Disposition": "attachment; filename=b.txt"}, Body: "hello"})
 	open := func(o ChromiumConnect) *Page {
-		_, c := connectChromiumTo(t, at, o, Logger(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+		_, c := connectChromiumTo(t, at, o)
 		p, err := c.NewPage(ctx)
 		do(t, err)
-		content(t, p, "<a href='"+srv.Prefix+"/file'>get</a><input type=file>")
+		content(t, p, "<a href='"+srv.Prefix+"/file'>get</a><b><a href='"+srv.Prefix+"/other'>get another</a></b><input type=file>")
 		return p
 	}
 	get := func(p *Page) (*Download, error) {
-		return p.Download(ctx, func(ctx context.Context) error { return p.Locator("a").Click(ctx) })
+		return p.Download(ctx, func(ctx context.Context) error { return p.Locator("body > a").Click(ctx) })
 	}
 	file := filepath.Join(t.TempDir(), "a.txt")
 	do(t, os.WriteFile(file, []byte("mine"), 0o600))
@@ -159,8 +153,9 @@ func TestConnectChromiumDownloads(t *testing.T) {
 	equal(t, "file", string(text), "hello")
 	do(t, d.Delete(ctx))
 
-	// One that nobody waits for is that of the user.
-	d, err = Next(ctx, p.OnDownload, func(ctx context.Context) error { return p.Locator("a").Click(ctx) }, nil)
+	// One that nobody waits for is that of the user. It has another address, because this browser
+	// can ignore a link that it has just followed, see TestLinkThatTheBrowserIgnores.
+	d, err = Next(ctx, p.OnDownload, func(ctx context.Context) error { return p.Locator("b > a").Click(ctx) }, nil)
 	do(t, err)
 	_, err = d.Open(ctx)
 	failsWith(t, err, ErrInvalid, "nobody waits")

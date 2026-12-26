@@ -5,15 +5,36 @@ import (
 	"encoding/json"
 	"image/color"
 	"image/jpeg"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
 )
 
-// pictured is what OnFrame has got.
+// pictured is what the function of one screencast has got. Each has its own: a picture of the one
+// before can still be on its way when the next one starts.
 type pictured struct {
+	free chan struct{} // the function waits until it is closed
+
+	mu     sync.Mutex
 	frames []saltimbanque.ScreencastFrame
-	free   chan struct{} // nil, or the functions wait until it is closed
+}
+
+func (p *pictured) add(f saltimbanque.ScreencastFrame) {
+	p.mu.Lock()
+	p.frames = append(p.frames, f)
+	p.mu.Unlock()
+	<-p.free
+}
+
+func (p *pictured) all() []saltimbanque.ScreencastFrame {
+	if p == nil {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.frames)
 }
 
 func init() {
@@ -101,36 +122,30 @@ func (r *runner) startCast(o options) {
 	if o.has("fps") {
 		opts = append(opts, saltimbanque.FPS(atoi(o.get("fps"))))
 	}
+	var got *pictured
 	if o.has("pictures") {
-		free := make(chan struct{})
+		got = &pictured{free: make(chan struct{})}
 		if !o.has("held") {
-			close(free)
+			close(got.free)
 		}
-		r.pictured = pictured{free: free}
-		s := r.session
-		opts = append(opts, saltimbanque.OnFrame(func(f saltimbanque.ScreencastFrame) {
-			s.mu.Lock()
-			s.pictured.frames = append(s.pictured.frames, f)
-			s.mu.Unlock()
-			<-free
-		}))
+		opts = append(opts, saltimbanque.OnFrame(got.add))
 	}
 	check(r.page.Screencast().Start(r.ctx, opts...))
+	if got != nil {
+		r.pictured = got
+	}
 }
 
-func (r *runner) castCount() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.pictured.frames)
-}
+func (r *runner) castCount() int { return len(r.pictured.all()) }
 
 // castSeen tells of the last picture and how many there are.
 func (r *runner) castSeen() any {
-	n := r.castCount()
+	frames := r.pictured.all()
+	n := len(frames)
 	if n == 0 {
 		return map[string]any{"count": 0.0}
 	}
-	last := r.pictured.frames[n-1]
+	last := frames[n-1]
 	image, err := jpeg.Decode(bytes.NewReader(last.JPEG))
 	check(err)
 	size := image.Bounds()

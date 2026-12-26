@@ -552,7 +552,7 @@ type InputEvent struct {
 	Buttons        Buttons
 	Button         Buttons // the one that this event presses or releases
 	Clicks         int     // 2 for the second press of a double click
-	DeltaX, DeltaY float64 // of Wheel
+	DeltaX, DeltaY float64 // of Wheel and TouchSwipe
 	Key            Key     // of KeyDown and KeyUp
 	Text           string  // of InsertText
 }
@@ -568,6 +568,7 @@ const (
 	KeyUp
 	InsertText // as a paste does, without key events
 	TouchTap   // a finger that comes down and goes up again, dispatched alone
+	TouchSwipe // the same with a move between
 )
 
 // Modifiers is a set of keys that are down.

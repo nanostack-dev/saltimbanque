@@ -76,7 +76,7 @@ This file learns. When a change teaches you something about Chromium, the protoc
 - The element can move between press and release: a row is added above it, or validation text appears on blur. Our guard hides the stray release, presses again where the element went and hides that press, so the page sees one whole gesture. `BTP-04` `EXT-16` `TestElementMovesWhileThePressIsDown`
 - `getClientRects` joins an inline element to one box for each line, and its middle can be a link in a label. Aim at the boxes of its texts and children, as `DOM.getContentQuads` gives them. `EXT-18` `TestPointsAreInTheContentBoxes`
 - React without keys shows other data in the same nodes, so the right node can be the wrong row. Ask the locator again at `pointerdown`. A `:hover` style, or a script at `pointerenter`, can change the name under the mouse: that is not another row. `EXT-32` `EXT-33` `TestRowsThatAreUsedAgain`
-- A guard that sees no event at all means that another document got the press: an iframe that opened under the mouse. On an iframe element it is right. `EXT-26` `EXT-27` `EXT-28`
+- A guard that sees no event at all means that another document got the press: an iframe that opened under the mouse. On an iframe element it is right. `EXT-26` `EXT-27` `EXT-28` When a document leaves an iframe under a finger, Chromium never lets go of that finger, and later taps in the page have no pointer events, until a finger begins to scroll. The click of a tap looks again what is there, so it can reach a document that has not had the touch. `TestTapAfterADocumentLeftUnderTheFinger` `TestTapWhoseClickComesToTheNextDocument`
 - A toast does not close while the mouse is on it. Move the mouse away from a cover that stays. `EXT-30`
 - A browser repeats `dragover` while the mouse rests, synthetic input does not, and SortableJS ignores its rows for 30 ms after each change. Rest over the target before the drop. `TestDrag`
 
@@ -102,7 +102,7 @@ This file learns. When a change teaches you something about Chromium, the protoc
 ### Navigation
 
 - After a refused `goto`, the late `chrome-error://` page can break the next `goto`. `EXT-11` `TestLateErrorPageIsIgnored`
-- Status 204, downloads and `mailto:` never commit: only `Network.loadingFailed` ends the wait. `Page.navigate` answers before the browser announces the download that it became. Wait for the announcement, or the next `Download` call gets that file. `ACT-11` `NAV-03` `TestDownloads`
+- Status 204, downloads and `mailto:` never commit: only `Network.loadingFailed` ends the wait. `Page.navigate` answers before the browser announces the download that it became. Wait for the announcement, or the next `Download` call gets that file. The page itself learns later still that its navigation is over, and until then Chromium ignores the same link without a word: our browsers have `IgnoreDuplicateNavs` off, and a click in one of others fails. `ACT-11` `NAV-03` `TestDownloads` `TestSameDownloadAgain` `TestLinkThatTheBrowserIgnores`
 - To remove some cookies, set them again with the time 0. Clearing all and writing the others back tells the page that those are gone. `COO-05`
 - Execution context numbers are used again after a navigation. Use `uniqueContextId`. `TestStaleWorld`
 - The browser forgets the content of a response when the page leaves, and a `Page.navigate` that follows `Network.getResponseBody` at once wins against it. Ask for the copy when the last byte is there, and navigate when the copy has come. `NET-24` `TestContentOfResponses`

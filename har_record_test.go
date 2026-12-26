@@ -3,9 +3,11 @@ package saltimbanque
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/nanostack-dev/saltimbanque/internal/har"
@@ -214,6 +216,36 @@ func TestSeveralHARsAtOnce(t *testing.T) {
 	}
 	if first.requestsWantedNow() {
 		t.Error("the page still tells of its requests")
+	}
+}
+
+// One call writes the file, and the other ones come back when it is there.
+func TestHARThatEndsTwiceAtOnce(t *testing.T) {
+	s := startServer(t)
+	b := launchBrowser(t)
+	for range 10 {
+		c, err := b.NewContext(testContext(t))
+		do(t, err)
+		p, err := c.NewPage(testContext(t))
+		do(t, err)
+		path := filepath.Join(t.TempDir(), "a.har")
+		do(t, c.Tracing().StartHAR(testContext(t), path))
+		openAt(t, p, s.Prefix+"/one-style.html")
+		var all sync.WaitGroup
+		for _, end := range []func() error{
+			func() error { return c.Tracing().StopHAR(testContext(t)) },
+			func() error { return c.Tracing().StopHAR(testContext(t)) },
+			c.Close,
+		} {
+			all.Go(func() {
+				// The last one can find nothing to do any more, and says so.
+				if err := end(); err != nil && !strings.Contains(err.Error(), "call StartHAR first") && !errors.Is(err, ErrClosed) {
+					t.Error(err)
+				}
+				equal(t, "requests", len(readHAR(t, path).Entries), 2)
+			})
+		}
+		all.Wait()
 	}
 }
 

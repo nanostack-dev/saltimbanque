@@ -64,6 +64,10 @@ var baseSwitches = []string{
 		// These ask a person for permission to reach a private address.
 		"LocalNetworkAccessChecks", "LocalNetworkAccessChecksWebRTC",
 		"Translate",
+		// The page follows no link that it has followed in the last three seconds, as long as it
+		// does not know that the first navigation is over. After a download it learns that late,
+		// and on a busy machine 57 of 3,200 clicks did nothing.
+		"IgnoreDuplicateNavs",
 	}, ","),
 	"--enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies",
 }

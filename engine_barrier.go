@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -17,6 +18,8 @@ type navBarrier struct {
 	open bool // a navigation started and has neither committed nor failed
 	seen bool // a navigation started
 	told map[driver.World]told
+
+	refused error // why the browser has not started a navigation
 }
 
 // settle waits until the main frame has no navigation under way: one that has
@@ -67,7 +70,8 @@ func (p *Page) beginBarrier() *navBarrier {
 }
 
 // wait returns when every main frame navigation that started since the barrier
-// began has committed or failed. It does not wait for "load".
+// began has committed or failed. It does not wait for "load". It fails when the browser has
+// ignored one.
 func (b *navBarrier) wait(ctx context.Context) error {
 	const stalled = "the action started a navigation and the server does not answer"
 	// One round trip: after it, the events that the input caused have arrived. The
@@ -78,7 +82,12 @@ func (b *navBarrier) wait(ctx context.Context) error {
 		}
 		return err
 	}
-	return phase(stalled, b.page.await(ctx, func() bool { return !b.open }))
+	var refused error
+	err := b.page.await(ctx, func() bool {
+		refused = b.refused
+		return !b.open
+	})
+	return cmp.Or(phase(stalled, err), refused)
 }
 
 // navigated reports whether a navigation started since the barrier began.

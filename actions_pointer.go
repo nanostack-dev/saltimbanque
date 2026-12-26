@@ -442,6 +442,11 @@ func (g *pointer) gestures(ctx context.Context, t *aimed, b *navBarrier) error {
 				}
 			}
 		}
+		if v.Stuck {
+			if err := p.freeFinger(ctx, t.spot.frame, t.at); err != nil && !retriable(err) {
+				return err
+			}
+		}
 		if v.Missed {
 			return missed(*v)
 		}
@@ -455,6 +460,11 @@ func (g *pointer) gestures(ctx context.Context, t *aimed, b *navBarrier) error {
 			case n == 1 && (byDialog || !v.Attached): // an iframe can have taken its place
 				return missed(*v)
 			case v.Attached:
+				if left, err := b.replaced(ctx, t.spot.frame, t.adapter.ctx.js); err != nil {
+					return p.afterInput(err)
+				} else if left {
+					return g.proven(ctx, t, b)
+				}
 				return &obstacle{kind: ErrCovered, final: true, reason: "the press went to another frame, which came over the element or its iframe"}
 			}
 		}
@@ -529,11 +539,16 @@ func (g *pointer) proven(ctx context.Context, t *aimed, b *navBarrier) error {
 		return left
 	}
 	next, got := b.unguarded(ctx, t.spot)
+	if g.finger && !next.stray {
+		b.tapEnds(ctx) // the click can still reach an element that has come after the touch
+		next, got = b.unguarded(ctx, t.spot)
+	}
 	switch {
 	case told.presses > 0 && !next.release, got == nil && next.stray && count == 1:
 		return nil
 	case got != nil && next.stray:
 		return &obstacle{kind: ErrCovered, final: true, reason: came + ", and " + got.Error()}
+	case g.finger && !next.tapped && (next.blank || next.release): // another try could be a second click
 	case next.stray, next.blank, next.release, told.closed:
 		return left
 	}

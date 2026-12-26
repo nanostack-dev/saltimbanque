@@ -120,7 +120,7 @@ func (c *BrowserContext) endHARs(ctx context.Context) {
 func (c *BrowserContext) recordings() []*harRecording {
 	c.browser.mu.Lock()
 	defer c.browser.mu.Unlock()
-	return slices.DeleteFunc(slices.Clone(c.hars), func(r *harRecording) bool { return r.trace != nil })
+	return slices.DeleteFunc(slices.Clone(c.hars), func(r *harRecording) bool { return r.trace != nil || !r.begun })
 }
 
 // saveHARs ends all recordings, or those with these paths, and writes them. found is false
@@ -128,9 +128,23 @@ func (c *BrowserContext) recordings() []*harRecording {
 func (c *BrowserContext) saveHARs(ctx context.Context, paths ...string) (found bool, err error) {
 	all := slices.DeleteFunc(c.recordings(), func(r *harRecording) bool { return len(paths) > 0 && !slices.Contains(paths, r.path) })
 	for _, r := range all {
-		err = errors.Join(err, r.save(ctx), r.drop())
+		err = errors.Join(err, r.finish(ctx))
 	}
 	return len(all) > 0, err
+}
+
+// finish writes the recording and forgets it. When two calls want that, such as StopHAR and the
+// close of the context, the second one waits until the first has done it.
+func (r *harRecording) finish(ctx context.Context) error {
+	if err := r.turn.take(ctx); err != nil {
+		return err
+	}
+	defer r.turn.give()
+	if r.finished {
+		return nil
+	}
+	r.finished = true
+	return errors.Join(r.save(ctx), r.drop())
 }
 
 // harRecording is the time from StartHAR to StopHAR, or the requests of a trace.
@@ -148,7 +162,11 @@ type harRecording struct {
 	queue    callbackQueue     // writes the entries, away from the dispatcher
 	open     *sync.WaitGroup   // what is still on its way
 
+	turn     turn // of finish
+	finished bool // whoever has the turn may read it
+
 	// Guarded by browserState.mu.
+	begun  bool // requests and calls are there
 	ending bool // nothing new comes to open
 	asked  map[*Request]func(*har.Body)
 
@@ -199,7 +217,7 @@ func (c *BrowserContext) newHAR(path string, opts []HARRecordOption) (*harRecord
 		return nil, err
 	}
 	_, foreign := cfg.pattern.(func(string) bool)
-	r := &harRecording{context: c, path: path, contents: cfg.bodies != har.Omit, minimal: cfg.minimal, matches: matches, foreign: foreign, file: file}
+	r := &harRecording{context: c, path: path, contents: cfg.bodies != har.Omit, minimal: cfg.minimal, matches: matches, foreign: foreign, file: file, turn: newTurn()}
 	if err := r.begin(); err != nil {
 		return nil, errors.Join(err, file.Remove())
 	}
@@ -214,6 +232,9 @@ func (r *harRecording) begin() error {
 	}
 	r.requests = r.context.record(r.ended)
 	r.calls = r.context.recordCalls(r.called)
+	r.context.browser.mu.Lock()
+	r.begun = true
+	r.context.browser.mu.Unlock()
 	return nil
 }
 

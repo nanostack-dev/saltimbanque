@@ -62,6 +62,12 @@ func find[T driver.Event](t *testing.T, e *engine, id driver.PageID, match func(
 
 func open(t *testing.T, args ...string) (*Browser, *engine) {
 	t.Helper()
+	return openWithout(t, nil, args...)
+}
+
+// openWithout starts a browser without some of our switches.
+func openWithout(t *testing.T, drop []string, args ...string) (*Browser, *engine) {
+	t.Helper()
 	path, err := Kind{}.Find(false, "")
 	switch {
 	case runtime.GOOS == "windows":
@@ -73,7 +79,7 @@ func open(t *testing.T, args ...string) (*Browser, *engine) {
 	}
 	theirs, commands := pipe(t)
 	messages, ours := pipe(t)
-	cmd := exec.Command(path, commandLine(t, driver.LaunchOptions{Profile: t.TempDir(), Args: args})...)
+	cmd := exec.Command(path, commandLine(t, driver.LaunchOptions{Profile: t.TempDir(), Drop: drop, Args: args})...)
 	cmd.ExtraFiles = []*os.File{theirs, ours}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -279,4 +285,43 @@ func TestCrashDuringDrag(t *testing.T) {
 		}
 	}
 	t.Log(ends)
+}
+
+// A browser with the feature IgnoreDuplicateNavs, which ours has not, follows a link only once
+// when it is clicked twice, and has no event for the second time.
+func TestIgnoredRepeat(t *testing.T) {
+	answer := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-answer
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close) // after the browser, which can hold a request
+	b, e := openWithout(t, []string{"--disable-features"})
+	id := newTestPage(t, b, e)
+	_, err := e.mainWorld(t, id).Call(t.Context(), driver.Call{Function: true, Source: `function(url) {
+		const a = Object.assign(document.createElement('a'), { href: url });
+		for (const at of [0, 200, 400])
+			setTimeout(() => a.click(), at);
+	}`, Args: []driver.Value{{JSON: []byte(`"` + server.URL + `/slow"`)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for seen := 0; seen < 3; {
+		e.mu.Lock()
+		seen = 0
+		for _, event := range e.events[id] {
+			if _, ok := event.(driver.NavigationRequested); ok {
+				seen++
+			}
+		}
+		changed := e.changed
+		e.mu.Unlock()
+		if seen < 3 {
+			<-changed
+		}
+	}
+	close(answer) // the page answers nothing before
+	if why := find[driver.NavigationDropped](t, e, id, nil).Why; why != repeated {
+		t.Errorf("the reason is %q", why)
+	}
 }

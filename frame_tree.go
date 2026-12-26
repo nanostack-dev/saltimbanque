@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 
@@ -220,10 +221,17 @@ func (f *Frame) abort(id driver.NavigationID, reason string, canceled bool) {
 	f.emit(navigation{url: f.url, doc: doc, err: reason, canceled: canceled})
 }
 
-// dropped ends a wish that the browser has not granted.
-func (f *Frame) dropped() {
-	if f.pending != nil && f.pending.id == "" && f.pending.request == nil {
-		f.abort("", "the browser did not start it", true)
+// dropped ends a wish that the browser has not granted. The action that has caused it fails when
+// the browser had no reason that the page could know.
+func (f *Frame) dropped(why string) {
+	if f.pending == nil || f.pending.id != "" || f.pending.request != nil {
+		return
+	}
+	f.abort("", cmp.Or(why, "the browser did not start it"), true)
+	if why != "" {
+		for b := range f.page.barriers {
+			b.refused = &obstacle{kind: ErrNavigation, final: true, reason: why}
+		}
 	}
 }
 

@@ -63,8 +63,11 @@ type (
 	NavigationRequested struct{ Frame FrameID }
 
 	// NavigationDropped means that nothing came of a NavigationRequested. It says nothing
-	// about a document whose RequestStarted was there.
-	NavigationDropped struct{ Frame FrameID }
+	// about a document whose RequestStarted was there. Why is empty when nobody knows.
+	NavigationDropped struct {
+		Frame FrameID
+		Why   string
+	}
 
 	// Navigated means that a frame shows a new document, or has a new address in the same
 	// document. The frames of the old document were detached before.

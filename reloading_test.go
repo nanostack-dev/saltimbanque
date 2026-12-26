@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
 	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 )
@@ -97,6 +98,35 @@ func testDocumentLeavesBeforeThePress(t *testing.T, press func(context.Context, 
 	})
 }
 
+// The touch of a tap finds the next document while it is still empty, and the click, which the
+// browser makes later, finds the button there. Another try would be a second click.
+func TestTapWhoseClickComesToTheNextDocument(t *testing.T) {
+	inEachPlace(t, func(t *testing.T, srv *testserver.Server, site string) {
+		srv.Handle("/first.html", testserver.Route{Body: toldPage + `<button id=b onclick="tell('old')">save</button>`})
+		for _, c := range []struct{ next, reason string }{
+			{`<button id=b onclick="tell('clicked')">save</button>`, ""},
+			{`<button onclick="tell('clicked')">delete</button>`, `another document came before the input, and <button onclick="tell('clicked')">delete</button> got the press`},
+		} {
+			srv.Handle("/next.html", testserver.Route{Body: toldPage + `<script>addEventListener('pointerup', () => { document.body.innerHTML = ` + strconv.Quote(c.next) + `; }, { once: true })</script>`})
+			_, in, frame := framedAt(t, srv, site, "/first.html", Touch())
+			p := frame().page
+			p.hooks.beforeInput = func() {
+				p.hooks.beforeInput = nil
+				replaceDocument(t, frame())
+			}
+			before := srv.Requests("/clicked")
+			err := in.Locator("#b").Tap(testContext(t))
+			if c.reason == "" {
+				do(t, err)
+			} else {
+				errorHas(t, err, c.reason)
+			}
+			script[any](t, p, "new Promise(done => setTimeout(() => done(0), 200))") // for a second click
+			equal(t, "clicks", srv.Requests("/clicked")-before, 1)
+		}
+	})
+}
+
 // A click that is reported has happened, once, also when the document leaves by itself while
 // the press is on its way. When nothing can tell, the click fails and says so. A document that
 // leaves while Delay holds the button has got the press.
@@ -115,11 +145,100 @@ func TestTapsInADocumentThatReloads(t *testing.T) {
 	testPressesInADocumentThatReloads(t, 600, func(ctx context.Context, l *Locator, _ int) (whole bool, err error) { return false, l.Tap(ctx) }, Touch())
 }
 
+// A guard in an iframe that has seen nothing: another frame got the press, or the document of the
+// iframe is about to be replaced and heard nothing any more. Only the first is a cover.
+func TestSilentGuardOfADocumentThatLeaves(t *testing.T) {
+	srv := startServer(t)
+	srv.Handle("/first.html", testserver.Route{Body: "first"})
+	srv.Handle("/next.html", testserver.Route{Body: "next", Stall: true})
+	p, _, frame := framedAt(t, srv, srv.Prefix, "/first.html")
+	f, ctx := frame(), testContext(t)
+	a, err := f.adapter(ctx)
+	do(t, err)
+	b := p.beginBarrier()
+	defer b.end()
+	replaced := func() bool {
+		left, err := b.replaced(ctx, f, a.ctx.js)
+		do(t, err)
+		return left
+	}
+	equal(t, "replaced, when nothing leaves", replaced(), false)
+
+	do(t, f.evalFunc(ctx, mainWorld, "() => { setTimeout(() => location.href = '/next.html') }", nil))
+	do(t, p.await(ctx, func() bool { return f.pending != nil }))
+	other := driver.World(nil)
+	p.browser.mu.Lock()
+	b.told[other] = told{frame: p.main, stray: true}
+	p.browser.mu.Unlock()
+	equal(t, "replaced, when another frame has the press", replaced(), false)
+
+	p.browser.mu.Lock()
+	delete(b.told, other)
+	p.browser.mu.Unlock()
+	time.AfterFunc(50*time.Millisecond, func() { srv.Release("/next.html") })
+	equal(t, "replaced, when another document comes", replaced(), true)
+}
+
+// The browser never lets go of a finger that is on an iframe when the document there leaves. Each
+// tap after that has no pointer events, in the whole page, until we free the finger. The page
+// must see nothing of that.
+func TestTapAfterADocumentLeftUnderTheFinger(t *testing.T) {
+	const listens = `<script>
+		top.got = top.got || [];
+		for (const type of ['pointerdown', 'touchstart', 'pointermove', 'touchmove', 'pointercancel', 'touchcancel', 'pointerup', 'touchend', 'scroll', 'click'])
+			addEventListener(type, e => top.got.push(type + (type === 'pointerdown' && !e.isPrimary ? ' of a second finger' : '')), true);
+	</script>`
+	for name, style := range map[string]string{"a page": "", "a page that forbids to scroll": "touch-action:none", "a modal": "modal"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv := startServer(t)
+			srv.Handle("/in.html", testserver.Route{Body: `<!doctype html><body style="margin:0;` + style + `">` + listens + `<button style="margin:20px">save</button>`})
+			frame := `<iframe id=f style="border:0;width:300px;height:200px" src="/in.html"></iframe>`
+			if style == "modal" {
+				frame = `<dialog id=d>` + frame + `</dialog><script>d.showModal()</script>`
+			}
+			srv.Handle("/around.html", testserver.Route{Body: `<!doctype html><body style="margin:0;` + style + `">` + listens + frame + `<button id=out>out</button><div style="height:3000px"></div>`})
+			p := isolatedPage(t, Touch(), HydrationGrace(0))
+			openAt(t, p, srv.Prefix+"/around.html")
+			button := p.FrameLocator("#f").Locator("button")
+			got := func() string {
+				return script[string](t, p, "() => { const all = got.join(); got = []; return all }")
+			}
+			do(t, button.Tap(testContext(t)))
+			whole := got()
+			equal(t, "a tap", whole, "pointerdown,touchstart,pointerup,touchend,click")
+
+			box, err := button.BoundingBox(testContext(t))
+			do(t, err)
+			s, err := p.Chromium().NewSession(testContext(t))
+			do(t, err)
+			touch := func(kind string, points ...map[string]any) {
+				do(t, s.Send(testContext(t), "Input.dispatchTouchEvent", map[string]any{"type": kind, "touchPoints": append([]map[string]any{}, points...)}, nil))
+			}
+			touch("touchStart", map[string]any{"x": box.X + 5, "y": box.Y + 5})
+			do(t, p.Evaluate(testContext(t), "() => new Promise(done => { f.onload = () => done(); f.contentWindow.location.reload() })", nil))
+			touch("touchEnd")
+			got()
+
+			for range 2 {
+				do(t, button.Tap(testContext(t)))
+				equal(t, "a tap after it", got(), whole)
+			}
+			equal(t, "how far the page has scrolled", script[float64](t, p, "scrollY + f.contentWindow.scrollY"), 0)
+			equal(t, "what is left in the page", script[int](t, p, "document.querySelectorAll('[popover]').length"), 0)
+		})
+	}
+}
+
 // press reports whether its success stands for a click, and not only for a press.
 func testPressesInADocumentThatReloads(t *testing.T, lifeMS int, press func(ctx context.Context, l *Locator, n int) (whole bool, err error), opts ...ContextOption) {
 	inEachPlace(t, func(t *testing.T, srv *testserver.Server, site string) {
 		srv.Handle("/reloads.html", testserver.Route{Body: toldPage + `<p id=p></p><script>
-			setTimeout(() => { p.innerHTML = "<button id=b onpointerdown=tell('pressed') onclick=tell('clicked') style=margin:20px>save</button>"; }, 30);
+			setTimeout(() => { p.innerHTML = "<button id=b onpointerdown=press() onclick=clicked() style=margin:20px>save</button>"; }, 30);
+			// The click of a tap can come to a button that has not had the touch.
+			let down = false;
+			const press = () => { down = true; tell('pressed'); };
+			const clicked = () => { if (!down) tell('pressed'); down = false; tell('clicked'); };
 			setTimeout(() => location.reload(), ` + strconv.Itoa(lifeMS) + `)</script>`})
 		_, in, _ := framedAt(t, srv, site, "/reloads.html", opts...)
 		before, pressed, clicks, presses, unknown := srv.Requests("/clicked"), srv.Requests("/pressed"), 0, 0, 0
@@ -143,6 +262,9 @@ func testPressesInADocumentThatReloads(t *testing.T, lifeMS int, press func(ctx 
 			t.Errorf("%d clicks arrived, but %d were reported and %d are unknown", n, clicks+presses, unknown)
 		}
 		t.Logf("%d of 30 are unknown", unknown)
+		if clicks+presses == 0 {
+			t.Error("not one was reported, so this proves nothing")
+		}
 	})
 }
 

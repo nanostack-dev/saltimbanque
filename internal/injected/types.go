@@ -221,11 +221,18 @@ type StopResult struct {
 	Disabled  bool     `json:"disabled"`  // it is disabled now
 	Downloads bool     `json:"downloads"` // the click was on a link that is a download
 	Framed    bool     `json:"framed"`    // the point is in an iframe inside the element: no event comes here
+	Stuck     bool     `json:"stuck"`     // missed, because the browser holds an earlier finger: use Free
 	Stale     bool     `json:"stale"`     // missed, because the locator does not find the element any more
 	Cover     string   `json:"cover"`
 	Silent    bool     `json:"silent"` // no event at all since the verdict before: the guard stays
 	Held      bool     `json:"held"`   // the release has not come: the guard stays
 	Events    []string `json:"events"` // types of the first ones, in order
+}
+
+// FreeArgs prepares the outermost document of a process for a swipe that makes the browser let
+// go of a finger, and cleans up after it.
+type FreeArgs struct {
+	On bool `json:"on"`
 }
 
 // StrayArgs asks what got a press that came without a guard.

@@ -4120,7 +4120,8 @@ func (s *Screencast) Start(opts ...saltimbanque.ScreencastOption) {
 // Stop ends what Start has begun and writes the file of VideoFile. It works after the page was
 // closed too. Without Start it does nothing.
 //
-// OnFrame gets no picture after Stop. Stop can be called from its function.
+// OnFrame gets no new picture after Stop. A call that has begun can still run, because Stop can be
+// called from its function.
 func (s *Screencast) Stop() {
 	s.s.Helper()
 	ctx, cancel := s.s.call()
@@ -4130,6 +4131,9 @@ func (s *Screencast) Stop() {
 }
 
 // Tap touches a point with one finger. The context needs a touch screen, see Locator.Tap.
+//
+// It does not look at what the page gets. When the document of an iframe has left under a finger,
+// the browser sends the taps that follow without pointer events. Locator.Tap sees that and ends it.
 //
 //	p.Touchscreen().Tap(40, 60)
 func (t *Touchscreen) Tap(x float64, y float64) {

@@ -955,11 +955,14 @@
       hide(event, true);
       return;
     }
+    // A touch begins with pointerdown, except when the browser holds an earlier finger, see free.
+    if (!guard.events.length && type === 'touchstart')
+      guard.miss = { stuck: true, reason: 'the browser still holds the finger of an earlier tap, whose document has left' };
     const follows = guard.isTouch && !type.startsWith('pointer') && !touchEvents.includes(type);
     if (follows && (!guard.events.length || guard.down))
       return; // a move of the mouse before the tap
     if (!guard.events.length) {
-      guard.miss = guard.leaves ? { reason: 'the page began to leave before the press' } : judge(event, guard);
+      guard.miss = guard.leaves ? { reason: 'the page began to leave before the press' } : guard.miss || judge(event, guard);
       if (guard.miss)
         relay.tell('miss');
     }
@@ -1084,11 +1087,48 @@
       disabled: matches(target, ':disabled'),
       missed: !!miss,
       stale: !!miss && !!miss.stale,
+      stuck: !!miss && !!miss.stuck,
       attached: isConnected(target),
       downloads: downloads(last, target),
       cover: miss && miss.cover || '',
       reason: miss ? miss.reason : '',
     };
+  }
+
+  // When the document of an iframe leaves while a finger is on it, the browser never lets go
+  // of that finger: each later tap in the page has touch events and no pointer events. Only a
+  // finger that begins to scroll makes it forget them all. This gives such a finger something
+  // to scroll that is not of the page, and hides it.
+  // The swipe goes on by itself for a moment, and a touch that comes then only stops it: it gets
+  // no click. So the end waits for that.
+  let scroller = null;
+  let swiped = null; // resolves when the scroller stands still again
+  async function free({ on }) {
+    if (scroller && !on)
+      await Promise.race([swiped, new Promise(done => after(1000, done))]);
+    if (scroller)
+      scroller.remove();
+    scroller = null;
+    relay.freeing = on;
+    if (!on)
+      return { status: 'ok' };
+    const host = scroller = document.createElement('div');
+    const pane = document.createElement('div');
+    const content = document.createElement('div');
+    const cover = 'position:fixed;inset:0;margin:0;border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;opacity:0;touch-action:auto;';
+    host.style.cssText = cover;
+    pane.style.cssText = cover + 'overflow:scroll;overscroll-behavior:none';
+    content.style.cssText = 'height:calc(100vh + 100px)'; // the end is near
+    swiped = new Promise(done => pane.addEventListener('scrollend', done, { once: true }));
+    host.popover = 'manual'; // over everything
+    host.attachShadow({ mode: 'closed' }).append(pane); // the page hears no scroll event from there
+    pane.append(content);
+    const modals = document.querySelectorAll('dialog:modal');
+    (modals[modals.length - 1] || document.documentElement).append(host); // what is outside of a modal gets no touch
+    host.showPopover();
+    after(3000, () => scroller === host && free({ on: false })); // when nobody comes back
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return { status: 'ok' };
   }
 
   // Says whether the press that came when no guard was here hit what the selector finds.
@@ -2262,6 +2302,7 @@
     finish: [finish, ['guard']],
     stop: [stop, ['guard', 'keep', 'drop']],
     stray: [stray, ['selector']],
+    free: [free, ['on']],
     expect: [expect, [...query, 'expression', 'expressionArg', 'isNot', 'expectedText', 'expectedNumber', 'useInnerText', 'pseudo', 'snapshot', 'template']],
     read: [read, [...query, 'what', 'name']],
     aria: [aria, [...query, 'forAI', 'boxes', 'depth', 'number']],

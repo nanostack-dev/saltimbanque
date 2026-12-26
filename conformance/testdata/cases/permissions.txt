@@ -75,9 +75,15 @@ goto {CROSS}/set-cookie.html
 goto /my-frame.html
 in 1 want "granted" navigator.permissions.query({ name: 'storage-access' }).then(r => r.state)
 in 1 want [true, true] document.requestStorageAccess().then(() => true, () => false).then(async ok => [ok, await document.hasStorageAccess()])
-want "granted" navigator.permissions.query({ name: 'local-fonts' }).then(r => r.state)
-want true queryLocalFonts().then(fonts => fonts.length > 0)
 want "screen" navigator.wakeLock.request('screen').then(lock => lock.type)
+# A Mac can need more than ten seconds to list its fonts. A refusal is an empty list, and comes at once: when one has come, the call before it was not refused.
+eval () => { window.fonts = queryLocalFonts().then(fonts => fonts.length > 0); }
+want "granted" navigator.permissions.query({ name: 'local-fonts' }).then(r => r.state)
+revoke
+grant notifications
+want "denied" navigator.permissions.query({ name: 'local-fonts' }).then(r => r.state)
+want 0 queryLocalFonts().then(fonts => fonts.length)
+want true Promise.race([fonts, new Promise(done => setTimeout(done, 0, true))])
 
 === EXT-301 P1 What all origins have stays when one origin gets more
 # saltimbanque, no upstream test. In Playwright the list of the origin takes the place of the other.

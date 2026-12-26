@@ -53,7 +53,7 @@ func (p *Page) apply(e driver.Event) {
 	case driver.NavigationRequested:
 		p.inFrame(e.Frame, func(f *Frame) { f.requested("", nil) })
 	case driver.NavigationDropped:
-		p.inFrame(e.Frame, (*Frame).dropped)
+		p.inFrame(e.Frame, func(f *Frame) { f.dropped(e.Why) })
 	case driver.Navigated:
 		p.inFrame(e.Frame, func(f *Frame) {
 			if e.SameDocument {

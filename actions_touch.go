@@ -43,6 +43,9 @@ type Touchscreen struct{ page *Page }
 
 // Tap touches a point with one finger. The context needs a touch screen, see Locator.Tap.
 //
+// It does not look at what the page gets. When the document of an iframe has left under a finger,
+// the browser sends the taps that follow without pointer events. Locator.Tap sees that and ends it.
+//
 //	err := page.Touchscreen().Tap(ctx, 40, 60)
 func (t *Touchscreen) Tap(ctx context.Context, x, y float64) error {
 	return t.page.inputAction(ctx, "touchscreen tap", "", func(ctx context.Context) error {

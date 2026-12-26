@@ -423,7 +423,7 @@ func (r *Response) copy() {
 		mu.Lock()
 		defer mu.Unlock()
 		if err == nil { // or whoever reads the body tries again and gets the error
-			r.body, r.loaded = body, true
+			r.store(body)
 		}
 		r.copying = false
 		p.leases--

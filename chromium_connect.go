@@ -47,6 +47,10 @@ type ChromiumConnect struct {
 // one, and it needs Local. The options of Launch that a running browser cannot take over, such
 // as Dialer, are those of the program that has started it.
 //
+// A Chromium that was started without --disable-features=IgnoreDuplicateNavs can ignore a link that
+// a page has followed less than three seconds before, such as a second download of one file. The
+// click fails then, and says so.
+//
 //saltimbanquetest:plain
 func ConnectChromium(ctx context.Context, endpoint string, o ChromiumConnect, opts ...ConnectOption) (*Browser, error) {
 	cfg := &connectConfig{}

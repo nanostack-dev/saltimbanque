@@ -68,7 +68,7 @@ type session struct {
 	highlights map[string]*saltimbanque.Listener
 
 	protocols    map[string]*protocol
-	pictured     pictured                          // by the screencast
+	pictured     *pictured                         // by the last screencast with a function
 	overlays     map[string]*saltimbanque.Listener // of cast overlay, and the one of cast actions
 	remote       connections
 	toolAnswer   any // of WebMCP

@@ -33,7 +33,7 @@ func (p *Page) Dispatch(ctx context.Context, target driver.FrameID, events ...dr
 			return p.await(ctx, drop)
 		case e.Kind == driver.MouseMove && e.Buttons&driver.Left != 0:
 			return p.moveAndDrag(ctx, e)
-		case e.Kind == driver.TouchTap:
+		case e.Kind == driver.TouchTap, e.Kind == driver.TouchSwipe:
 			return p.tap(ctx, e)
 		}
 	}
@@ -52,7 +52,11 @@ func (p *Page) tap(ctx context.Context, e driver.InputEvent) error {
 	touch := func(typ string, fingers ...params) *cdp.Call {
 		return p.top.cdp.Start("Input.dispatchTouchEvent", params{"type": typ, "modifiers": e.Modifiers, "touchPoints": append([]params{}, fingers...)})
 	}
-	if err := p.await(ctx, touch("touchStart", params{"x": e.At.X, "y": e.At.Y}), touch("touchEnd")); err != nil {
+	calls := []*cdp.Call{touch("touchStart", params{"x": e.At.X, "y": e.At.Y})}
+	if e.Kind == driver.TouchSwipe {
+		calls = append(calls, touch("touchMove", params{"x": e.At.X + e.DeltaX, "y": e.At.Y + e.DeltaY}))
+	}
+	if err := p.await(ctx, append(calls, touch("touchEnd"))...); err != nil {
 		return &driver.SentError{Err: err}
 	}
 	return nil

@@ -34,7 +34,8 @@ type session struct {
 	scripts   map[int]string // ids of the browser by number; empty until the answer comes
 	bindings  map[string]bool
 	dialog    driver.DialogID // the last one
-	wish      driver.FrameID  // asked for a document, and the browser has not started on it
+	wish      wish            // that the browser has not started on
+	granted   wish            // the last one that it has started on
 	window    int             // that shows the page; 0 without one
 	waiting   int             // answers of the set-up that are missing
 	sentAll   bool
@@ -246,15 +247,31 @@ func (s *session) onEvent(method string, raw json.RawMessage) {
 	})
 }
 
+// wish is a document that a page has asked for.
+type wish struct {
+	frame driver.FrameID
+	url   string
+	at    time.Time
+}
+
+// repeatLimit is how long the browser takes an equal wish for a repeat of the one before, when
+// its feature IgnoreDuplicateNavs is on. A browser that we start has it off.
+const repeatLimit = 3 * time.Second
+
+const repeated = "the browser ignored the navigation, because it takes it for a repeat of the one before: wait three seconds, or start the browser with --disable-features=IgnoreDuplicateNavs"
+
 // checkWish asks once more when the page has handed a navigation over and the browser says
-// nothing of it. The browser can drop it, as when a press comes at that moment, and has no
-// event for that.
-func (s *session) checkWish(frame driver.FrameID) {
+// nothing of it. The browser can drop it, and has no event for that.
+func (s *session) checkWish(w wish) {
+	dropped := driver.NavigationDropped{Frame: w.frame}
+	if g := s.granted; g.frame == w.frame && g.url == w.url && w.at.Sub(g.at) < repeatLimit {
+		dropped.Why = repeated
+	}
 	s.cdp.Send("Page.enable", nil, func(json.RawMessage, error) {
 		s.page.change(func() {
-			if s.wish == frame {
-				s.wish = ""
-				s.page.tell(driver.NavigationDropped{Frame: frame})
+			if s.wish == w {
+				s.wish = wish{}
+				s.page.tell(dropped)
 			}
 		})
 	})
@@ -284,16 +301,19 @@ func (s *session) onRendererEvent(method string, raw json.RawMessage) {
 	case "Page.frameRequestedNavigation":
 		e := decode[struct {
 			FrameID     driver.FrameID `json:"frameId"`
+			URL         string         `json:"url"`
 			Disposition string         `json:"disposition"`
 		}](raw)
 		if s.owned(e.FrameID) != nil && e.Disposition == "currentTab" {
-			s.wish = e.FrameID
+			s.wish = wish{e.FrameID, e.URL, time.Now()}
 			s.page.tell(driver.NavigationRequested{Frame: e.FrameID})
 		}
 	case "Page.frameStartedNavigating":
-		s.wish = ""
+		if s.wish != (wish{}) {
+			s.granted, s.wish = s.wish, wish{}
+		}
 	case "Page.frameClearedScheduledNavigation":
-		if s.wish != "" {
+		if s.wish != (wish{}) {
 			s.checkWish(s.wish)
 		}
 	case "Page.frameDetached":
