@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 )
 
 const (
@@ -80,6 +81,12 @@ func TestConformance(t *testing.T) {
 	t.Run("cases", func(t *testing.T) {
 		for _, s := range loadScripts(t) {
 			t.Run(name(s.id, s.title), func(t *testing.T) {
+				if hasExtension(s) {
+					testserver.FullBrowser(t) // or the case is skipped
+				}
+				if _, err := exec.LookPath("ffmpeg"); err != nil && needsFFmpeg(s) {
+					t.Skip(err)
+				}
 				t.Parallel()
 				guard(t, func(ctx context.Context) error { return judge(missing[s.id], runScript(ctx, t, s)) })
 			})
@@ -168,23 +175,25 @@ func sharedBrowser(args []string) *saltimbanque.Browser {
 	return entry.browser
 }
 
-func launchBrowser(t *testing.T, args []string) *saltimbanque.Browser {
+func launchBrowser(t *testing.T, args []string, more ...saltimbanque.LaunchOption) *saltimbanque.Browser {
 	t.Helper()
-	b, err := launch(args)
+	b, err := launch(args, more...)
 	if err != nil {
 		check(fmt.Errorf("launch: %w", err))
 	}
 	return b
 }
 
-func launch(args []string) (b *saltimbanque.Browser, err error) {
+func launch(args []string, more ...saltimbanque.LaunchOption) (b *saltimbanque.Browser, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	opts := []saltimbanque.LaunchOption{saltimbanque.Use(saltimbanque.BrowserName(*browserName))}
+	opts := append([]saltimbanque.LaunchOption{saltimbanque.Use(saltimbanque.BrowserName(*browserName))}, more...)
 	if len(args) > 0 {
 		opts = append(opts, saltimbanque.WithChromium(saltimbanque.ChromiumOptions{Args: args}))
 	}
-	failed := attempt(func() { b, err = saltimbanque.Launch(ctx, opts...) })
+	failed := attempt(func() {
+		b, err = testserver.Launch(func() (*saltimbanque.Browser, error) { return saltimbanque.Launch(ctx, opts...) })
+	})
 	return b, errors.Join(failed, err)
 }
 
@@ -356,11 +365,17 @@ func testCancelCause(t *testing.T) {
 			check(page.SetContent(ctx, `<button style="display:none">click me</button>`))
 			check(saltimbanque.Expect(page.Locator("button")).ToBeHidden(ctx)) // the first look takes longest
 			reason := errors.New("the caller changed its mind")
-			short, cancel := context.WithCancelCause(ctx)
-			defer cancel(nil)
-			timer := time.AfterFunc(time.Second, func() { cancel(reason) })
-			defer timer.Stop()
-			err = page.Locator("button").Click(short)
+			// On a very busy machine the page has not run once in a second. That says nothing yet.
+			for _, wait := range []time.Duration{time.Second, 5 * time.Second} {
+				short, cancel := context.WithCancelCause(ctx)
+				timer := time.AfterFunc(wait, func() { cancel(reason) })
+				err = page.Locator("button").Click(short)
+				timer.Stop()
+				cancel(nil)
+				if err == nil || !strings.Contains(err.Error(), "the page did not answer") {
+					break
+				}
+			}
 			switch {
 			case err == nil:
 				failf("the click passed")

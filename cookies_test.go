@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestStateFile(t *testing.T) {
 		"_crHasCrossSiteAncestor":false,"partitionKey":"https://foo.com"}],"origins":[{"origin":"https://foo.com","localStorage":[{"name":"k","value":"v"}]}]}`
 	for text, want := range map[string]string{
 		upstream: "",
-		strings.Replace(upstream, `"localStorage"`, `"indexedDB":[],"localStorage"`, 1): `something else than cookies and local storage: json: unknown field "indexedDB"`,
+		strings.Replace(upstream, `"origins"`, `"secrets":[],"origins"`, 1): `something else than cookies, the storage of origins and passkeys: json: unknown field "secrets"`,
 		"":  "EOF",
 		"[": "load the state",
 	} {
@@ -132,6 +133,27 @@ func TestCookieAddresses(t *testing.T) {
 		}
 		if got := (Cookie{Domain: hostOf(u), Path: "/", Secure: true}).goesTo(&url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}); got != want {
 			t.Errorf("a secure cookie goes to %s: %v", address, got)
+		}
+	}
+}
+
+// What a script has set right before is there too, also from an iframe.
+func TestCookiesOfAScriptThatJustRan(t *testing.T) {
+	t.Parallel()
+	s := startServer(t)
+	p := openPage(t)
+	openAt(t, p, s.Prefix+"/empty.html")
+	do(t, p.SetContent(testContext(t), `<iframe name="inner" src="`+s.Prefix+`/empty.html"></iframe>`))
+	for i := range 100 {
+		value, from := strconv.Itoa(i), p.MainFrame()
+		if i%2 == 1 {
+			from = p.Frame("inner")
+		}
+		do(t, from.Evaluate(testContext(t), "v => { document.cookie = 'n=' + v }", nil, value))
+		list, err := p.Context().Cookies(testContext(t))
+		do(t, err)
+		if len(list) != 1 || list[0].Value != value {
+			t.Fatalf("round %d: %+v", i, list)
 		}
 	}
 }

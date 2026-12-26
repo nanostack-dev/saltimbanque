@@ -1,0 +1,128 @@
+[
+ {
+  "id": "LCM-01",
+  "priority": "P0",
+  "title": "The same elements in others",
+  "upstream": "playwright tests/page/locator-query.spec.ts:243 LO-177"
+ },
+ {
+  "id": "LCM-02",
+  "priority": "P1",
+  "title": "A locator in another, with and and or",
+  "upstream": "playwright tests/page/locator-query.spec.ts:228 LO-176"
+ },
+ {
+  "id": "LCM-03",
+  "priority": "P1",
+  "title": "Within an iframe",
+  "upstream": "playwright tests/page/locator-query.spec.ts:272 LO-179"
+ },
+ {
+  "id": "LCM-05",
+  "priority": "P1",
+  "title": "A name changes nothing",
+  "upstream": "playwright tests/page/locator-convenience.spec.ts:203 LO-073, LO-074, LO-078"
+ },
+ {
+  "id": "LCM-10",
+  "priority": "P1",
+  "title": "The locator that people should use",
+  "upstream": "playwright tests/library/selector-generator.spec.ts:46 GN-028, GN-029, GN-031, GN-032, GN-033, GN-035, GN-042, GN-049, GN-051, GN-055, GN-065, GN-082"
+ },
+ {
+  "id": "LCM-11",
+  "priority": "P1",
+  "title": "The better locator in an iframe",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:137 AR-052, AR-083"
+ },
+ {
+  "id": "LCM-12",
+  "priority": "P2",
+  "title": "No better locator without an element",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:150 AR-052"
+ },
+ {
+  "id": "LCM-20",
+  "priority": "P1",
+  "title": "A box around the element",
+  "upstream": "playwright tests/page/locator-highlight.spec.ts:22 LO-114, LO-193, LO-195"
+ },
+ {
+  "id": "LCM-21",
+  "priority": "P1",
+  "title": "The boxes come back in a new document",
+  "upstream": "playwright tests/library/locator-highlight.spec.ts:114 LO-196, LO-197"
+ },
+ {
+  "id": "LCM-22",
+  "priority": "P1",
+  "title": "A box in an iframe",
+  "upstream": "playwright tests/library/locator-highlight.spec.ts:189 LO-199"
+ },
+ {
+  "id": "LCM-30",
+  "priority": "P0",
+  "title": "Only visible elements",
+  "upstream": "playwright tests/library/browsercontext-basic.spec.ts:86 BC-084"
+ },
+ {
+  "id": "LCM-40",
+  "priority": "P1",
+  "title": "A selector engine",
+  "upstream": "playwright tests/library/selectors-register.spec.ts:29 SE-160, SE-162"
+ },
+ {
+  "id": "LCM-41",
+  "priority": "P1",
+  "title": "A selector engine in the world of the page",
+  "upstream": "playwright tests/library/selectors-register.spec.ts:92 SE-163"
+ },
+ {
+  "id": "LCM-42",
+  "priority": "P1",
+  "title": "What a selector engine does later changes nothing",
+  "upstream": "playwright tests/page/selectors-register.spec.ts:22 SE-154, SE-155, SE-156, SE-157, SE-158"
+ },
+ {
+  "id": "LCM-43",
+  "priority": "P2",
+  "title": "A selector engine for each element",
+  "upstream": "playwright tests/library/selectors-register.spec.ts:156 SE-166"
+ },
+ {
+  "id": "LCM-44",
+  "priority": "P2",
+  "title": "A selector engine that returns no elements",
+  "upstream": "playwright tests/library/selectors-register.spec.ts:171 SE-167"
+ },
+ {
+  "id": "LCM-45",
+  "priority": "P1",
+  "title": "A box with an engine of the page's world",
+  "upstream": "playwright tests/library/locator-highlight.spec.ts:152 LO-198"
+ },
+ {
+  "id": "LCM-50",
+  "priority": "P2",
+  "title": "More kinds of the better locator",
+  "upstream": "playwright tests/library/selector-generator.spec.ts:56 GN-030, GN-034, GN-036 to GN-041, GN-043 to GN-048, GN-050, GN-052 to GN-054, GN-056 to GN-064, GN-066 to GN-081, GN-083 to GN-105"
+ },
+ {
+  "id": "LCM-51",
+  "priority": "P2",
+  "title": "Mistakes when an engine is registered, an engine for all contexts, an engine from a file",
+  "upstream": "playwright tests/library/selectors-register.spec.ts:57 SE-161, SE-162, SE-164, SE-165, page/selectors-register.spec.ts:122 SE-159"
+ },
+ {
+  "id": "LCM-52",
+  "priority": "P2",
+  "title": "The text beside a box, and a style as an object",
+  "upstream": "playwright tests/page/locator-highlight.spec.ts:25 LO-114, library/locator-highlight.spec.ts:50 LO-194"
+ },
+ {
+  "id": "LCM-53",
+  "priority": "P2",
+  "title": "A capture with nth, and common frames",
+  "upstream": "playwright tests/page/locator-query.spec.ts:45 LO-159, LO-178, LO-179, LO-180, LO-182"
+ }
+]

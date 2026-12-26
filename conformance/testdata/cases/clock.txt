@@ -1,0 +1,250 @@
+=== CLK-01 P0 RunFor runs the timers that are due
+# playwright tests/library/page-clock.spec.ts:43 CK-001, CK-002, CK-003, CK-004, CK-005, CK-006, CK-009, CK-010, CK-011 (Apache-2.0)
+clock install 0
+clock pause 1000
+eval () => { window.calls = []; setTimeout(() => calls.push(1)); }
+clock run 0s
+want [1] calls
+eval () => { calls.length = 0; setTimeout(() => calls.push(1), 100); }
+clock run 10ms
+want [] calls
+clock run 90ms
+want [1] calls
+eval () => { calls.length = 0; for (const [i, ms] of [100, 100, 99, 100].entries()) setTimeout(() => calls.push(i), ms); }
+clock run 100ms
+want [2, 0, 1, 3] calls
+eval () => { window.count = 0; window.interval = setInterval(() => count++, 4000); }
+clock run 8s
+want 2 count
+eval () => { clearInterval(interval); count = 0; window.interval = setInterval(() => count++, 6000); }
+clock run 1m
+want 10 count
+eval () => { clearInterval(interval); count = 0; window.interval = setInterval(() => count++, 10000); }
+clock run 2h34m10s
+want 925 count
+
+=== CLK-02 P0 A timer that throws
+# playwright tests/library/page-clock.spec.ts:98 CK-007 (Apache-2.0)
+clock install 0
+clock pause 1000
+eval () => { window.calls = 0; setTimeout(() => { throw new Error('of the timer'); }, 100); setTimeout(() => calls++, 120); }
+fails any text="of the timer" clock run 120ms
+want 1 calls
+want 1120 Date.now()
+
+=== CLK-03 P0 Date goes on while timers run
+# playwright tests/library/page-clock.spec.ts:107 CK-008, CK-013, CK-017, CK-025 (Apache-2.0)
+clock install 0
+clock pause 1000
+want 1000 new Date().getTime()
+clock system 0
+eval () => { window.calls = []; window.interval = setInterval(() => calls.push(new Date().getTime()), 10); }
+clock run 100ms
+want [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] calls
+eval clearInterval(interval)
+clock system 0
+clock run 200ms
+want 200 Date.now()
+clock system 1400
+want 1400 Date.now()
+
+=== CLK-04 P0 FastForward runs each timer once
+# playwright tests/library/page-clock.spec.ts:186 CK-014, CK-015, CK-016 (Apache-2.0)
+clock install 0
+clock pause 1000
+goto /empty.html
+eval () => { window.calls = []; setTimeout(() => calls.push(Date.now()), 1000); }
+clock forward 500ms
+want [] calls
+clock forward 1200h
+want [4320001500] calls
+want 4320001500 Date.now()
+reload
+want 4320001500 Date.now()
+
+=== CLK-05 P0 Everything that tells the time
+# playwright tests/library/page-clock.spec.ts:240 CK-019, CK-020, CK-021, CK-022, CK-023, CK-024, CK-026 (Apache-2.0)
+clock install 1000
+clock pause 2000
+want 1000 performance.timeOrigin
+want 1000 performance.now()
+want "number" typeof setTimeout(() => {}, 1000)
+eval () => { window.count = 0; clearTimeout(setTimeout(() => count++, 1000)); clearInterval(setInterval(() => count++, 500)); }
+clock run 1s
+want 0 count
+eval () => { window.interval = setInterval(() => count++, 500); }
+clock run 1s
+want 2 count
+eval () => { clearInterval(interval); setInterval(() => count++); }
+clock forward 0s
+want 3 count
+clock forward 1s
+want 4 count
+clock run 10ms
+want 14 count
+want ["1970", "1/1/1970, 12:00:05 AM"] [String(new Date().getUTCFullYear()), new Date(Math.floor(Date.now() / 1000) * 1000).toLocaleString('en-US', { timeZone: 'UTC' })]
+eval () => { window.frame = 0; requestAnimationFrame(() => frame++); requestIdleCallback(() => frame++); }
+clock run 100ms
+want 2 frame
+
+=== CLK-06 P0 Popups have the same time
+# playwright tests/library/page-clock.spec.ts:326 CK-027, CK-028, CK-029, CK-030 (Apache-2.0)
+route /popup.html body="<script>window.time = Date.now()</script>"
+clock install 0
+clock pause 2015-09-25T00:00:00Z
+popup eval () => { window.open('about:blank') }
+want 1443139200000 Date.now()
+clock run 1s
+want 1443139201000 Date.now()
+tab 0
+want 1443139201000 Date.now()
+popup eval () => { window.open('about:blank') }
+want 1443139201000 Date.now()
+goto /empty.html
+sleep 300ms
+popup eval () => { window.open('/popup.html') }
+soon 1443139201000 window.time
+clock resume
+sleep 300ms
+tab 2
+popup eval () => { window.open('/popup.html') }
+soon true window.time >= 1443139201300
+
+=== CLK-07 P0 A time that is fixed
+# playwright tests/library/page-clock.spec.ts:392 CK-031, CK-032, CK-033, CK-034 (Apache-2.0)
+clock fixed 0
+want 1 new Promise(f => setTimeout(() => f(1), 1))
+clock fixed 100
+want 100 Date.now()
+clock fixed 200
+want 200 Date.now()
+clock forward 20ms
+want 200 Date.now()
+eval () => { setTimeout(() => window.at = Date.now()); }
+clock run 0s
+want 200 at
+goto /empty.html
+want 200 Date.now()
+clock system 300
+want true Date.now() >= 300 && Date.now() < 5000
+
+=== CLK-08 P0 The clock runs on
+# playwright tests/library/page-clock.spec.ts:428 CK-035, CK-036, CK-037, CK-047, CK-048 (Apache-2.0)
+clock install 0
+goto /empty.html
+sleep 300ms
+want true Date.now() >= 300 && Date.now() < 5000 && Number.isInteger(Date.now())
+clock run 10s
+want true Date.now() >= 10300 && Date.now() < 16000
+clock forward 10s
+want true Date.now() >= 20300 && Date.now() < 26000
+goto {CROSS}/empty.html
+want true Date.now() >= 20300 && Date.now() < 26000 && Number.isInteger(Date.now())
+eval () => { window.count = 0; setInterval(() => count++, 20); }
+soon true count > 2
+
+=== CLK-09 P0 Pause, move and resume
+# playwright tests/library/page-clock.spec.ts:461 CK-038, CK-040, CK-041 (Apache-2.0)
+clock install 0
+goto /empty.html
+clock pause 60000
+sleep 200ms
+want 60000 Date.now()
+clock forward 1s
+want 61000 Date.now()
+fails any text="past" clock pause 30000
+clock resume
+soon true Date.now() > 61000 && Date.now() < 70000
+clock pause 120000
+want 120000 Date.now()
+
+=== CLK-10 P0 A timer that starts in a timer waits for its turn
+# playwright tests/library/page-clock.spec.ts:502 CK-042, CK-043, CK-044 (Apache-2.0)
+clock install 0
+goto /empty.html
+clock pause 1000
+repeat move=forward,run <<
+  repeat start=fn=>fn(),fn=>{Promise.resolve().then(fn)} <<<
+    eval () => { window.calls = []; setTimeout(() => { calls.push('outer'); ({start})(() => setTimeout(() => calls.push('inner'), 0)); }, 1000); }
+    clock {move} 1s
+    want ["outer"] calls
+    clock {move} 1ms
+    want ["outer", "inner"] calls
+  >>>
+>>
+
+=== CLK-11 P0 The next page stays paused
+# playwright tests/library/page-clock.spec.ts:550 CK-045, CK-046, CK-220 (Apache-2.0)
+route /timer.html body="<script>setTimeout(() => document.documentElement.dataset.fired = 'true', 0);</script>"
+clock pause 1000
+goto /empty.html
+sleep 200ms
+want [0, 1000] [performance.now(), Date.now()]
+init-script page () => { window.early = Date.now(); }
+goto /timer.html
+want [1000, 1000] [early, Date.now()]
+clock run 1s
+goto {CROSS}/empty.html
+goto /timer.html
+want 2000 Date.now()
+sleep 300ms
+want [2000, null] [Date.now(), document.documentElement.dataset.fired ?? null]
+clock run 0s
+want "true" document.documentElement.dataset.fired
+
+=== CLK-12 P0 Temporal and Intl
+# playwright tests/library/page-clock.spec.ts:627 CK-049, CK-050, CK-051, CK-052 (Apache-2.0)
+options timezone=America/Los_Angeles
+clock fixed 2020-01-01T00:00:00Z
+goto /empty.html
+want ["2020-01-01T00:00:00Z", "2020-01-01T00:00:00+00:00[UTC]", "2020-01-01T00:00:00", "2020-01-01", "00:00:00"] [Temporal.Now.instant(), Temporal.Now.zonedDateTimeISO('UTC'), Temporal.Now.plainDateTimeISO('UTC'), Temporal.Now.plainDateISO('UTC'), Temporal.Now.plainTimeISO('UTC')].map(String)
+want ["America/Los_Angeles", "2019-12-31T16:00:00-08:00[America/Los_Angeles]", "2019-12-31T16:00:00"] [Temporal.Now.timeZoneId(), Temporal.Now.zonedDateTimeISO(), Temporal.Now.plainDateTimeISO()].map(String)
+want ["[object Temporal.Now]", 0, true, "PT1H"] [Object.prototype.toString.call(Temporal.Now), Object.keys(Temporal).concat(Object.keys(Temporal.Now)).length, Temporal.Now.instant() instanceof Temporal.Instant, Temporal.Duration.from({ hours: 1 }).toString()]
+want "12/31/2019" new Intl.DateTimeFormat('en-US').format()
+clock system 0
+clock pause 1000
+clock run 2s
+want 3000 Temporal.Now.instant().epochMilliseconds
+
+=== CLK-13 P0 AbortSignal.timeout
+# playwright tests/library/page-clock.spec.ts:696 CK-053 (Apache-2.0)
+clock install 0
+eval () => { window.signal = AbortSignal.any([AbortSignal.timeout(60000)]); signal.onabort = () => window.told = true; }
+want false signal.aborted
+clock run 61s
+want [true, true, "TimeoutError", "signal timed out", 23] [signal.aborted, told, signal.reason.name, signal.reason.message, signal.reason.code]
+want true AbortSignal.abort().aborted
+
+=== CLK-14 P0 The clock goes on while a script runs
+# playwright tests/library/page-clock.spec.ts:743 CK-054 (Apache-2.0)
+route /busy.html <<
+  <script>
+    const measure = now => {
+      const start = now();
+      while (now() - start < 50) {}
+      return now() - start;
+    };
+    window.passed = [measure(() => performance.now()), measure(() => Date.now())];
+  </script>
+>>
+clock system 2026-01-01T00:00:00Z
+goto /busy.html
+want true passed.every(ms => ms >= 50 && ms < 2000)
+
+=== CLK-15 P1 Iframes and other tabs that are open
+# playwright tests/library/page-clock.spec.ts:326 CK-027 (Apache-2.0), with an iframe
+goto /empty.html
+new-page
+goto /empty.html
+eval () => { document.body.innerHTML = '<iframe src="{CROSS}/title.html"></iframe>'; }
+in 1 soon "/title.html" location.pathname
+clock install 5000
+clock pause 6000
+in 1 want 6000 Date.now()
+want 6000 Date.now()
+tab 0
+want 6000 Date.now()
+clock run 1s
+want 7000 Date.now()
+tab 1
+in 1 want 7000 Date.now()

@@ -1,0 +1,6 @@
+{
+  "differences": {
+    "TAP-02": "A trial sends nothing to the page here. Playwright sends the tap and hides its events, so the page sees the pointer come and go.",
+    "TAP-12": "In Playwright the click of a tap falls on what is at the point after the touch. Here the click goes to where the element is then, as in BTP-04."
+  }
+}

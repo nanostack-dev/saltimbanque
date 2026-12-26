@@ -1,0 +1,15 @@
+{
+  "not_ported": {
+    "LCM-50": "Playwright's own script writes these selectors, here too. LCM-10 and LCM-11 ask it for each kind, and TestNormalizeFindsTheSame proves for a page of many kinds that the result finds the same element.",
+    "LCM-51": "An engine belongs to a context and is a text: TestSelectorEngineMistakes.",
+    "LCM-52": "Playwright shows the inside of the box only to its own tests. The text is written in Go here. CSS is a text.",
+    "LCM-53": "LCM-03 and LCM-04 have the common frames. The others depend on how JavaScript reports a mistake: TestWithinRefuses."
+  },
+  "partial": {},
+  "differences": {
+    "LCM-04": "Playwright refuses an iframe that is looked for inside another element. Here it means what it says.",
+    "LCM-05": "Errors here have the name of Describe and the locator. Playwright has it in the title of the step only.",
+    "LCM-10": "Playwright takes the first of several elements. Here that is a mistake, as for every action.",
+    "LCM-12": "Playwright looks once. Here it waits for the element, as every action does."
+  }
+}

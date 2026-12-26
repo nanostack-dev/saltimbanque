@@ -1,11 +1,13 @@
 package chromium
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"slices"
@@ -102,9 +104,10 @@ type extraInfo struct {
 // source is where events of the network come from: a renderer, a worker or a service worker.
 type source struct {
 	cdp    *cdp.Session
-	worker *frame // the frame that a worker belongs to
-	on     bool   // Network.enable was sent
-	keeps  bool   // the content of responses that start now
+	worker *frame        // the frame that a worker belongs to
+	script *workerScript // of a worker
+	on     bool          // Network.enable was sent
+	keeps  bool          // the content of responses that start now
 }
 
 // network follows the requests of a page with its workers, or those of a service worker.
@@ -114,6 +117,7 @@ type network struct {
 	mu        *sync.Mutex // guards everything here; the callers of all methods hold it
 	prefix    string      // makes the ids unique in the browser
 	context   driver.ContextID
+	worker    driver.WorkerID // a service worker
 	tell      func(driver.Event)
 	exchanges map[string]*exchange // by the id of the browser
 	early     []string             // exchanges that began with ExtraInfo
@@ -126,6 +130,10 @@ type network struct {
 	intercepting bool
 	held         map[string]*heldRequest
 	paused       map[string]*pausedRequest
+
+	asked []string // requests of Fetch that have got their login
+
+	sockets map[string]*socket // by the id of the browser
 }
 
 func newNetwork(mu *sync.Mutex, tell func(driver.Event)) network {
@@ -163,6 +171,7 @@ type hop struct {
 	status   int     // of the answer; 0 without one
 	length   string  // content-length of the answer
 	filled   bool    // the engine answered in place of the server
+	routed   bool    // and the next hop gets a route too
 	changes  *driver.Changes
 }
 
@@ -274,15 +283,19 @@ func (n *network) start(from *source, e *requestEvent, paused *pausedRequest) {
 	if e.isDocument() {
 		h.document = driver.NavigationID(e.LoaderID)
 	}
-	started := driver.RequestStarted{ID: h.name, Navigation: h.document, Context: n.context, URL: e.Request.URL, Method: e.Request.Method, Type: h.kind, Start: moment(h.wall * 1000), Headers: e.Request.Headers, Body: e.Request.body(), HasBody: e.Request.HasBody}
-	if before := x.last; before != nil {
+	started := driver.RequestStarted{ID: h.name, Navigation: h.document, Context: n.context, Worker: n.worker, URL: e.Request.URL, Method: e.Request.Method, Type: h.kind, Start: moment(h.wall * 1000), Headers: e.Request.Headers, Body: e.Request.body(), HasBody: e.Request.HasBody}
+	before := x.last
+	if before != nil {
 		if e.Redirect == nil {
 			paused.release()
 			return // the same request again
 		}
 		n.answer(x, before, e.Redirect, e.Extra)
 		n.tell(driver.RequestEnded{ID: before.name, Redirected: true, At: before.after(e.Timestamp), Size: -1})
-		h.changes, started.RedirectedFrom = before.changes, before.name
+		started.RedirectedFrom = before.name
+		if before.changes != nil { // the rest was for the first address
+			h.changes = &driver.Changes{Headers: before.changes.Headers}
+		}
 	}
 	if x.hops > 0 {
 		h.name += driver.RequestID("#" + strconv.Itoa(x.hops))
@@ -297,12 +310,25 @@ func (n *network) start(from *source, e *requestEvent, paused *pausedRequest) {
 		}
 	}
 	if paused != nil {
+		if paused.request.URL == "" {
+			paused.request = e.Request
+		}
 		h.request = paused.request
-		started.URL, started.Method, started.Headers, started.Body = h.request.URL, h.request.Method, h.request.Headers, h.request.body()
-		if h.changes != nil { // the route of the first request has decided about its redirects
-			paused.follow(h.changes.Headers)
-		} else {
+		started.URL, started.Method, started.Headers = h.request.URL, h.request.Method, h.request.Headers
+		if started.Body = h.request.body(); len(started.Body) > maxRequestBody {
+			started.Body = nil
+		}
+		switch {
+		case before == nil || before.routed:
 			started.Route = &route{hop: h, paused: paused}
+		case h.changes == nil || h.changes.Headers == nil:
+			paused.release()
+		default: // the browser has forgotten the headers of the route
+			paused.resume(*h.changes)
+			started.Headers = map[string]string{}
+			for _, changed := range paused.headers(h.changes.Headers) {
+				started.Headers[changed.Name] = changed.Value
+			}
 		}
 	}
 	h.request.Body = nil // the engine has it
@@ -536,18 +562,26 @@ func (h *hop) load(ctx context.Context, s *cdp.Session) ([]byte, error) {
 		return nil, driver.ErrForgotten
 	}
 	defer s.Send("IO.close", params{"handle": found.Resource.Stream}, nil)
-	var all []byte
+	var all bytes.Buffer
+	if err := copyStream(ctx, s, found.Resource.Stream, &all); err != nil {
+		return nil, err
+	}
+	return all.Bytes(), nil
+}
+
+// copyStream copies what is there of a stream, from where the last call has stopped.
+func copyStream(ctx context.Context, s *cdp.Session, stream string, to io.Writer) error {
 	for {
 		var part encoded
-		if err := s.Call(ctx, "IO.read", params{"handle": found.Resource.Stream}, &part); err != nil {
-			return nil, translate(err)
+		if err := s.Call(ctx, "IO.read", params{"handle": stream}, &part); err != nil {
+			return translate(err)
 		}
 		data, err := part.bytes()
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if all = append(all, data...); part.EOF {
-			return all, nil
+		if _, err := to.Write(data); err != nil || part.EOF {
+			return err
 		}
 	}
 }

@@ -21,6 +21,9 @@ var (
 	ErrInvalid     = errors.New("invalid argument")
 	ErrBlocked     = errors.New("address is not allowed")
 	ErrUnsupported = errors.New("not supported by the browser")
+
+	// ErrVideoCut comes with a video that is saved all the same.
+	ErrVideoCut = errors.New("the video is saved, but the last change of the page can be missing in it")
 )
 
 // Error says what failed, on which target and why. It never holds a value typed
@@ -29,7 +32,7 @@ type Error struct {
 	Op     string // "click", "fill", "goto", "expect to be visible", ...
 	Target string // the locator or URL, as the user wrote it
 	Kind   error  // one of the Err values above
-	Reason string // one sentence: "covered by <div class=\"cookie-banner\">"
+	Reason string // one sentence: "covered by <div class=\"cookie-banner\">"; details can follow on more lines
 	URL    string // page URL when it failed
 	// Matches lists the candidates of an ambiguous locator, or near matches of
 	// one that found nothing, each written as a locator.
@@ -47,9 +50,12 @@ func (e *Error) Error() string {
 		fmt.Fprintf(&b, " %s", e.Target)
 	}
 	b.WriteString(": ")
+	var details string
 	switch {
 	case e.Reason != "":
-		b.WriteString(e.Reason)
+		reason, more, _ := strings.Cut(e.Reason, "\n")
+		b.WriteString(reason)
+		details = more
 	case e.Kind != nil:
 		b.WriteString(e.Kind.Error())
 	}
@@ -57,6 +63,9 @@ func (e *Error) Error() string {
 		b.WriteString(" (timed out)")
 	} else if e.Err != nil && e.Reason == "" {
 		fmt.Fprintf(&b, ": %v", e.Err)
+	}
+	if details != "" {
+		b.WriteString("\n" + details)
 	}
 	for _, m := range e.Matches {
 		fmt.Fprintf(&b, "\n  - %s", m)

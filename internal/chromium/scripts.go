@@ -51,7 +51,7 @@ func (p *Page) sendScripts(done func()) {
 	}
 	for _, s := range p.sessions {
 		if s.sentAll {
-			s.sendScripts(func(method string, args any, then func(json.RawMessage)) { p.ask(s.cdp, method, args, then) })
+			s.sendScripts(func(method string, args any, then func(json.RawMessage, error)) { p.ask(s.cdp, method, args, then) })
 		}
 	}
 	p.awaitAnswers()
@@ -70,7 +70,7 @@ func (p *Page) allScripts() []driver.InitScript {
 }
 
 // sendScripts tells a process which scripts are gone and which are new. Page.mu is held.
-func (s *session) sendScripts(ask func(method string, args any, then func(json.RawMessage))) {
+func (s *session) sendScripts(ask func(method string, args any, then func(json.RawMessage, error))) {
 	remove := func(id string) {
 		ask("Page.removeScriptToEvaluateOnNewDocument", params{"identifier": id}, nil)
 	}
@@ -93,7 +93,7 @@ func (s *session) sendScripts(ask func(method string, args any, then func(json.R
 			ask("Runtime.addBinding", params{"name": name}, nil)
 		}
 		s.scripts[script.Number] = ""
-		ask("Page.addScriptToEvaluateOnNewDocument", params{"source": script.Source, "runImmediately": script.Now || !s.sentAll}, func(raw json.RawMessage) {
+		ask("Page.addScriptToEvaluateOnNewDocument", params{"source": script.Source, "runImmediately": script.Now || !s.sentAll}, func(raw json.RawMessage, _ error) {
 			id := decode[struct {
 				Identifier string `json:"identifier"`
 			}](raw).Identifier

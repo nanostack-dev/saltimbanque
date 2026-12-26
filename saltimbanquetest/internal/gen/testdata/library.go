@@ -34,14 +34,15 @@ type RouteHandler func(ctx context.Context, r *Route) error
 // Match gets none.
 type Match func(url string) bool
 
-func Has(l *Locator) HandlerOption       { return nil }
-func Mask(l ...*Locator) HandlerOption   { return nil }
-func Times(n int) HandlerOption          { return nil }
-func (l *Listener) Stop()                {}
-func (p *Page) URL() string              { return "" }
-func (p *Page) Close() error             { return nil }
-func (p *Page) All() []*Locator          { return nil }
-func (p *Page) Within(f Finder) *Locator { return nil }
+func Has(l *Locator) HandlerOption          { return nil }
+func Mask(l ...*Locator) HandlerOption      { return nil }
+func Times(n int) HandlerOption             { return nil }
+func (l *Listener) Stop()                   {}
+func (p *Page) URL() string                 { return "" }
+func (p *Page) Close() error                { return nil }
+func (p *Page) All() []*Locator             { return nil }
+func (p *Page) ByName() map[string]*Locator { return nil }
+func (p *Page) Within(f Finder) *Locator    { return nil }
 
 // Popup runs an action.
 func (p *Page) Popup(ctx context.Context, action func(context.Context) error) (*Page, error) {

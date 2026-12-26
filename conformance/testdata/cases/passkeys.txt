@@ -1,0 +1,185 @@
+=== PSK-01 P0 Nothing changes before Install
+# playwright tests/library/browsercontext-webauthn.spec.ts:32 AU-017 (Apache-2.0)
+passkey KEY new localhost
+goto /empty.html
+want true /native code/.test(navigator.credentials.get.toString())
+
+=== PSK-02 P0 Sign in with a passkey that is known
+# playwright tests/library/browsercontext-webauthn.spec.ts:43 AU-018 (Apache-2.0)
+passkey KEY new localhost
+open
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+passkey KEY add
+passkeys install
+goto /empty.html
+want ["{KEY}","public-key",true,true,5] async () => { const k = await signIn({ allowCredentials: [{ type: 'public-key', id: bytes('{KEY}') }] }), r = k.response; return [k.id, k.type, r.clientDataJSON.byteLength > 0, r.signature.byteLength > 0, new Uint8Array(r.authenticatorData)[32]]; }
+passkey KEY delete
+passkeys count 0
+want "NotAllowedError" () => signIn({ allowCredentials: [{ type: 'public-key', id: bytes('{KEY}') }] }).catch(e => e.name)
+
+=== PSK-03 P0 A passkey that a page has made, in another context
+# playwright tests/library/browsercontext-webauthn.spec.ts:133 AU-019 (Apache-2.0)
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+passkeys install
+goto /empty.html
+eval async () => { window.made = (await register()).id; }
+passkey KEY found localhost
+want "{KEY}" made
+want true () => /^[\w-]+$/.test('{KEY.private}') && /^[\w-]+$/.test('{KEY.public}')
+open
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+passkey KEY add
+passkeys install
+goto /empty.html
+want "{KEY}" async () => (await signIn()).id
+
+=== PSK-04 P0 Passkeys in a storage state
+# playwright tests/library/browsercontext-webauthn.spec.ts:182 AU-020, AU-023 (Apache-2.0)
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+passkeys install
+goto /empty.html
+want 1 async () => { await register(); return uses(); }
+passkey KEY found localhost
+save-state s passkeys
+state same {"cookies":[],"origins":[],"credentials":[{"id":"{KEY}","rpId":"localhost","userHandle":"AQIDBA","privateKey":"{KEY.private}","publicKey":"{KEY.public}","signCount":1}]}
+has-state same passkeys
+open-state s
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+goto /empty.html
+want ["{KEY}",3] async () => [(await signIn()).id, await uses()]
+state old {"cookies":[],"origins":[],"credentials":[{"id":"{KEY}","rpId":"localhost","userHandle":"AQIDBA","privateKey":"{KEY.private}","publicKey":"{KEY.public}"}]}
+open-state old
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+goto /empty.html
+want 1 () => uses()
+
+=== PSK-05 P0 How often a passkey was used
+# playwright tests/library/browsercontext-webauthn.spec.ts:228 AU-021 (Apache-2.0)
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+passkey FRESH new fresh.example.com
+passkey FRESH used 0
+passkey KEY new localhost count=41
+passkey KEY used 41
+passkeys install
+goto /empty.html
+want 42 () => uses()
+want 43 () => uses()
+passkey KEY used 43
+passkey FRESH used 0
+
+=== PSK-06 P0 What a page sends to its server
+# playwright tests/library/browsercontext-webauthn.spec.ts:287 AU-024 (Apache-2.0)
+init-script context <<
+const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+Object.assign(window, { text, bytes,
+  register: more => navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: 'localhost', name: 'Test RP' },
+    user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, ...more } }),
+  signIn: more => navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'localhost', userVerification: 'preferred', ...more } }),
+  uses: async () => new DataView((await signIn()).response.authenticatorData).getUint32(33),
+});
+>>
+passkeys install
+goto /empty.html
+eval async () => { window.made = await register(); window.used = await signIn(); }
+passkey KEY found localhost
+want true () => { const r = made.response; return JSON.stringify(made.toJSON(), Object.keys(made.toJSON()).concat(Object.keys(made.toJSON().response)).sort()) === JSON.stringify({ authenticatorAttachment: 'platform', clientExtensionResults: {}, id: made.id, rawId: text(made.rawId), response: { attestationObject: text(r.attestationObject), authenticatorData: text(r.getAuthenticatorData()), clientDataJSON: text(r.clientDataJSON), publicKey: text(r.getPublicKey()), publicKeyAlgorithm: -7, transports: ['internal'] }, type: 'public-key' }); }
+want true () => { const r = used.response; return JSON.stringify(used.toJSON(), Object.keys(used.toJSON()).concat(Object.keys(used.toJSON().response)).sort()) === JSON.stringify({ authenticatorAttachment: 'platform', clientExtensionResults: {}, id: made.id, rawId: made.id, response: { authenticatorData: text(r.authenticatorData), clientDataJSON: text(r.clientDataJSON), signature: text(r.signature), userHandle: text(r.userHandle) }, type: 'public-key' }); }
+want ["{KEY.public}","{KEY.user}"] [made.toJSON().response.publicKey, used.toJSON().response.userHandle]
+want ["webauthn.create","webauthn.get"] [made, used].map(k => JSON.parse(new TextDecoder().decode(k.response.clientDataJSON)).type)
+want 64 new Uint8Array(made.response.getAuthenticatorData())[32] & 64

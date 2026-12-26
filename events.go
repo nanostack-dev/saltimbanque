@@ -48,6 +48,9 @@ func Next[E any](ctx context.Context, on func(func(E)) *Listener, action func(co
 		}
 		select {
 		case found <- e:
+			if m, ok := any(e).(ConsoleMessage); ok {
+				m.Args() // the caller may ask for them later
+			}
 		default: // the first one counts
 		}
 	})
@@ -134,7 +137,8 @@ func (p *Page) OnFrameDetached(fn func(*Frame)) *Listener {
 	return listen(&p.on.frameDetached, fn, p, p.heard)
 }
 
-// OnConsole calls fn for each message of the console, also those of workers. Texts are cut
+// OnConsole calls fn for each message of the console, also those of workers, and of a
+// service worker that answers for the address of the page. Texts are cut
 // at 64 KiB. When messages were dropped, one of type "warning" without an address tells how
 // many, see Listener.
 func (p *Page) OnConsole(fn func(ConsoleMessage)) *Listener {
@@ -291,8 +295,24 @@ type ConsoleMessage struct {
 	Line   int
 	Column int
 	Time   time.Time
-	Page   *Page
+	Page   *Page   // nil for a message of a service worker
+	Worker *Worker // that wrote it, or nil
+
+	args *messageArgs
 }
+
+// Args returns the values that the script has written. They are gone when the functions that
+// hear the message have returned, unless one of them has called Args, or Next has returned
+// the message: then they stay as other handles do, until Release or the end of the
+// document. A message of ConsoleMessages has none.
+//
+//	page.OnConsole(func(m saltimbanque.ConsoleMessage) {
+//		for _, arg := range m.Args() {
+//			defer arg.Release()
+//			...
+//		}
+//	})
+func (m ConsoleMessage) Args() []*JSHandle { return m.args.keep() }
 
 // PageError is an exception that no script has caught.
 type PageError struct {

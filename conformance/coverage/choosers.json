@@ -1,0 +1,9 @@
+{
+  "not_ported": {
+    "FCH-20": "Files with a path are read by the browser, so their size does not count here. FCH-02 gives several.",
+    "FCH-21": "Listener and context.Context do this for every event: TestOnFileChooser and TestFileChooser. Two waits at one time take two choosers here, as with Popup and Download.",
+    "FCH-22": "They depend on the list of files that the program writes: TestUploads and TestFileChooser.",
+    "FCH-23": "A path goes to the browser as it is, so its size and its spaces do not count here.",
+    "FCH-24": "No file is chosen. The bodies of requests are part of the network cases."
+  }
+}

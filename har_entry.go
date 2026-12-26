@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"github.com/nanostack-dev/saltimbanque/internal/har"
@@ -14,28 +15,18 @@ import (
 func (r *Request) harEntry() *har.Entry {
 	r.context.browser.mu.Lock()
 	defer r.context.browser.mu.Unlock()
-	const unknown = "HTTP/1.1" // as Playwright writes it
-	sent := r.allHeaders()
-	e := &har.Entry{
-		Started: har.Time(r.start), ResourceType: r.kind,
-		Request: har.Request{
-			Method: r.method, URL: r.url, HTTPVersion: unknown, Cookies: har.Sent(sent), Headers: har.Headers(sent),
-			QueryString: []har.Pair{}, HeadersSize: -1, BodySize: int64(len(r.body)),
-		},
-		Response: har.Response{
-			Status: -1, HTTPVersion: unknown, Cookies: []har.Cookie{}, Headers: []har.Pair{},
-			Content: har.Content{Size: -1, MimeType: "x-unknown"}, HeadersSize: -1, BodySize: -1, TransferSize: -1, Failure: r.failure,
-		},
-		Timings: har.Timings{DNS: -1, Connect: -1, SSL: -1, Send: -1, Wait: -1, Receive: -1},
+	sent, asked := r.allHeaders(), r.asks()
+	e := newEntry(asked.method, asked.url, r.kind, r.start)
+	e.Request.Cookies, e.Request.Headers, e.Request.BodySize = har.Sent(sent), har.Headers(sent), int64(len(asked.body))
+	e.Response.Failure = r.failure
+	if asked.hasBody {
+		e.Request.PostData = harPostData(sent.Get("Content-Type"), asked.body)
 	}
-	if u, err := url.Parse(r.url); err == nil {
-		e.Request.QueryString = har.Query(u.RawQuery)
-	}
-	if len(r.body) > 0 {
-		e.Request.PostData = harPostData(sent.Get("Content-Type"), r.body)
+	if asked.hasBody && asked.body == nil && sent.Get("Content-Length") != "0" {
+		e.Request.BodySize, e.Request.PostData.Comment = -1, "it is a file, or too long"
 	}
 	if r.to != nil {
-		e.Response.RedirectURL = r.to.url
+		e.Response.RedirectURL = r.to.URL()
 	}
 	if r.response != nil {
 		r.response.describe(e)
@@ -46,9 +37,30 @@ func (r *Request) harEntry() *har.Entry {
 	return e
 }
 
+// newEntry returns one without headers and without an answer.
+func newEntry(method, address, kind string, start time.Time) *har.Entry {
+	const unknown = "HTTP/1.1" // as Playwright writes it
+	e := &har.Entry{
+		Started: har.Time(start), ResourceType: kind, Time: -1,
+		Request: har.Request{
+			Method: method, URL: address, HTTPVersion: unknown, Cookies: []har.Cookie{}, Headers: []har.Pair{},
+			QueryString: []har.Pair{}, HeadersSize: -1,
+		},
+		Response: har.Response{
+			Status: -1, HTTPVersion: unknown, Cookies: []har.Cookie{}, Headers: []har.Pair{},
+			Content: har.Content{Size: -1, MimeType: "x-unknown"}, HeadersSize: -1, BodySize: -1, TransferSize: -1,
+		},
+		Timings: har.Timings{DNS: -1, Connect: -1, SSL: -1, Send: -1, Wait: -1, Receive: -1},
+	}
+	if u, err := url.Parse(address); err == nil {
+		e.Request.QueryString = har.Query(u.RawQuery)
+	}
+	return e
+}
+
 // describe adds the answer. browserState.mu is held.
 func (r *Response) describe(e *har.Entry) {
-	came, t := r.allHeaders(), r.timing
+	came, t := r.allHeaders(), r.request.times()
 	e.Request.HTTPVersion = r.httpVersion()
 	e.Response.HTTPVersion = r.httpVersion()
 	e.Response.Status, e.Response.StatusText = r.status, r.statusText
@@ -56,24 +68,25 @@ func (r *Response) describe(e *har.Entry) {
 	if kind := came.Get("Content-Type"); kind != "" {
 		e.Response.Content.MimeType = kind
 	}
-	e.Timings = har.Timings{
-		DNS: har.Between(t.DNSStart, t.DNSEnd), Connect: har.Between(t.ConnectStart, t.ConnectEnd), SSL: har.Between(t.TLSStart, t.ConnectEnd),
-		Wait: har.Between(t.RequestStart, t.ResponseStart), Receive: -1,
-	}
-	if r.request.took >= 0 {
-		e.Timings.Receive = har.Between(t.ResponseStart, max(r.request.took, t.ResponseStart))
-	}
+	describeConnection(e, t, r.remoteAddr, r.tls)
 	if r.request.ended {
 		s := r.request.sizes()
 		e.Request.HeadersSize = s.RequestHeaders
 		e.Response.HeadersSize, e.Response.BodySize = s.ResponseHeaders, s.ResponseBody
 		e.Response.TransferSize = s.ResponseHeaders + s.ResponseBody
 	}
-	if host, port, err := net.SplitHostPort(r.remoteAddr); err == nil {
+}
+
+func describeConnection(e *har.Entry, t Timing, remoteAddr string, c *TLSInfo) {
+	e.Timings = har.Timings{
+		DNS: har.Between(t.DNSStart, t.DNSEnd), Connect: har.Between(t.ConnectStart, t.ConnectEnd), SSL: har.Between(t.TLSStart, t.ConnectEnd),
+		Wait: har.Between(t.RequestStart, t.ResponseStart), Receive: har.Between(t.ResponseStart, t.ResponseEnd),
+	}
+	if host, port, err := net.SplitHostPort(remoteAddr); err == nil {
 		e.ServerIPAddress = host
 		e.ServerPort, _ = strconv.Atoi(port)
 	}
-	if c := r.tls; c != nil {
+	if c != nil {
 		e.Security = &har.TLS{Protocol: c.Protocol, Subject: c.Subject, Issuer: c.Issuer, ValidFrom: c.ValidFrom.Unix(), ValidTo: c.ValidTo.Unix()}
 	}
 }

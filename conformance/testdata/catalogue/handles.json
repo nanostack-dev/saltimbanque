@@ -1,0 +1,236 @@
+[
+ {
+  "id": "HDL-01",
+  "priority": "P0",
+  "title": "A value that stays in the page is an argument",
+  "upstream": "playwright tests/page/page-evaluate-handle.spec.ts:20 EV-101, EV-102, EV-104, EV-106"
+ },
+ {
+  "id": "HDL-02",
+  "priority": "P0",
+  "title": "Handles of plain values",
+  "upstream": "playwright tests/page/page-evaluate-handle.spec.ts:33 EV-103, EV-107, EV-109, EV-111"
+ },
+ {
+  "id": "HDL-03",
+  "priority": "P0",
+  "title": "A script on a handle",
+  "upstream": "playwright tests/page/jshandle-evaluate.spec.ts:20 JH-005, JH-006"
+ },
+ {
+  "id": "HDL-04",
+  "priority": "P0",
+  "title": "The value of a handle",
+  "upstream": "playwright tests/page/jshandle-json-value.spec.ts:20 JH-007, JH-008, JH-009"
+ },
+ {
+  "id": "HDL-05",
+  "priority": "P0",
+  "title": "One property",
+  "upstream": "playwright tests/page/jshandle-properties.spec.ts:21 JH-010, JH-011, JH-012"
+ },
+ {
+  "id": "HDL-06",
+  "priority": "P0",
+  "title": "All properties",
+  "upstream": "playwright tests/page/jshandle-properties.spec.ts:69 JH-013, JH-014, JH-015, JH-016, JH-017"
+ },
+ {
+  "id": "HDL-07",
+  "priority": "P0",
+  "title": "A handle ends with its document",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:219 DE-017"
+ },
+ {
+  "id": "HDL-08",
+  "priority": "P0",
+  "title": "Release",
+  "upstream": "playwright tests/page/jshandle-properties.spec.ts:21 JH-010"
+ },
+ {
+  "id": "HDL-09",
+  "priority": "P0",
+  "title": "Garbage goes when it is asked for",
+  "upstream": "playwright tests/page/page-request-gc.spec.ts:19 RO-149"
+ },
+ {
+  "id": "DSP-01",
+  "priority": "P0",
+  "title": "An event for an element",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:19 DE-001, DE-002, DE-005, DE-006"
+ },
+ {
+  "id": "DSP-02",
+  "priority": "P0",
+  "title": "Events for elements that no mouse hits",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:33 DE-003, DE-004, DE-007"
+ },
+ {
+  "id": "DSP-03",
+  "priority": "P0",
+  "title": "An event waits for its element",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:87 DE-008"
+ },
+ {
+  "id": "DSP-04",
+  "priority": "P0",
+  "title": "A drag with data of the page",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:127 DE-010, DE-011, DE-012"
+ },
+ {
+  "id": "DSP-05",
+  "priority": "P0",
+  "title": "A wheel event",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:158 DE-013"
+ },
+ {
+  "id": "DSP-06",
+  "priority": "P0",
+  "title": "Events of the sensors",
+  "upstream": "playwright tests/page/page-dispatchevent.spec.ts:175 DE-014, DE-015, DE-016"
+ },
+ {
+  "id": "DSP-07",
+  "priority": "P0",
+  "title": "Touches in an event",
+  "upstream": "playwright tests/library/tap.spec.ts:75 TP-004"
+ },
+ {
+  "id": "WFF-01",
+  "priority": "P0",
+  "title": "Wait for an expression and for a function",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:30 WA-002, WA-007, WA-014, WA-022, WA-023"
+ },
+ {
+  "id": "WFF-02",
+  "priority": "P0",
+  "title": "The page reloads while it is looked at",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:36 WA-003"
+ },
+ {
+  "id": "WFF-03",
+  "priority": "P0",
+  "title": "Nothing runs after the end",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:58 WA-005, WA-017, WA-018"
+ },
+ {
+  "id": "WFF-04",
+  "priority": "P0",
+  "title": "A script that throws",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:87 WA-008, WA-009, WA-010"
+ },
+ {
+  "id": "WFF-05",
+  "priority": "P0",
+  "title": "A policy without eval",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:110 WA-011"
+ },
+ {
+  "id": "WFF-06",
+  "priority": "P0",
+  "title": "The window is a value too",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:149 WA-015"
+ },
+ {
+  "id": "WFF-07",
+  "priority": "P0",
+  "title": "Wait with a handle",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:153 WA-016"
+ },
+ {
+  "id": "WFF-08",
+  "priority": "P0",
+  "title": "A wait goes on over navigations",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:193 WA-020, WA-021"
+ },
+ {
+  "id": "WFF-09",
+  "priority": "P0",
+  "title": "The function runs once when it finds something",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:229 WA-024, WA-025"
+ },
+ {
+  "id": "WFF-10",
+  "priority": "P0",
+  "title": "The frame goes away",
+  "upstream": "playwright tests/page/page-wait-for-function.spec.ts:269 WA-026"
+ },
+ {
+  "id": "WFF-11",
+  "priority": "P0",
+  "title": "Wait for something of an element",
+  "upstream": "playwright tests/page/locator-wait-for-function.spec.ts:19 LO-183, LO-184, LO-185, LO-186"
+ },
+ {
+  "id": "WFF-12",
+  "priority": "P0",
+  "title": "A promise of a function on an element",
+  "upstream": "playwright tests/page/locator-wait-for-function.spec.ts:43 LO-187"
+ },
+ {
+  "id": "WFF-13",
+  "priority": "P0",
+  "title": "The element comes later, and others take its place",
+  "upstream": "playwright tests/page/locator-wait-for-function.spec.ts:57 LO-188"
+ },
+ {
+  "id": "WFF-14",
+  "priority": "P0",
+  "title": "A function on an element that throws",
+  "upstream": "playwright tests/page/locator-wait-for-function.spec.ts:81 LO-189, LO-190, LO-200"
+ },
+ {
+  "id": "TAG-01",
+  "priority": "P0",
+  "title": "A script from an address",
+  "upstream": "playwright tests/page/page-add-script-tag.spec.ts:20 AT-001, AT-002, AT-003"
+ },
+ {
+  "id": "TAG-02",
+  "priority": "P0",
+  "title": "A script from a file",
+  "upstream": "playwright tests/page/page-add-script-tag.spec.ts:43 AT-004, AT-007, AT-008"
+ },
+ {
+  "id": "TAG-03",
+  "priority": "P0",
+  "title": "A script as a text",
+  "upstream": "playwright tests/page/page-add-script-tag.spec.ts:50 AT-005, AT-009"
+ },
+ {
+  "id": "TAG-04",
+  "priority": "P0",
+  "title": "A script that does not load",
+  "upstream": "playwright tests/page/page-add-script-tag.spec.ts:57 AT-006, AT-012"
+ },
+ {
+  "id": "TAG-05",
+  "priority": "P0",
+  "title": "A policy that forbids scripts",
+  "upstream": "playwright tests/page/page-add-script-tag.spec.ts:93 AT-010, AT-011"
+ },
+ {
+  "id": "TAG-06",
+  "priority": "P0",
+  "title": "A style sheet from an address",
+  "upstream": "playwright tests/page/page-add-style-tag.spec.ts:20 AT-013, AT-014, AT-015"
+ },
+ {
+  "id": "TAG-07",
+  "priority": "P0",
+  "title": "A style sheet from a file and as a text",
+  "upstream": "playwright tests/page/page-add-style-tag.spec.ts:48 AT-016, AT-017, AT-018"
+ },
+ {
+  "id": "TAG-08",
+  "priority": "P0",
+  "title": "A policy that forbids styles",
+  "upstream": "playwright tests/page/page-add-style-tag.spec.ts:70 AT-019, AT-020"
+ },
+ {
+  "id": "TAG-09",
+  "priority": "P1",
+  "title": "Tags in an iframe, and with the policy turned off",
+  "upstream": "playwright tests/library/browsercontext-csp.spec.ts:20 CS-001"
+ }
+]

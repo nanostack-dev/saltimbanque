@@ -1,0 +1,137 @@
+=== VID-01 P0 The video of a page has its size and its colors, in their order
+# playwright tests/library/video.spec.ts VI-001, VI-003, VI-025 (Apache-2.0)
+video none
+open video=320x240 viewport=320x240
+paint red red blue
+close page
+video save a
+played a {"width": 320, "height": 240, "seconds": "above:1", "colors": {"some": ["red", "blue"]}, "end": "blue", "corner": "blue"}
+
+=== VID-02 P0 The end of the context ends the videos
+# playwright tests/library/video.spec.ts VI-006, VI-020 (Apache-2.0)
+open video=320x240 viewport=320x240
+paint red
+close context
+video save a
+played a {"end": "red"}
+
+=== VID-03 P0 It goes on when a popup closes
+# playwright tests/library/video.spec.ts VI-005 (Apache-2.0)
+open video=320x240 viewport=320x240
+content <body><a target=_blank href="about:blank">clickme</a>
+popup click a
+close page
+tab 0
+paint red
+close context
+video save a
+played a {"end": "red"}
+
+=== VID-04 P0 A popup has a video of its own
+# playwright tests/library/video.spec.ts VI-014 (Apache-2.0)
+open video=600x400 viewport=600x400
+goto /empty.html
+paint blue
+popup eval () => { window.open('about:blank') }
+paint red red
+close context
+video save popup
+tab 0
+video save page
+played popup {"width": 600, "height": 400, "end": "red", "corner": "red"}
+played page {"end": "blue"}
+
+=== VID-05 P0 It goes on in another process
+# playwright tests/library/video.spec.ts VI-012 (Apache-2.0)
+open video=1280x720
+goto /background-color.html#rgb(0,0,0)
+paint rgb(0,0,0) rgb(0,0,0)
+goto {CROSS}/background-color.html#rgb(100,100,100)
+paint rgb(100,100,100)
+close context
+video save a
+played a {"width": 1280, "height": 720, "colors": {"some": ["black", "gray"]}, "end": "gray", "corner": "gray"}
+
+=== VID-06 P1 The picture gets smaller
+# playwright tests/library/video.spec.ts VI-015 (Apache-2.0)
+open video=320x240 viewport=640x480
+content <!doctype html><body style="margin:0"><div style="position:fixed;right:0;bottom:0;width:320px;height:240px;background:blue">
+paint red
+close context
+video save a
+played a {"width": 320, "height": 240, "corner": "blue"}
+
+=== VID-07 P1 The whole page is in it, on a sharp screen too
+# playwright tests/library/video.spec.ts VI-028, VI-029 (Apache-2.0)
+open video=600x400 viewport=600x400
+content <!doctype html><body><div style="position:fixed;right:0;bottom:0;width:30px;height:30px;background:red">
+paint white
+close page
+video save a
+played a {"width": 600, "height": 400, "end": "white", "corner": "red"}
+open video=600x400 viewport=600x400 scale=3
+content <!doctype html><body><div style="position:fixed;right:0;bottom:0;width:30px;height:30px;background:red">
+paint white
+close page
+video save b
+played b {"width": 600, "height": 400, "end": "white", "corner": "red"}
+
+=== VID-08 P1 It has the pictures in one second that were asked for
+# playwright tests/library/video.spec.ts VI-018, VI-019 (Apache-2.0)
+fails any open video=320x240@0
+open video=320x240@5 viewport=320x240
+paint red blue lime
+close context
+video save a
+played a {"end": "green"}
+
+=== VID-09 P1 A video that was deleted is gone
+# playwright tests/library/video.spec.ts VI-007 (Apache-2.0)
+open video=320x240 viewport=320x240
+paint red
+close context
+video delete
+fails any video save a
+
+=== VID-10 P1 A profile has videos too
+# playwright tests/library/video.spec.ts VI-021 (Apache-2.0)
+persistent temporary video=320x240 viewport=320x240
+paint red
+close page
+video save a
+played a {"width": 320, "height": 240, "end": "red"}
+
+=== VID-11 P1 The default size is that of the page
+# playwright tests/library/video.spec.ts VI-016, VI-017, VI-022 (Apache-2.0)
+open video=page
+paint red
+close context
+video save a
+saltimbanque played a {"width": 1280, "height": 720, "end": "red"}
+playwright played a {"width": 800, "height": 450, "end": "red"}
+open video=page device="iPhone 6"
+paint red
+close context
+video save b
+saltimbanque played b {"width": 374, "height": 666, "end": "red"}
+playwright played b {"width": 374, "height": 666, "end": "red"}
+
+=== VID-12 P1 A picture of another shape than the page
+# playwright tests/library/video.spec.ts VI-004 (Apache-2.0)
+open video=800x600 viewport=800x396
+paint red
+close context
+video save a
+saltimbanque played a {"width": 800, "height": 396, "corner": "red"}
+playwright played a {"width": 800, "height": 600}
+
+=== VID-13 P1 A trace with a film strip at the same time
+# playwright tests/library/video.spec.ts VI-030 (Apache-2.0)
+open video=500x400 viewport=500x400
+trace page start
+paint red
+trace page stop a.zip
+close context
+video save a
+played a {"width": 500, "height": 400, "end": "red"}
+traced a.zip screencast-frame {"some": [{"width": 500, "height": 400}]}

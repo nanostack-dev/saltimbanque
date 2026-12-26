@@ -29,6 +29,7 @@ func (p *Page) onDialogOpened(e driver.DialogOpened) {
 	p.dialog = d
 	p.dialogs[e.ID] = d
 	p.dialogSeq++
+	p.traceDialog(d)
 	if !p.held && len(p.asking) == 0 && !p.on.dialog.heard() && !p.context.on.dialog.heard() {
 		_ = d.answerLocked(e.Type == "beforeunload", "") // nobody has answered before
 		return
@@ -116,9 +117,29 @@ func (d *Dialog) answerLocked(accept bool, text string) error {
 	}
 	if d.opened.Type == "beforeunload" && !accept {
 		// The browser sends no event for a navigation that the user refused.
-		p.main.abort("", "the page refused to be left (beforeunload dialog)", false)
+		const refusal = "the page refused to be left (beforeunload dialog)"
+		if p.main.pending != nil {
+			p.main.abort("", refusal, false)
+		} else { // no request yet, but Reload and GoBack wait
+			p.main.emit(navigation{url: p.main.url, err: refusal, canceled: true})
+		}
+		p.refused = true
 	}
 	return nil
+}
+
+// awaitRefusal waits until the browser has ended the navigation, or the close, that a dialog
+// refused. Until then it drops the next one, and the event that the dialog is closed is too early.
+func (p *Page) awaitRefusal(ctx context.Context) error {
+	mu := &p.browser.mu
+	mu.Lock()
+	refused := p.refused
+	p.refused = false
+	mu.Unlock()
+	if !refused {
+		return nil
+	}
+	return p.driverError(p.driver.Settle(ctx))
 }
 
 func (p *Page) onDialogClosed(id driver.DialogID) {

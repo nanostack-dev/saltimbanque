@@ -10,18 +10,40 @@ import (
 
 // Script is a list of steps and the browser settings they need.
 type Script struct {
-	Name     string    `json:"name,omitempty"`
-	BaseURL  string    `json:"base_url,omitempty"`
-	Browser  string    `json:"browser,omitempty"` // chromium, firefox or webkit; empty for any
-	Viewport *Viewport `json:"viewport,omitempty"`
-	Locale   string    `json:"locale,omitempty"`
-	Timezone string    `json:"timezone,omitempty"`
+	Name    string `json:"name,omitempty"`
+	BaseURL string `json:"base_url,omitempty"`
+	Browser string `json:"browser,omitempty"` // chromium, firefox or webkit; empty for any
+	// Device is a phone, a tablet or a desktop, such as Pixel 7. Viewport wins over its size.
+	Device      string    `json:"device,omitempty"`
+	Viewport    *Viewport `json:"viewport,omitempty"`
+	Locale      string    `json:"locale,omitempty"`
+	Timezone    string    `json:"timezone,omitempty"`
+	ColorScheme string    `json:"color_scheme,omitempty"` // light, dark or no-preference
+	// Geolocation is where the device is. Pages may ask for it without a grant.
+	Geolocation *Geolocation `json:"geolocation,omitempty"`
+	Permissions []string     `json:"permissions,omitempty"` // that pages have, such as clipboard-write
+	// Clock is the time that pages see at the first step, such as 2026-12-24T09:00:00Z. From
+	// there it runs on. It stays in the pages after Run.
+	Clock string `json:"clock,omitempty"`
+	// HTTPCredentials are in force from the first step to the end.
+	HTTPCredentials *HTTPCredentials `json:"http_credentials,omitempty"`
+	// Mocks are in force from the first step to the end.
+	Mocks []Mock `json:"mocks,omitempty"`
 	// TimeoutMS bounds the whole script.
 	TimeoutMS int `json:"timeout_ms,omitempty"`
 	// Inputs declares the names that {{name}} may use. Without it, any name is
 	// passed to Options.Resolve.
 	Inputs []string `json:"inputs,omitempty"`
-	Steps  []Step   `json:"steps"`
+	// Overlays are closed when they come over a page, before any action or check.
+	Overlays []Overlay `json:"overlays,omitempty"`
+	Steps    []Step    `json:"steps"`
+}
+
+// Overlay is something that can come over the page at any time, such as a cookie banner.
+type Overlay struct {
+	When  *Target `json:"when"`  // the element that shows that it is there
+	Click *Target `json:"click"` // what closes it
+	Frame Frames  `json:"frame,omitempty"`
 }
 
 // Step is one action or check. Exactly one verb field is set; the other fields
@@ -36,10 +58,14 @@ type Step struct {
 	Check      *Target  `json:"check,omitempty"`
 	Uncheck    *Target  `json:"uncheck,omitempty"`
 	Hover      *Target  `json:"hover,omitempty"`
+	Drag       *Target  `json:"drag,omitempty"`
 	Upload     *Target  `json:"upload,omitempty"`
 	Expect     *Subject `json:"expect,omitempty"`
 	Read       *Target  `json:"read,omitempty"`
 	Screenshot string   `json:"screenshot,omitempty"`
+	Mock       *Mock    `json:"mock,omitempty"`
+
+	Clock *ClockChange `json:"clock,omitempty"`
 
 	// Value is the text of fill, the option value of select, or the field value
 	// that expect wants. An empty string clears a field.
@@ -48,6 +74,9 @@ type Step struct {
 	Option string   `json:"option,omitempty"` // select: the visible label
 	Index  *int     `json:"index,omitempty"`  // select: position, from 0
 	Files  []string `json:"files,omitempty"`  // upload: names given to Options.OpenFile
+
+	To *Target   `json:"to,omitempty"` // drag: the element to drop on
+	By *Position `json:"by,omitempty"` // drag: how far, in pixels
 
 	Button    string    `json:"button,omitempty"` // click: left, right or middle
 	Count     *int      `json:"count,omitempty"`  // click: number of clicks; expect: number of elements
@@ -58,12 +87,16 @@ type Step struct {
 	Downloads string    `json:"downloads,omitempty"` // click downloads a file: its name in the result
 	Optional  bool      `json:"optional,omitempty"`
 
+	// Responds is an answer of the server that click, press or goto causes.
+	Responds *Response `json:"responds,omitempty"`
+
 	State    State   `json:"state,omitempty"`
 	Text     *string `json:"text,omitempty"`     // expect: the whole text
 	Contains string  `json:"contains,omitempty"` // expect: a part of the text
 	Matches  string  `json:"matches,omitempty"`  // expect, read: a regular expression
 	URL      *Text   `json:"url,omitempty"`      // expect page
 	Title    *Text   `json:"title,omitempty"`    // expect page
+	Aria     string  `json:"aria,omitempty"`     // expect: the accessible content, as in ToMatchAriaSnapshot
 
 	SaveAs    string `json:"save_as,omitempty"`   // read: later steps use {{steps.<name>}}
 	Attribute string `json:"attribute,omitempty"` // read: an attribute, not the text
@@ -119,7 +152,7 @@ type Answer struct {
 	Text   *string // answer to a prompt, only with Accept
 }
 
-// Position is a point relative to the padding box of an element.
+// Position is a point relative to the padding box of an element, or the way of a drag.
 type Position struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
@@ -152,10 +185,13 @@ const (
 	Check      Verb = "check"
 	Uncheck    Verb = "uncheck"
 	Hover      Verb = "hover"
+	Drag       Verb = "drag"
 	Upload     Verb = "upload"
 	Expect     Verb = "expect"
 	Read       Verb = "read"
 	Screenshot Verb = "screenshot"
+	Clock      Verb = "clock"
+	SetMock    Verb = "mock"
 )
 
 // Is builds a plain text.
@@ -198,6 +234,12 @@ func (s *Step) Subject() string {
 	}
 	if s.On != nil {
 		b.WriteString(" on " + s.On.String())
+	}
+	if s.To != nil {
+		b.WriteString(" to " + s.To.String())
+	}
+	if s.By != nil {
+		fmt.Fprintf(&b, " by %g, %g", s.By.X, s.By.Y)
 	}
 	if s.URL != nil {
 		b.WriteString(" url " + flowValue(s.URL))

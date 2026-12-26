@@ -11,6 +11,10 @@
 // SALTIMBANQUE_TEST_BROWSER does. What that browser cannot do is in gaps/NAME.json, by case
 // and with the reason. Such a case still runs, and must fail.
 //
+// The cases are for the headless shell of Chromium. With SALTIMBANQUE_CHROMIUM set to the full
+// one, EMU-08, EMU-11, LOG-03, LOG-06, NET-32, PRM-18 and PRX-07 fail, in Playwright too: that
+// browser gives another answer. So does CDC-04, where it has service workers of its own.
+//
 // Most cases are ports of Playwright 1.66.1 tests (Apache License 2.0,
 // Copyright (c) Microsoft Corporation) and of Cypress tests (MIT License,
 // Copyright (c) 2023 Cypress.io). The comment under each case names the file
@@ -27,8 +31,9 @@
 //
 // Words are separated by spaces; quotes and brackets keep a word together. A
 // line that ends with << takes the lines up to >> as its last argument; an
-// inner block uses <<< and >>>. {PREFIX}, {CROSS}, {HTTPS} and {CLOSED} stand
-// for the two sites, the HTTPS site and a port where nothing listens.
+// inner block uses <<< and >>>. {PREFIX}, {CROSS}, {HTTPS}, {SOCKS} and {CLOSED} stand
+// for the two sites, the HTTPS site, a socks5 proxy and a port where nothing listens. The
+// first one is an http proxy too, {HOST} is its host with the port, and {PORT} the port.
 //
 // An element is a selector string, or a chain such as
 // frameLocator("iframe").getByRole("button", {name: "Save"}).

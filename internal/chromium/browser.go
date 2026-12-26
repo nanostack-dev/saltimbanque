@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,40 +16,56 @@ import (
 
 // Browser is the connection to one process.
 type Browser struct {
-	conn    *cdp.Conn
-	root    *cdp.Session
-	options driver.Connection
-	version string
-	large   largeScripts
+	conn      *cdp.Conn
+	root      *cdp.Session
+	options   driver.Connection
+	version   string
+	userAgent string
+	large     largeScripts
 
-	// Only the dispatcher uses this.
+	// Only the dispatcher uses these.
 	serviceWorkers map[string]*serviceWorker // by target id, those that we listen to
+	early          []attachedEvent           // that came before the context of the profile
+	waits          bool                      // for that context
 
 	mu       sync.Mutex
 	contexts map[driver.ContextID]*Context
 	pages    map[driver.PageID]*Page // the dispatcher alone changes it, so it reads without mu
 }
 
-var _ driver.Browser = (*Browser)(nil)
+var (
+	_ driver.Browser = (*Browser)(nil)
+	_ driver.Remote  = (*Browser)(nil)
+	_ driver.Tracer  = (*Browser)(nil)
+)
 
 // Open makes two round trips.
 func (Kind) Open(ctx context.Context, c driver.Connection) (driver.Browser, error) {
 	conn := cdp.NewConn(c.Messages, c.Commands, tracer(c.Logger))
 	b := &Browser{conn: conn, root: conn.Root(), options: c, pages: map[driver.PageID]*Page{}, serviceWorkers: map[string]*serviceWorker{}, contexts: map[driver.ContextID]*Context{}}
+	b.waits = c.Profile
 	b.root.Handle(b.onEvent)
+	if c.Profile {
+		// An extension starts its script at once, so this does not wait for the version.
+		b.root.Send("Target.setAutoAttach", autoAttach, nil)
+	}
 	go func() {
 		<-conn.Done() // the dispatcher has ended, so this is the last event
 		c.Sink("", driver.BrowserGone{})
 	}()
 	var v struct {
-		Product string `json:"product"`
+		Product   string `json:"product"`
+		UserAgent string `json:"userAgent"`
 	}
 	if err := b.root.Call(ctx, "Browser.getVersion", nil, &v); err != nil {
 		return nil, translate(err)
 	}
 	_, b.version, _ = strings.Cut(v.Product, "/") // HeadlessChrome/161.0.8219.4
-	if err := b.root.Call(ctx, "Target.setAutoAttach", autoAttach, nil); err != nil {
-		return nil, translate(err)
+	b.userAgent = v.UserAgent
+	if !c.Profile {
+		if err := b.root.Call(ctx, "Target.setAutoAttach", autoAttach, nil); err != nil {
+			return nil, translate(err)
+		}
 	}
 	return b, nil
 }
@@ -56,8 +73,22 @@ func (Kind) Open(ctx context.Context, c driver.Connection) (driver.Browser, erro
 // Version returns the version of the browser.
 func (b *Browser) Version() string { return b.version }
 
+// UserAgent returns the one of pages whose settings have none.
+func (b *Browser) UserAgent() string { return b.userAgent }
+
+// hasWindow reports whether people can see it. Only then it has the clipboard of the machine: one
+// without a window has its own, also the full browser. One that somebody else has started shows
+// it in its name. TestClipboardOfTheMachine
+func (b *Browser) hasWindow() bool {
+	return b.options.Headed || b.options.Shared && !strings.Contains(b.userAgent, "Headless")
+}
+
 // Close asks the browser to end.
-func (b *Browser) Close() { b.root.Send("Browser.close", nil, nil) }
+func (b *Browser) Close() {
+	if !b.options.Shared { // or the end of the connection disposes of what we have made
+		b.root.Send("Browser.close", nil, nil)
+	}
+}
 
 // onEvent receives the events of the browser itself, on the dispatcher.
 func (b *Browser) onEvent(method string, raw json.RawMessage) {
@@ -66,6 +97,7 @@ func (b *Browser) onEvent(method string, raw json.RawMessage) {
 		b.onAttached(decode[attachedEvent](raw))
 	case "Target.detachedFromTarget":
 		e := decode[detachedEvent](raw)
+		b.early = slices.DeleteFunc(b.early, func(a attachedEvent) bool { return a.SessionID == e.SessionID })
 		if p := b.pages[driver.PageID(e.TargetID)]; p != nil && p.top.cdp.ID() == e.SessionID {
 			b.mu.Lock()
 			delete(b.pages, p.id)
@@ -85,19 +117,30 @@ func (b *Browser) onEvent(method string, raw json.RawMessage) {
 
 func (b *Browser) onAttached(e attachedEvent) {
 	info := e.TargetInfo
-	if info.Type == "browser" {
+	if info.Type == "browser" || info.Type == "iframe" && !e.Waits {
+		return // see attach
+	}
+	if b.waits {
+		b.early = append(b.early, e)
 		return
+	}
+	if b.pages[driver.PageID(info.TargetID)] != nil {
+		return // see attach
 	}
 	session := b.conn.Session(e.SessionID)
 	b.mu.Lock()
 	c := b.contexts[driver.ContextID(info.BrowserContextID)]
 	hidden := false
-	if c != nil && info.OpenerID == "" {
-		hidden, c.hiding = c.hiding, false
+	var settings driver.Settings
+	if c != nil {
+		settings = c.settings
+		if info.OpenerID == "" {
+			hidden, c.hiding = c.hiding, false
+		}
 	}
 	b.mu.Unlock()
-	if info.Type == "service_worker" && c != nil {
-		b.onServiceWorker(c, session, info.TargetID)
+	if c != nil && (info.Type == "service_worker" || info.Type == "shared_worker") {
+		b.onServiceWorker(c, session, info, !e.Waits)
 		return
 	}
 	if info.Type != "page" || c == nil {
@@ -105,15 +148,19 @@ func (b *Browser) onAttached(e attachedEvent) {
 		return
 	}
 	p := newPage(c, session, info.TargetID)
-	p.hidden = hidden
-	p.asked = b.pages[driver.PageID(info.OpenerID)].nextPopupSize()
+	p.hidden, p.settings = hidden, settings
+	asked := b.pages[driver.PageID(info.OpenerID)].nextPopupSize()
 	b.mu.Lock()
 	b.pages[p.id] = p
 	b.mu.Unlock()
-	b.options.Sink(p.id, driver.PageOpened{Context: c.id, Page: p, Frame: p.main.id, Opener: driver.PageID(info.OpenerID), Hidden: hidden})
+	b.options.Sink(p.id, driver.PageOpened{Context: c.id, Page: p, Frame: p.main.id, Opener: driver.PageID(info.OpenerID), Asked: asked, Hidden: hidden})
 	if p.isDiscarded() {
 		letGo(b.root, session) // or the page that opened it waits
 		return
+	}
+	if !e.Waits {
+		// One without a process of its own answers nothing else. This tells that it has crashed.
+		p.top.cdp.Send("Inspector.enable", nil, nil)
 	}
 	p.change(p.top.start)
 }

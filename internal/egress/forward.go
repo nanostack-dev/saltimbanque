@@ -6,12 +6,15 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"strings"
 )
 
 func (p *Proxy) newTransport() *http.Transport {
 	return &http.Transport{
 		DialContext:            p.dial,
+		Proxy:                  p.chain.Forward,
+		TLSClientConfig:        p.chain.TLS(),
 		DisableCompression:     true, // the browser decides
 		MaxIdleConns:           4,
 		MaxIdleConnsPerHost:    1,
@@ -28,13 +31,24 @@ func (p *Proxy) forward(client *conn, w http.ResponseWriter, r *http.Request) {
 	// An origin may answer before it has read the whole request.
 	_ = http.NewResponseController(w).EnableFullDuplex()
 	proxy := httputil.ReverseProxy{
-		Rewrite:       rewrite,
+		Rewrite:       p.rewrite,
 		Transport:     client.transport,
 		FlushInterval: -1, // streams reach the page at once
 		ErrorLog:      log.New(io.Discard, "", 0),
+		ModifyResponse: func(answer *http.Response) error {
+			// The browser would ask its user for the password of the second proxy.
+			err := p.chain.Refused(answer.StatusCode)
+			if err == nil && p.forwards(r) {
+				p.note(hostPort(r.URL), nil)
+			}
+			return err
+		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if p.forwards(r) && r.Context().Err() == nil {
+				p.note(hostPort(r.URL), p.chain.fail(err)) // dial has noted it for the second proxy only
+			}
 			if p.refused(err) {
-				plainError(w, http.StatusForbidden, blockedText(hostPort(r)))
+				plainError(w, http.StatusForbidden, blockedText(hostPort(r.URL)))
 				return
 			}
 			// Without a proxy the page would see a broken connection, not a
@@ -45,9 +59,15 @@ func (p *Proxy) forward(client *conn, w http.ResponseWriter, r *http.Request) {
 	proxy.ServeHTTP(w, r)
 }
 
+// forwards reports whether a request goes to the second proxy as it is.
+func (p *Proxy) forwards(r *http.Request) bool {
+	to, _ := p.chain.Forward(r)
+	return to != nil
+}
+
 // rewrite undoes the changes that httputil makes for servers behind a proxy, and
 // removes what is meant for this proxy.
-func rewrite(r *httputil.ProxyRequest) {
+func (p *Proxy) rewrite(r *httputil.ProxyRequest) {
 	for name := range r.Out.Header {
 		if strings.HasPrefix(name, "Proxy-") {
 			delete(r.Out.Header, name)
@@ -59,26 +79,30 @@ func rewrite(r *httputil.ProxyRequest) {
 		}
 	}
 	r.Out.URL.RawQuery = r.In.URL.RawQuery
-	keepPath(r)
+	keepPath(r, p.forwards(r.In))
 }
 
 // keepPath sends the path as the browser wrote it. Package url would escape
-// characters such as | again.
-func keepPath(r *httputil.ProxyRequest) {
+// characters such as | again. A second proxy needs the host too.
+func keepPath(r *httputil.ProxyRequest, whole bool) {
 	_, rest, _ := strings.Cut(r.In.RequestURI, "://")
 	slash := strings.IndexAny(rest, "/?")
 	if slash < 0 || rest[slash] == '?' {
 		return
 	}
 	path, _, _ := strings.Cut(rest[slash:], "?")
-	if !strings.HasPrefix(path, "//") { // an opaque // would name a host
+	switch {
+	case whole:
+		r.Out.URL.Opaque = "//" + r.In.URL.Host + path
+	case !strings.HasPrefix(path, "//"): // an opaque // would name a host
 		r.Out.URL.Opaque = path
 	}
 }
 
-func hostPort(r *http.Request) string {
-	if r.URL.Port() != "" {
-		return r.URL.Host
+// hostPort is for an http:// address.
+func hostPort(u *url.URL) string {
+	if u.Port() != "" {
+		return u.Host
 	}
-	return net.JoinHostPort(r.URL.Hostname(), "80")
+	return net.JoinHostPort(u.Hostname(), "80")
 }

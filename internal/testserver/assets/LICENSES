@@ -1,4 +1,4 @@
-Third party test pages. All files are unchanged copies.
+Third party test pages. All files are unchanged copies, unless they are of this repository.
 
 microsoft/playwright 1.66.1, commit 4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd
   Apache License 2.0, text in the LICENSE file of this repository.
@@ -39,6 +39,16 @@ playwright/cached/one-style.css                       Apache-2.0                
 playwright/cached/one-style.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/cached/one-style.html
 playwright/consolelog.html                            Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/consolelog.html
 playwright/counter.html                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/counter.html
+playwright/csp.html                                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csp.html
+playwright/css-transition.html                        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/css-transition.html
+playwright/csscoverage/involved.html                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/involved.html
+playwright/csscoverage/media.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/media.html
+playwright/csscoverage/multiple.html                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/multiple.html
+playwright/csscoverage/simple.html                    Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/simple.html
+playwright/csscoverage/sourceurl.html                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/sourceurl.html
+playwright/csscoverage/stylesheet1.css                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/stylesheet1.css
+playwright/csscoverage/stylesheet2.css                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/stylesheet2.css
+playwright/csscoverage/unused.html                    Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/csscoverage/unused.html
 playwright/deep-shadow.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/deep-shadow.html
 playwright/digits/0.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/0.png
 playwright/digits/1.png                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/digits/1.png
@@ -54,6 +64,15 @@ playwright/download-blob.html                         Apache-2.0                
 playwright/drag-n-drop.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/drag-n-drop.html
 playwright/dynamic-oopif.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/dynamic-oopif.html
 playwright/empty.html                                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/empty.html
+playwright/es6/es6import.js                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/es6/es6import.js
+playwright/es6/es6module.js                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/es6/es6module.js
+playwright/es6/es6pathimport.js                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/es6/es6pathimport.js
+playwright/extension-mv3-simple/content-script.js    Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/extension-mv3-simple/content-script.js
+playwright/extension-mv3-simple/index.js             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/extension-mv3-simple/index.js
+playwright/extension-mv3-simple/manifest.json        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/extension-mv3-simple/manifest.json
+playwright/extension-mv3-with-logging/background.js  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/extension-mv3-with-logging/background.js
+playwright/extension-mv3-with-logging/content.js     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/extension-mv3-with-logging/content.js
+playwright/extension-mv3-with-logging/manifest.json  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/extension-mv3-with-logging/manifest.json
 playwright/file-to-upload-2.txt                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/file-to-upload-2.txt
 playwright/file-to-upload.txt                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/file-to-upload.txt
 playwright/frames/child-redirect.html                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/child-redirect.html
@@ -67,8 +86,16 @@ playwright/frames/script.js                           Apache-2.0                
 playwright/frames/style.css                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/style.css
 playwright/frames/two-frames.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/frames/two-frames.html
 playwright/grid.html                                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/grid.html
+playwright/har-fulfill.har                            Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/har-fulfill.har
+playwright/har-redirect.har                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/har-redirect.har
+playwright/har-sha1-main-response.txt                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/har-sha1-main-response.txt
+playwright/har-sha1.har                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/har-sha1.har
+playwright/har.html                                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/har.html
+playwright/highdpi.html                               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/highdpi.html
+playwright/injectedfile.js                            Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/injectedfile.js
 playwright/injectedstyle.css                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/injectedstyle.css
 playwright/input/animating-button.html                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/animating-button.html
+playwright/input/background-fixed.html                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/background-fixed.html
 playwright/input/button.html                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/button.html
 playwright/input/checkbox.html                        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/checkbox.html
 playwright/input/drag-n-drop-manual.html              Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/drag-n-drop-manual.html
@@ -80,10 +107,18 @@ playwright/input/keyboard.html                        Apache-2.0                
 playwright/input/mouse-helper.js                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/mouse-helper.js
 playwright/input/rotatedButton.html                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/rotatedButton.html
 playwright/input/scrollable.html                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/scrollable.html
+playwright/input/scrollable2.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/scrollable2.html
 playwright/input/select.html                          Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/select.html
 playwright/input/textarea.html                        Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/input/textarea.html
+playwright/jscoverage/eval.html                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/jscoverage/eval.html
+playwright/jscoverage/multiple.html                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/jscoverage/multiple.html
+playwright/jscoverage/script1.js                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/jscoverage/script1.js
+playwright/jscoverage/script2.js                      Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/jscoverage/script2.js
+playwright/jscoverage/simple.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/jscoverage/simple.html
+playwright/jscoverage/sourceurl.html                  Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/jscoverage/sourceurl.html
 playwright/load-event/load-event.html                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/load-event/load-event.html
 playwright/load-event/module.js                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/load-event/module.js
+playwright/mobile.html                                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/mobile.html
 playwright/mui.html                                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/mui.html
 playwright/networkidle-frame.html                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/networkidle-frame.html
 playwright/networkidle.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/networkidle.html
@@ -100,17 +135,30 @@ playwright/react/react@16.13.1.production.min.js      MIT (Facebook)            
 playwright/react/react@17.0.2.production.min.js       MIT (Facebook)                            microsoft/playwright 1.66.1 tests/assets/react/react@17.0.2.production.min.js
 playwright/redirectloop1.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/redirectloop1.html
 playwright/redirectloop2.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/redirectloop2.html
+playwright/rotate-pseudo.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/rotate-pseudo.html
+playwright/rotate-z-shadow-dom.html                   Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/rotate-z-shadow-dom.html
+playwright/rotate-z.html                              Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/rotate-z.html
+playwright/screenshots/canvas.html                    Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/screenshots/canvas.html
+playwright/screenshots/translateZ.html                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/screenshots/translateZ.html
+playwright/serviceworkers/empty/sw.html               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/empty/sw.html
+playwright/serviceworkers/empty/sw.js                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/empty/sw.js
 playwright/serviceworkers/fetch/style.css             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/fetch/style.css
 playwright/serviceworkers/fetch/sw.html               Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/fetch/sw.html
 playwright/serviceworkers/fetch/sw.js                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/serviceworkers/fetch/sw.js
 playwright/shadow.html                                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/shadow.html
+playwright/shared-worker/shared-worker.html           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/shared-worker/shared-worker.html
+playwright/shared-worker/shared-worker.js             Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/shared-worker/shared-worker.js
+playwright/simple.json                                Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/simple.json
 playwright/title.html                                 Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/title.html
+playwright/web-animation.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/web-animation.html
 playwright/webfont/iconfont.woff2                     Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/webfont/iconfont.woff2
 playwright/webfont/webfont.html                       Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/webfont/webfont.html
 playwright/window-stop.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/window-stop.html
 playwright/worker/worker.html                         Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/worker/worker.html
 playwright/worker/worker.js                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/worker/worker.js
 playwright/wrappedlink.html                           Apache-2.0                                microsoft/playwright 1.66.1 tests/assets/wrappedlink.html
+react18/react-dom.production.min.js                   MIT (Facebook)                            npm react-dom@18.3.1 umd/react-dom.production.min.js
+react18/react.production.min.js                       MIT (Facebook)                            npm react@18.3.1 umd/react.production.min.js
 
 MIT License
 
@@ -137,5 +185,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-react18/react-dom.production.min.js                   MIT (Facebook)                            npm react-dom@18.3.1 umd/react-dom.production.min.js
-react18/react.production.min.js                       MIT (Facebook)                            npm react@18.3.1 umd/react.production.min.js
+play.js                                               of this repository
+sockets.html                                          of this repository

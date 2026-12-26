@@ -1,0 +1,116 @@
+[
+ {
+  "id": "CRT-01",
+  "priority": "P0",
+  "title": "A client shows its certificate to the server that it is for",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-002, CC-004, CC-005"
+ },
+ {
+  "id": "CRT-02",
+  "priority": "P0",
+  "title": "A redirect to another origin does not take the certificate with it",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-006"
+ },
+ {
+  "id": "CRT-03",
+  "priority": "P0",
+  "title": "A client with certificates goes through its proxy",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-008, CC-009"
+ },
+ {
+  "id": "CRT-10",
+  "priority": "P0",
+  "title": "A page shows its certificate to the server that it is for",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-014, CC-017, CC-018, CC-020, CC-021, CC-034"
+ },
+ {
+  "id": "CRT-11",
+  "priority": "P0",
+  "title": "The certificates of the servers are still checked",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-035, CC-042, CC-043, CC-038"
+ },
+ {
+  "id": "CRT-12",
+  "priority": "P0",
+  "title": "HTTP/2 stays HTTP/2",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-036, CC-037"
+ },
+ {
+  "id": "CRT-13",
+  "priority": "P1",
+  "title": "A browser without HTTP/2 gets HTTP/1.1",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-037"
+ },
+ {
+  "id": "CRT-14",
+  "priority": "P0",
+  "title": "The proxy of a context, or that of the browser, stays on the way",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-022, CC-025, CC-026"
+ },
+ {
+  "id": "CRT-15",
+  "priority": "P1",
+  "title": "A server that refuses the certificate after the handshake",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-019, CC-039"
+ },
+ {
+  "id": "CRT-16",
+  "priority": "P1",
+  "title": "A handshake that breaks off does not hang",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-027"
+ },
+ {
+  "id": "CRT-17",
+  "priority": "P0",
+  "title": "A route and the client of the page show the certificate too",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-012, CC-033"
+ },
+ {
+  "id": "CRT-18",
+  "priority": "P1",
+  "title": "WebSockets show the certificate, and those without TLS pass",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "CRT-19",
+  "priority": "P1",
+  "title": "What the proxy of the browser leaves out stays out",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-025"
+ },
+ {
+  "id": "CRT-90",
+  "priority": "P1",
+  "title": "Wrong certificates are refused",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-001, CC-013"
+ },
+ {
+  "id": "CRT-91",
+  "priority": "P2",
+  "title": "Certificates in a PFX file",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-007, CC-010, CC-011, CC-028, CC-030, CC-031, CC-032"
+ },
+ {
+  "id": "CRT-92",
+  "priority": "P2",
+  "title": "The proxy that the environment names",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-023, CC-024"
+ },
+ {
+  "id": "CRT-93",
+  "priority": "P1",
+  "title": "A server that asks for the certificate when it knows the path",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-029"
+ },
+ {
+  "id": "CRT-20",
+  "priority": "P0",
+  "title": "A profile has certificates, and another context of its browser has none",
+  "upstream": "playwright tests/library/client-certificates.spec.ts CC-040, CC-041"
+ },
+ {
+  "id": "CRT-21",
+  "priority": "P1",
+  "title": "A profile with certificates goes through its proxy",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ }
+]

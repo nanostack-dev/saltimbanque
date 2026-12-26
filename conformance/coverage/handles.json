@@ -1,0 +1,17 @@
+{
+  "partial": {
+    "HDL-01": "EV-104, EV-105, EV-108 and EV-110 put handles inside other values. A JSHandle is an argument of its own here, and TestHandleInsideAnotherValue has the error for the other way. JH-001 to JH-004 are about element handles, which a Locator takes the place of.",
+    "HDL-04": "JH-018 to JH-023 are about the text of a handle in a log. A handle has no such text here.",
+    "HDL-09": "RO-150 does not work in Playwright either: the browser itself holds on to the last element that the mouse was over.",
+    "WFF-01": "WA-004, WA-006, WA-012 and WA-013 are about the option polling, which is left out. WA-001 and WA-019 are about the option timeout, where a context takes its place.",
+    "WFF-11": "LO-191 and LO-192 end the wait with a signal, see TestWaitForFunctionEndsWithItsContext."
+  },
+  "differences": {
+    "EXT-303": "Playwright looks only when the page draws a frame, and an iframe out of view draws none.",
+    "EXT-304": "Playwright looks only when the page draws a frame, and no callback runs when the scripts of the page are off. For the same reason addStyleTag never ends there.",
+    "HDL-02": "In Playwright a handle of a bigint turns into NaN.",
+    "HDL-04": "JSON gives what JSON.stringify writes, so a circle is an error that says so. Playwright has its own format.",
+    "WFF-04": "In Playwright the page reports the error of the script as its own too.",
+    "WFF-05": "Playwright evaluates an expression with eval, which the policy forbids. A function works in both."
+  }
+}

@@ -3,12 +3,16 @@ package steps
 import (
 	"context"
 	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/bridge"
 )
 
 // LaunchOptions returns the browser that the script asks for, for saltimbanque.Launch.
@@ -59,6 +63,10 @@ func (e enginePage) expectURL(ctx context.Context, pattern string) error {
 
 func (e enginePage) expectTitle(ctx context.Context, want *Text) error {
 	return saltimbanque.ExpectPage(e.p).ToHaveTitle(ctx, textPattern(want))
+}
+
+func (e enginePage) expectAria(ctx context.Context, template string) error {
+	return saltimbanque.ExpectPage(e.p).ToMatchAriaSnapshot(ctx, template)
 }
 
 // popup also takes a tab without an opener: the browser does not say who opened the one of
@@ -124,6 +132,66 @@ func enginePages(list []*saltimbanque.Page) []page {
 	return out
 }
 
+func (e enginePage) authenticate(ctx context.Context, login saltimbanque.HTTPCredentials) (stop func(), err error) {
+	c := e.p.Context()
+	if err := c.SetCredentials(ctx, login); err != nil {
+		return nil, err
+	}
+	return func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishLimit)
+		defer cancel()
+		_ = c.SetCredentials(ctx) // fails only when the context is gone
+	}, nil
+}
+
+func (e enginePage) record(ctx context.Context, file recording) (stop func(context.Context) error, err error) {
+	if file.what == recordVideo {
+		stop, err := bridge.RecordVideo(e.p, file.format, file.withSecrets)
+		if err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context) error { return stop(ctx, file.to) }, nil
+	}
+	dir, remove, err := bridge.TempDir(e.p.Context())
+	if err != nil {
+		return nil, err
+	}
+	path, tracing := filepath.Join(dir, "file"), e.p.Context().Tracing()
+	end := func(ctx context.Context) error { return tracing.StopHAR(ctx, path) }
+	if file.what == recordTrace {
+		end = func(ctx context.Context) error { return tracing.Stop(ctx, path) }
+		if err = tracing.Start(ctx); err == nil {
+			bridge.SaveTrace(tracing, path)
+		}
+	} else {
+		err = tracing.StartHAR(ctx, path)
+	}
+	if err != nil {
+		return nil, errors.Join(err, remove())
+	}
+	return func(ctx context.Context) error {
+		err := end(ctx)
+		if errors.Is(err, saltimbanque.ErrClosed) {
+			err = nil // the script has closed the context, which has written the file
+		}
+		if err == nil {
+			err = copyFile(file.to, path)
+		}
+		return errors.Join(err, remove())
+	}, nil
+}
+
+func copyFile(to io.Writer, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(to, f)
+	return errors.Join(err, f.Close())
+}
+
+func (e enginePage) group(name string) (end func()) { return e.p.Context().Tracing().Group(name) }
+
 func (e enginePage) hide(secret string) { e.p.Context().AddSecrets(secret) }
 
 func (e enginePage) browser() string { return string(e.p.Context().Browser().Name()) }
@@ -131,8 +199,24 @@ func (e enginePage) browser() string { return string(e.p.Context().Browser().Nam
 func (e enginePage) address() string { return e.p.URL() }
 func (e enginePage) closed() bool    { return e.p.Closed() }
 
+// filledJS finds the fields whose dots a person can see. Sign-in pages keep one in reserve, empty
+// or invisible, over the field that they show.
+const filledJS = `fields => fields.flatMap((e, i) => {
+	const value = Reflect.get(HTMLInputElement.prototype, 'value', e);
+	const isVisible = Element.prototype.checkVisibility.call(e, { opacityProperty: true, visibilityProperty: true });
+	return value !== '' && isVisible ? [i] : [];
+})`
+
 func (e enginePage) screenshot(ctx context.Context, cover []element) ([]byte, error) {
-	masks := []*saltimbanque.Locator{e.p.Locator("css=input[type=password]")}
+	passwords := e.p.Locator("css=input[type=password]")
+	var filled []int
+	if err := passwords.EvaluateAll(ctx, filledJS, &filled); err != nil {
+		return nil, err
+	}
+	var masks []*saltimbanque.Locator
+	for _, i := range filled {
+		masks = append(masks, passwords.Nth(i))
+	}
 	for _, c := range cover {
 		masks = append(masks, c.(engineElement).l)
 	}
@@ -231,9 +315,31 @@ func (e engineElement) choose(ctx context.Context, choice saltimbanque.Choice) e
 	return err
 }
 
+// upload also takes the button that a page shows in place of its file field.
 func (e engineElement) upload(ctx context.Context, files []saltimbanque.File) error {
-	return e.l.SetInputFiles(ctx, files...)
+	if err := e.l.WaitFor(ctx, saltimbanque.StateAttached); err != nil {
+		return err
+	}
+	isField := false
+	if err := e.l.Evaluate(ctx, isFileField, &isField); err != nil {
+		return err
+	}
+	if isField {
+		return e.l.SetInputFiles(ctx, files...)
+	}
+	chooser, err := e.l.Page().FileChooser(ctx, func(ctx context.Context) error { return e.l.Click(ctx) })
+	if err != nil {
+		return err
+	}
+	return chooser.SetFiles(ctx, files...)
 }
+
+// isFileField also accepts the label of a file field.
+const isFileField = `e => {
+	const label = e.matches('a, button, input, select, textarea, [role=button], [role=link]') ? null : e.closest('label');
+	const field = label && label.control || e;
+	return field.localName === 'input' && field.type === 'file';
+}`
 
 func (e engineElement) expect(ctx context.Context, want assertion) error {
 	x := saltimbanque.Expect(e.l)
@@ -254,6 +360,8 @@ func (e engineElement) expect(ctx context.Context, want assertion) error {
 		return x.ToBeFocused(ctx)
 	case hasValue:
 		return x.ToHaveValue(ctx, want.text)
+	case hasAria:
+		return x.ToMatchAriaSnapshot(ctx, want.text)
 	}
 	return x.ToHaveCount(ctx, want.n)
 }

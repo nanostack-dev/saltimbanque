@@ -1,0 +1,215 @@
+=== FCH-01 P0 A file for a chooser
+# playwright tests/page/page-filechooser.spec.ts:287 FC-017, FC-007, FC-021 (Apache-2.0)
+content <input type=file oninput="window.seen = (window.seen || '') + event.type" onchange="window.seen += event.type">
+chooser one do click input
+chooser-takes one one
+choose one path=file-to-upload.txt
+want-on input ["file-to-upload.txt"] e => [...e.files].map(f => f.name)
+want-on input "contents of the file" e => e.files[0].text()
+chooser-on one 1 e => e.files.length
+want "inputchange" window.seen
+chooser two do click input
+choose two name=b.txt mime=text/plain body=hello
+want-on input ["b.txt", "text/plain", "hello"] async e => [e.files[0].name, e.files[0].type, await e.files[0].text()]
+choose two
+want-on input 0 e => e.files.length
+
+=== FCH-02 P1 Many files, and a directory
+# playwright tests/page/page-filechooser.spec.ts:385 FC-022, FC-023 (Apache-2.0)
+content <input multiple type=file><div><input multiple webkitdirectory type=file></div>
+chooser many do click locator("input").first()
+chooser-takes many many
+choose many path=file-to-upload.txt path=pptr.png
+want-on locator("input").first() ["file-to-upload.txt", "pptr.png"] e => [...e.files].map(f => f.name)
+chooser directory do click locator("div input")
+chooser-takes directory many
+fails any choose directory path=file-to-upload.txt
+
+=== FCH-03 P0 An input outside of the document
+# playwright tests/page/page-filechooser.spec.ts:121 FC-008 (Apache-2.0)
+content <button>Open</button>
+eval <<
+  document.querySelector('button').onclick = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    window.events = [];
+    for (const type of ['cancel', 'input', 'change'])
+      input.addEventListener(type, () => window.events.push(`${type} ${input.files[0].name} ${input.files[0].size}`));
+    input.click();
+  }
+>>
+chooser one do click button
+choose one path=file-to-upload.txt
+soon ["input file-to-upload.txt 20", "change file-to-upload.txt 20"] window.events
+chooser two do click button
+choose two name=b.txt mime=text/plain body=hello
+soon ["input b.txt 5", "change b.txt 5"] window.events
+
+=== FCH-04 P0 An input in an iframe
+# playwright tests/page/page-filechooser.spec.ts:58 FC-004, FC-009 (Apache-2.0)
+content <<
+  <iframe id=a srcdoc="<input type=file>"></iframe>
+  <iframe id=b srcdoc="<div onclick=&quot;const i = document.createElement('input'); i.type = 'file'; i.onchange = () => window.name = i.files[0].name; i.click()&quot;>Click me</div>"></iframe>
+>>
+chooser a do click frameLocator("#a").locator("input")
+choose a path=file-to-upload.txt
+want-on frameLocator("#a").locator("input") "file-to-upload.txt" e => e.files[0].name
+chooser b do click frameLocator("#b").locator("div")
+choose b path=file-to-upload.txt
+soon-on frameLocator("#b").locator("div") "file-to-upload.txt" () => window.name
+
+=== FCH-05 P0 An input in an iframe of another site
+# playwright tests/library/chromium/oopif.spec.ts:355 OO-023 (Apache-2.0)
+options args=--site-per-process
+count-choosers
+goto /empty.html
+content <iframe src="{CROSS}/input/fileupload.html"></iframe>
+chooser one do click frameLocator("iframe").locator("input[type=file]")
+choose one path=file-to-upload.txt
+want-on frameLocator("iframe").locator("input[type=file]") "file-to-upload.txt" e => e.files[0].name
+choosers 1
+
+=== FCH-06 P1 The iframe is gone at once
+# playwright tests/page/page-filechooser.spec.ts:178 FC-010 (Apache-2.0)
+content <<
+  <iframe srcdoc="<div onclick=&quot;const i = document.createElement('input'); i.type = 'file'; i.click(); parent.done = true; parent.document.querySelector('iframe').remove()&quot;>Click me</div>"></iframe>
+>>
+count-choosers
+click frameLocator("iframe").locator("div")
+soon true window.done
+content <input type=file>
+click input
+
+=== FCH-07 P1 No chooser comes
+# playwright tests/page/page-filechooser.spec.ts:201 FC-011, FC-012 (Apache-2.0)
+content <button>nothing</button>
+fails timeout chooser one timeout=300ms do click button
+
+=== FCH-08 P1 Choosers after a navigation to another site
+# playwright tests/page/page-filechooser.spec.ts:398 FC-024, FC-025 (Apache-2.0)
+count-choosers
+goto /empty.html
+content <input type=file>
+click input
+choosers 1
+goto {CROSS}/empty.html
+content <input type=file>
+click input
+choosers 2
+chooser one do click input
+choose one path=file-to-upload.txt
+choosers 3
+
+=== FCH-09 P1 A chooser needs a person
+# playwright tests/page/page-filechooser.spec.ts:434 FC-026, FC-027, FC-028 (Apache-2.0)
+content <<
+  <button id=once onclick="document.querySelector('input').click()">once</button>
+  <button id=twice onclick="document.querySelector('input').click(); document.querySelector('input').click()">twice</button>
+  <button id=picker onclick="try { document.querySelector('input').showPicker(); window.name = 'ok' } catch (e) { window.name = e.name }">picker</button>
+  <input type=file>
+>>
+count-choosers
+click #once
+choosers 1
+click #twice
+choosers 2
+click #picker
+choosers 3
+want "ok" window.name
+
+=== FCH-10 P1 A script opens it and waits
+# playwright tests/page/page-filechooser.spec.ts:328 FC-019, FC-020 (Apache-2.0)
+content <input type=file><label>Name <input type=file id=named></label>
+chooser one do eval document.querySelector('input').click()
+choose one path=file-to-upload.txt
+want-on locator("input").first() "contents of the file" e => e.files[0].text()
+chooser label do click label
+choose label path=pptr.png
+want-on #named "pptr.png" e => e.files[0].name
+
+=== FCH-11 P1 A folder, also through a label
+# playwright tests/page/page-set-input-files.spec.ts:38 IF-002, IF-003 (Apache-2.0)
+content <label for=folder>Folder</label><input id=folder type=file webkitdirectory>
+upload-folder #folder
+want-on input ["file-upload-test/file1.txt: file1 content", "file-upload-test/sub-dir/really.txt: sub-dir file content"] async e => (await Promise.all([...e.files].map(async f => `${f.webkitRelativePath}: ${await f.text()}`))).sort()
+content <label for=other>Folder</label><input id=other type=file webkitdirectory>
+upload-folder label
+want-on input 2 e => e.files.length
+
+=== FCH-12 P1 A folder for a field of files, and the other way round
+# playwright tests/page/page-set-input-files.spec.ts:121 IF-006, IF-007 (Apache-2.0)
+content <input id=files type=file><input id=folder type=file webkitdirectory>
+fails any upload-folder #files
+fails any upload #folder path=file-to-upload.txt
+want-on #files 0 e => e.files.length
+want-on #folder 0 e => e.files.length
+
+=== FCH-13 P1 A file after a popup, and with a policy
+# playwright tests/page/page-set-input-files.spec.ts:144 IF-008, IF-015 (Apache-2.0)
+route /policy.html "Content-Security-Policy: default-src 'none'" body="<input type=file>"
+goto /policy.html
+eval window.open('about:blank').close()
+upload input path=file-to-upload.txt
+want-on input "file-to-upload.txt" e => e.files[0].name
+upload input name=test.txt mime=text/plain body=test
+want-on input ["test.txt", 4] e => [e.files[0].name, e.files[0].size]
+
+=== FCH-14 P1 The kind of a file, and a second choice
+# playwright tests/page/page-set-input-files.spec.ts:309 IF-016, IF-020 (Apache-2.0)
+content <input type=file multiple>
+eval <<
+  () => {
+    window.events = [];
+    for (const type of ['input', 'change'])
+      document.querySelector('input').addEventListener(type, () => window.events.push(type));
+  }
+>>
+upload input path=file-to-upload.txt
+want-on input ["file-to-upload.txt", "text/plain"] e => [e.files[0].name, e.files[0].type]
+want ["input", "change"] window.events
+upload input path=pptr.png
+want-on input ["pptr.png", "image/png"] e => [e.files[0].name, e.files[0].type]
+want ["input", "change", "input", "change"] window.events
+
+=== FCH-15 P1 The events leave a shadow root as those of a person
+# playwright tests/page/page-set-input-files.spec.ts:383 IF-019 (Apache-2.0)
+content <div></div>
+eval <<
+  () => {
+    document.querySelector('div').attachShadow({ mode: 'open' }).innerHTML = '<input type=file>';
+    window.inner = [], window.outer = [];
+    for (const type of ['input', 'change']) {
+      document.querySelector('div').shadowRoot.querySelector('input').addEventListener(type, e => window.inner.push(`${e.type}:${e.composed}`));
+      document.body.addEventListener(type, e => window.outer.push(`${e.type}:${e.composed}`));
+    }
+  }
+>>
+upload input name=test.txt mime=text/plain body="this is a test"
+want [["input:true", "change:false"], ["input:true"]] [window.inner, window.outer]
+upload input path=file-to-upload.txt
+want [["input:true", "change:false", "input:true", "change:false"], ["input:true", "input:true"]] [window.inner, window.outer]
+
+=== FCH-16 P2 The page keeps the file in a database
+# playwright tests/page/page-set-input-files.spec.ts:456 IF-022 (Apache-2.0)
+goto /input/fileupload.html
+upload input[type=file] path=file-to-upload.txt
+want-on input[type=file] ["file-to-upload.txt", "contents of the file"] <<
+  async input => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('file-upload');
+      request.onupgradeneeded = () => request.result.createObjectStore('files');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const file = await new Promise((resolve, reject) => {
+      const transaction = db.transaction('files', 'readwrite');
+      const store = transaction.objectStore('files');
+      store.put(input.files[0], 'file');
+      const request = store.get('file');
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+    return [file.name, await file.text()];
+  }
+>>

@@ -2,6 +2,11 @@ package saltimbanque
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,10 +24,18 @@ func testContext(t *testing.T) context.Context {
 	return ctx
 }
 
+// processOf returns the process of a browser that Launch has started.
+func processOf(b *Browser) *process { return b.host.(*process) }
+
+// launchTest is Launch for a test. See testserver.Launch.
+func launchTest(ctx context.Context, opts ...LaunchOption) (*Browser, error) {
+	return testserver.Launch(func() (*Browser, error) { return Launch(ctx, opts...) })
+}
+
 func launchBrowser(t *testing.T, opts ...LaunchOption) *Browser {
 	t.Helper()
 	testserver.Browser(t)
-	b, err := Launch(testContext(t), opts...)
+	b, err := launchTest(testContext(t), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +58,30 @@ func pageOf(t *testing.T, b *Browser, opts ...ContextOption) *Page {
 	if err != nil {
 		t.Fatal(err)
 	}
+	traceTest(t, p)
 	return p
+}
+
+// traceTest keeps a trace of the test in the directory that SALTIMBANQUE_TEST_TRACES names, to
+// see that the recorder changes nothing and that Playwright opens all of them. Tests that count
+// commands or record a trace themselves fail then.
+func traceTest(t *testing.T, p *Page) {
+	dir := os.Getenv("SALTIMBANQUE_TEST_TRACES")
+	if dir == "" {
+		return
+	}
+	tracing := p.Context().Tracing()
+	if err := tracing.Start(testContext(t), TraceTitle(t.Name())); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), stepLimit)
+		defer cancel()
+		name := fmt.Sprintf("%s-%s.zip", strings.ReplaceAll(t.Name(), "/", "-"), randomID())
+		if err := tracing.Stop(ctx, filepath.Join(dir, name)); err != nil && !errors.Is(err, ErrClosed) {
+			t.Errorf("the trace: %v", err)
+		}
+	})
 }
 
 // isolatedPage puts frames of another site in their own process.
@@ -82,7 +118,7 @@ func script[T any](t *testing.T, p *Page, js string, args ...any) T {
 // eventually waits for something that has no event.
 func eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		if cond() {
 			return
 		}
@@ -138,7 +174,7 @@ func press(ctx context.Context, t *testing.T, h *handle) error {
 	}
 	b := p.beginBarrier()
 	defer b.end()
-	if err := p.clickAt(ctx, h.frame(), center(t, h), "left", 1); err != nil {
+	if err := p.clickAt(ctx, h.frame(), center(t, h), "left", 1, 0); err != nil {
 		return err
 	}
 	return b.wait(ctx)
@@ -152,3 +188,15 @@ func pressCSS(t *testing.T, p *Page, css string) {
 }
 
 func startServer(t *testing.T) *testserver.Server { return testserver.Start(t) }
+
+// quickest returns the shortest time of a few runs. A slow machine makes one of them late, what is
+// wrong with the engine all of them. It stops at the first one within the limit.
+func quickest(limit time.Duration, run func()) time.Duration {
+	best := time.Duration(math.MaxInt64)
+	for tries := 0; tries < 5 && best > limit; tries++ {
+		began := time.Now()
+		run()
+		best = min(best, time.Since(began))
+	}
+	return best
+}

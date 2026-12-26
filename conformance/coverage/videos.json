@@ -1,0 +1,15 @@
+{
+  "not_ported": {
+    "VID-30": "TestVideoOfAnEmptyPage. When the page has shown nothing, SaveAs says so.",
+    "VID-31": "TestVideoThatIsCutOff and TestVideoWithoutAPart. A video that has begun can be saved until Browser.Close, also after a crash.",
+    "VID-32": "The browser takes the pictures itself, so it is the same as for each other page.",
+    "VID-33": "TestVideoOfInternalPages, because a case cannot count the videos.",
+    "VID-34": "There is no such option. The files are in the directory of the browser until SaveAs.",
+    "VID-35": "TestVideo.",
+    "VID-36": "TestKeepVideo in package saltimbanquetest."
+  },
+  "differences": {
+    "VID-11": "Playwright makes the picture fit into 800 by 800. That blurs small text, and with AV1 the file is larger and not smaller.",
+    "VID-12": "Playwright fills the rest of the picture with gray. Here the picture has the shape of the page."
+  }
+}

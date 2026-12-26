@@ -1,0 +1,158 @@
+[
+ {
+  "id": "TRC-01",
+  "priority": "P0",
+  "title": "A trace has the actions, snapshots, pictures and requests, but no scripts",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-001, TR-012"
+ },
+ {
+  "id": "TRC-02",
+  "priority": "P0",
+  "title": "What the page does is there too",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-040, tests/library/trace-viewer.spec.ts TV-020, TV-048"
+ },
+ {
+  "id": "TRC-03",
+  "priority": "P0",
+  "title": "The snapshots are of the kinds that were asked for",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-004, TR-005, TR-006, TR-007"
+ },
+ {
+  "id": "TRC-04",
+  "priority": "P0",
+  "title": "Groups hold actions and end with the file",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-008, tests/library/trace-viewer.spec.ts TV-088"
+ },
+ {
+  "id": "TRC-05",
+  "priority": "P0",
+  "title": "The requests of a client",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-011, TR-036, TR-037, TR-038"
+ },
+ {
+  "id": "TRC-06",
+  "priority": "P0",
+  "title": "One recording gives a file for each part",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-030, TR-014"
+ },
+ {
+  "id": "TRC-07",
+  "priority": "P0",
+  "title": "A request that fails says why",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-017"
+ },
+ {
+  "id": "TRC-08",
+  "priority": "P0",
+  "title": "A dialog stops neither the recorder nor the action",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-022, TR-032"
+ },
+ {
+  "id": "TRC-09",
+  "priority": "P0",
+  "title": "A stop without a recording, and a second start, are mistakes",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-025, TR-026, TR-027"
+ },
+ {
+  "id": "TRC-10",
+  "priority": "P0",
+  "title": "Iframes stand in the snapshot of the page, but not those of the head",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-033, tests/library/trace-viewer.spec.ts TV-037"
+ },
+ {
+  "id": "TRC-11",
+  "priority": "P0",
+  "title": "A snapshot has what is in the fields, shadow trees and changed style sheets",
+  "upstream": "playwright tests/library/trace-viewer.spec.ts TV-022, TV-024, TV-026, TV-035, TV-044"
+ },
+ {
+  "id": "TRC-12",
+  "priority": "P1",
+  "title": "The element of an action is marked",
+  "upstream": "playwright tests/library/trace-viewer.spec.ts TV-040, TV-041"
+ },
+ {
+  "id": "TRC-13",
+  "priority": "P1",
+  "title": "A trace can be written while the page opens the next document",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-031"
+ },
+ {
+  "id": "TRC-14",
+  "priority": "P1",
+  "title": "The messages of a WebSocket, in each file until then",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-042"
+ },
+ {
+  "id": "TRC-15",
+  "priority": "P1",
+  "title": "The pictures of the film fit into 800 pixels and tell the size of the page",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-023"
+ },
+ {
+  "id": "TRC-16",
+  "priority": "P1",
+  "title": "A file that is there is replaced, and the names in it do not come back",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-015, TR-016"
+ },
+ {
+  "id": "TRC-17",
+  "priority": "P1",
+  "title": "The options of the context tell no secret",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-003"
+ },
+ {
+  "id": "TRC-18",
+  "priority": "P1",
+  "title": "The page of the storage state is no page of the trace",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-010"
+ },
+ {
+  "id": "TRC-30",
+  "priority": "P2",
+  "title": "The directory and the name of the files while they grow",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-013, TR-021, TR-039"
+ },
+ {
+  "id": "TRC-31",
+  "priority": "P1",
+  "title": "A stop that cannot write leaves the recorder ready for the next start",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-018, TR-019"
+ },
+ {
+  "id": "TRC-32",
+  "priority": "P1",
+  "title": "The browser closes while it records",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-020"
+ },
+ {
+  "id": "TRC-33",
+  "priority": "P1",
+  "title": "Actions that have not ended, and those of the part before",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-024, TR-041"
+ },
+ {
+  "id": "TRC-34",
+  "priority": "P2",
+  "title": "What Start returns drops the recording",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-028, TR-029"
+ },
+ {
+  "id": "TRC-35",
+  "priority": "P0",
+  "title": "Each action knows the line of the program",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-034, TR-035, TR-002"
+ },
+ {
+  "id": "TRC-36",
+  "priority": "P0",
+  "title": "The viewer opens the files",
+  "upstream": "playwright tests/library/trace-viewer.spec.ts"
+ },
+ {
+  "id": "TRC-37",
+  "priority": "P2",
+  "title": "The result of an action is in the trace, without bytes",
+  "upstream": "playwright tests/library/tracing.spec.ts TR-009"
+ }
+]

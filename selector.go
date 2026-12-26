@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
+	"github.com/nanostack-dev/saltimbanque/internal/redact"
 )
 
 // A selector is a chain of parts, "engine=body >> engine=body", in the language
@@ -128,6 +130,7 @@ func splitSelector(selector string) []string {
 var (
 	legacyText = regexp.MustCompile(`^\s*text\s*=.+$`)
 	enginePart = regexp.MustCompile(`^([a-zA-Z_0-9\-+:*]+)\s*=`)
+	engineName = regexp.MustCompile(`^[a-zA-Z_0-9-]+$`)
 )
 
 // describeSelector writes a selector as the calls that build it, for errors:
@@ -199,10 +202,14 @@ func describePart(part string) string {
 		return nested("or(%s)")
 	case "internal:chain":
 		return nested("locator(%s)")
+	case "aria-ref":
+		return "getByRef(" + strconv.Quote(body) + ")"
 	case "visible":
 		return "filter(Visible(" + body + "))"
 	case "nth":
 		return describeNth(body)
+	case chooserEngine:
+		return "fileChooserInput()"
 	case "internal:owner":
 		if owner := ownerPart.FindStringSubmatch(part); owner != nil {
 			name, _ := hex.DecodeString(owner[2]) // we wrote it
@@ -367,14 +374,33 @@ func title(name string) string { return strings.ToUpper(name[:1]) + name[1:] }
 
 // describeMatches writes the candidates or near matches of the page for
 // Error.Matches: getByRole("link", Name("Save")) (its role is link).
-func describeMatches(matches []injected.Match) []string {
+func describeMatches(matches []injected.Match, secrets *redact.Set) []string {
 	var lines []string
 	for _, m := range matches {
-		line := shorten(describeSelector(m.Selector)) // the page can make an id as long as it likes
+		line := shorten(hideParts(describeSelector(m.Selector), m.Around, secrets)) // the page can make an id as long as it likes
 		if m.Note != "" {
 			line += " (" + m.Note + ")"
 		}
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+var quotedText = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+
+// hideParts covers the texts of a locator that are parts of a secret, which the page has split
+// over several elements. around is what a person reads there.
+func hideParts(locator, around string, secrets *redact.Set) string {
+	ctx, cancel := context.WithTimeout(context.Background(), redactLimit)
+	defer cancel()
+	split, err := secrets.Across(ctx, []string{around})
+	if err == nil && !split[0] {
+		return locator
+	}
+	return quotedText.ReplaceAllStringFunc(locator, func(quoted string) string {
+		if text, err := strconv.Unquote(quoted); err != nil || secrets.Fragment(text) {
+			return `"` + redact.Mark + `"`
+		}
+		return quoted
+	})
 }

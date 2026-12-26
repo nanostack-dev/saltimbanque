@@ -1,0 +1,7 @@
+{
+  "partial": {
+    "CLK-01": "CK-009 to CK-011 also take a text such as 02:34:10, and CK-016 of FastForward: a time.Duration takes its place.",
+    "CLK-04": "CK-012 and CK-018 are about texts and numbers that are no time, which Go cannot give. TestCallsOfTheClockThatAreRefused has the dates that JavaScript cannot have, as CK-039.",
+    "CLK-08": "CK-055 and CK-056 are the clock of Playwright's own test run."
+  }
+}

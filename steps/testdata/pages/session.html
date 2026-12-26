@@ -1,0 +1,15 @@
+<!doctype html>
+<title>Session</title>
+<h1>Your cart</h1>
+<p role="status"></p>
+<button>Continue</button>
+<script>
+  let end;
+  const start = () => {
+    clearTimeout(end);
+    end = setTimeout(() => document.querySelector('h1').textContent = 'Your session has ended', 30 * 60 * 1000);
+    document.querySelector('[role=status]').textContent = 'Signed in at ' + new Date().toISOString().slice(11, 16);
+  };
+  document.querySelector('button').onclick = start;
+  start();
+</script>

@@ -10,7 +10,8 @@ import (
 
 // The tables are the single description of the format. The parser, the validator, Marshal,
 // the JSON Schema and the runner all read them. A key that belongs to a feature is in the
-// file of the feature: fields_context.go, fields_expect.go.
+// file of the feature: fields_context.go, fields_credentials.go, fields_expect.go, fields_aria.go,
+// fields_drag.go, fields_dialog.go, fields_overlay.go, fields_mock.go.
 
 var (
 	scriptFields []field[Script]
@@ -28,18 +29,30 @@ func init() {
 	scriptFields = slices.Concat(
 		scriptNameFields,
 		contextFields,
+		clockFields,
+		credentialFields,
+		mocksFields,
 		scriptLimitFields,
+		scriptOverlayFields,
 	)
 	stepFields = slices.Concat(
 		actionFields,
+		dragFields,
+		dialogFields,
 		expectFields,
+		ariaFields,
 		readFields,
+		clockStepFields,
+		mockFields,
 		placeFields,
 	)
 	verbs = slices.Concat(
 		actionVerbs,
+		dragVerbs,
 		expectVerbs,
 		readVerbs,
+		clockVerbs,
+		mockVerbs,
 	)
 	keyByName, targetKeyByName, scriptKeyByName = index(stepFields), index(targetFields), index(scriptFields)
 }
@@ -212,6 +225,37 @@ func text[T any](name, doc, shape string, at func(*T) **Text) field[T] {
 	}
 }
 
+func frames[T any](name, doc string, at func(*T) *Frames) field[T] {
+	return field[T]{
+		name: name, doc: doc, templates: true,
+		schema: object{"oneOf": []object{
+			ref("target"),
+			{"type": "array", "minItems": 1, "maxItems": maxItems, "items": ref("target")},
+		}},
+		set: func(d *decoder, n *yaml.Node, path string, v *T) { *at(v) = d.frames(n, path) },
+		get: func(v *T) any {
+			if len(*at(v)) == 0 {
+				return nil
+			}
+			return *at(v)
+		},
+		rewrite: func(r *rewriter, v *T) {
+			path := slices.Clone(*at(v))
+			for i := range path {
+				t := &path[i]
+				r.target(&t)
+				path[i] = *t
+			}
+			*at(v) = path
+		},
+	}
+}
+
+var pointSchema = object{
+	"type": "object", "additionalProperties": false, "required": []string{"x", "y"},
+	"properties": object{"x": object{"type": "number"}, "y": object{"type": "number"}},
+}
+
 func ref(definition string) object { return object{"$ref": "#/definitions/" + definition} }
 
 func unlessZero[V comparable](v V) any {
@@ -284,7 +328,7 @@ var actionFields = []field[Step]{
 	target("check", "Turn a checkbox, radio button or switch on.", func(s *Step) **Target { return &s.Check }),
 	target("uncheck", "Turn a checkbox or switch off.", func(s *Step) **Target { return &s.Uncheck }),
 	target("hover", "Move the mouse over an element.", func(s *Step) **Target { return &s.Hover }),
-	target("upload", "Choose files in a file field.", func(s *Step) **Target { return &s.Upload }),
+	target("upload", "Choose files in a file field, or with the button that asks for them.", func(s *Step) **Target { return &s.Upload }),
 
 	optionalStr("value", "Text to type, option value to select, or field value to expect.", func(s *Step) **string { return &s.Value }).withTemplates(),
 	target("on", "Element that gets the key. The default is the focused element.", func(s *Step) **Target { return &s.On }),
@@ -297,37 +341,10 @@ var actionFields = []field[Step]{
 	list("modifiers", "Keys to hold during the click.", func(s *Step) *[]string { return &s.Modifiers }).withItems(object{"enum": modifiers}),
 	{
 		name: "position", doc: "Point to click, from the top left corner of the element.",
-		schema: object{
-			"type": "object", "additionalProperties": false, "required": []string{"x", "y"},
-			"properties": object{"x": object{"type": "number"}, "y": object{"type": "number"}},
-		},
-		set: func(d *decoder, n *yaml.Node, path string, s *Step) { s.Position = d.position(n, path) },
-		get: func(s *Step) any { return deref(s.Position) },
-		check: func(v *validator, path string, s *Step) {
-			if !isPixels(s.Position.X) || !isPixels(s.Position.Y) {
-				v.report(path, "x and y go from -%d to %d", maxPixels, maxPixels)
-			}
-		},
-	},
-	{
-		name: "dialog", doc: "The click opens a dialog: accept it, dismiss it, or accept a prompt with a text.",
-		schema: object{"oneOf": []object{
-			{"enum": []string{"accept", "dismiss"}},
-			{
-				"type": "object", "additionalProperties": false, "required": []string{"accept"},
-				"properties": object{"accept": object{"type": []string{"string", "number"}}},
-			},
-		}},
-		templates: true,
-		set:       func(d *decoder, n *yaml.Node, path string, s *Step) { s.Dialog = d.answer(n, path) },
-		get:       func(s *Step) any { return deref(s.Dialog) },
-		rewrite: func(r *rewriter, s *Step) {
-			if s.Dialog != nil {
-				answer := *s.Dialog
-				r.pointer(&answer.Text)
-				s.Dialog = &answer
-			}
-		},
+		schema: pointSchema,
+		set:    func(d *decoder, n *yaml.Node, path string, s *Step) { s.Position = d.position(n, path) },
+		get:    func(s *Step) any { return deref(s.Position) },
+		check:  func(v *validator, path string, s *Step) { v.pixels(path, *s.Position) },
 	},
 	str("opens", "The click opens a page: the name that later steps use as page.", func(s *Step) *string { return &s.Opens }).withIdent("receipt"),
 	str("downloads", "The click downloads a file: its name in the result.", func(s *Step) *string { return &s.Downloads }).withIdent("report"),
@@ -346,29 +363,7 @@ var readFields = []field[Step]{
 // placeFields are for the steps of every feature.
 var placeFields = []field[Step]{
 	target("within", "Search only inside this element.", func(s *Step) **Target { return &s.Within }),
-	{
-		name: "frame", doc: "The iframe that holds the element, or a list from the outside in.",
-		schema: object{"oneOf": []object{
-			ref("target"),
-			{"type": "array", "minItems": 1, "maxItems": maxItems, "items": ref("target")},
-		}},
-		templates: true,
-		set:       func(d *decoder, n *yaml.Node, path string, s *Step) { s.Frame = d.frames(n, path) },
-		get: func(s *Step) any {
-			if len(s.Frame) == 0 {
-				return nil
-			}
-			return s.Frame
-		},
-		rewrite: func(r *rewriter, s *Step) {
-			s.Frame = slices.Clone(s.Frame)
-			for i := range s.Frame {
-				t := &s.Frame[i]
-				r.target(&t)
-				s.Frame[i] = *t
-			}
-		},
-	},
+	frames("frame", "The iframe that holds the element, or a list from the outside in.", func(s *Step) *Frames { return &s.Frame }),
 	str("page", "Name of the page to use, given earlier by opens.", func(s *Step) *string { return &s.Page }).withIdent("receipt"),
 	number("timeout_ms", "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.", func(s *Step) *int { return &s.TimeoutMS }).withRange(1, maxTimeoutMS),
 	str("name", "Label of the step in reports.", func(s *Step) *string { return &s.Name }).withTemplates(),
@@ -406,13 +401,13 @@ var (
 )
 
 var actionVerbs = []verbSpec{
-	{name: Goto, options: pageOptions, check: (*validator).goTo, do: (*runner).open},
+	{name: Goto, options: join([]string{"dialog", "responds"}, pageOptions), check: (*validator).goTo, do: (*runner).open},
 	{
-		name: Click, options: join([]string{"button", "count", "modifiers", "position", "dialog", "opens", "downloads", "optional"}, elementOptions),
+		name: Click, options: join([]string{"button", "count", "modifiers", "position", "dialog", "opens", "downloads", "responds", "optional"}, elementOptions),
 		check: (*validator).click, do: (*runner).click,
 	},
 	{name: Fill, options: join([]string{"value"}, elementOptions), required: []string{"value"}, do: (*runner).fill},
-	{name: Press, options: join([]string{"on"}, elementOptions), check: (*validator).press, do: (*runner).press},
+	{name: Press, options: join([]string{"on", "dialog", "responds"}, elementOptions), check: (*validator).press, do: (*runner).press},
 	{name: Select, options: join(selectOptions, elementOptions), oneOf: selectOptions, do: (*runner).choose},
 	{name: Check, options: elementOptions, do: (*runner).setChecked},
 	{name: Uncheck, options: elementOptions, do: (*runner).setChecked},

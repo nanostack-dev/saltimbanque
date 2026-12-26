@@ -27,11 +27,15 @@ func scriptsWith(s string, x float64, n int) []*Script {
 		{Press: s, On: &Target{Title: matches}},
 		{Select: &Target{CSS: s}, Option: s},
 		{Select: button, Index: &n},
+		{Drag: button, To: &Target{Text: matches}},
+		{Drag: &Target{Label: is}, By: &Position{x, -x}, Within: button},
 		{Upload: button, Files: []string{s, "b"}},
 		{Expect: &Subject{Page: true}, URL: is},
 		{Expect: &Subject{Page: true}, URL: contains},
 		{Expect: &Subject{Page: true}, Title: matches},
 		{Expect: &Subject{Page: true}, Title: contains},
+		{Expect: &Subject{Page: true}, Aria: "- text: " + quote("a"+s) + "\n- list:\n    - listitem"},
+		{Expect: &Subject{Page: true}, Aria: "- text: a\n- list:\n    - listitem\n"},
 		{Expect: &Subject{Target: button}, Text: &s},
 		{Expect: &Subject{Target: button}, Contains: s},
 		{Expect: &Subject{Target: button}, Matches: s},
@@ -39,6 +43,12 @@ func scriptsWith(s string, x float64, n int) []*Script {
 		{Read: button, SaveAs: s, Attribute: s, Secret: true},
 		{Read: button, SaveAs: "b", Matches: s},
 		{Screenshot: s},
+		{Clock: &ClockChange{FastForward: s}},
+		{Clock: &ClockChange{RunFor: "1h30m"}},
+		{Clock: &ClockChange{PauseAt: "2026-12-24T10:00:00.5-05:00"}, TimeoutMS: n},
+		{Clock: &ClockChange{Resume: true}},
+		{Clock: &ClockChange{FixedTime: "2026-12-24T10:00:00Z"}},
+		{Clock: &ClockChange{SystemTime: "2026-12-24T10:00:00Z"}},
 	}
 	step := []Step{{Click: button}}
 	out := []*Script{
@@ -46,8 +56,14 @@ func scriptsWith(s string, x float64, n int) []*Script {
 		{BaseURL: s, Steps: step},
 		{Locale: s, Steps: step},
 		{Timezone: s, Steps: step},
+		{Device: s, Steps: step},
+		{ColorScheme: s, Steps: step},
+		{Geolocation: &Geolocation{48.85, float64(n)}, Permissions: []string{s, "camera"}, Steps: step},
+		{Clock: "2026-12-24T09:00:00Z", Steps: step},
+		{Clock: s, Steps: step},
 		{Inputs: []string{s, "b"}, Steps: step},
 		{Viewport: &Viewport{n, 5}, TimeoutMS: n, Steps: step},
+		{Overlays: []Overlay{{When: &Target{Text: matches}, Click: &Target{Label: is}, Frame: Frames{{CSS: s}, *button}}, {When: button, Click: button}}, Steps: step},
 	}
 	for _, s := range list {
 		out = append(out, &Script{BaseURL: "https://a.example", Steps: []Step{s}})
@@ -115,6 +131,7 @@ func TestMarshalRefusesWhatParseCannotRead(t *testing.T) {
 	large := strings.Repeat("a", maxFileBytes)
 	for name, step := range map[string]Step{
 		"not a number": {Click: button, Position: &Position{math.NaN(), 0}},
+		"goes nowhere": {Drag: button, By: &Position{}},
 		"far away":     {Click: button, Position: &Position{0, 1e9}},
 		"no file name": {Upload: button, Files: []string{""}},
 		"too large":    {Fill: button, Value: &large},

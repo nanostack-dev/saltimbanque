@@ -1,0 +1,38 @@
+[
+ {
+  "id": "PSK-01",
+  "priority": "P0",
+  "title": "Nothing changes before Install",
+  "upstream": "playwright tests/library/browsercontext-webauthn.spec.ts:32 AU-017"
+ },
+ {
+  "id": "PSK-02",
+  "priority": "P0",
+  "title": "Sign in with a passkey that is known",
+  "upstream": "playwright tests/library/browsercontext-webauthn.spec.ts:43 AU-018"
+ },
+ {
+  "id": "PSK-03",
+  "priority": "P0",
+  "title": "A passkey that a page has made, in another context",
+  "upstream": "playwright tests/library/browsercontext-webauthn.spec.ts:133 AU-019"
+ },
+ {
+  "id": "PSK-04",
+  "priority": "P0",
+  "title": "Passkeys in a storage state",
+  "upstream": "playwright tests/library/browsercontext-webauthn.spec.ts:182 AU-020, AU-023"
+ },
+ {
+  "id": "PSK-05",
+  "priority": "P0",
+  "title": "How often a passkey was used",
+  "upstream": "playwright tests/library/browsercontext-webauthn.spec.ts:228 AU-021"
+ },
+ {
+  "id": "PSK-06",
+  "priority": "P0",
+  "title": "What a page sends to its server",
+  "upstream": "playwright tests/library/browsercontext-webauthn.spec.ts:287 AU-024"
+ }
+]

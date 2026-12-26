@@ -17,8 +17,8 @@ import (
 //	frames       p.mainFrame, p.frames, h.contentFrame, f.owner, f.visible
 //	scripts      f.object, f.eval, f.evalFunc, f.evalHandle, h.call, h.callHandle, h.adopt, h.release
 //	geometry     h.box, f.mapping, p.viewport                       (engine_geometry.go)
-//	input        p.moveMouse, p.pressMouse, p.releaseMouse, p.clickAt, p.pressKeys,
-//	             p.typeText, p.insertText, p.withModifiers, p.releaseInput (engine_input.go)
+//	input        p.moveMouse, p.pressMouse, p.releaseMouse, p.clickAt, p.tapAt,
+//	             p.pressKeys, p.typeText, p.insertText, p.withModifiers, p.releaseInput (engine_input.go)
 //	navigation   p.settle, p.beginBarrier, b.wait, b.end, b.unlessNavigated (engine_barrier.go)
 //	proof        b.heard, b.unguarded (engine_told.go): what a document said of input before it left
 //	page address p.urlMatcher                                           (engine_url.go)

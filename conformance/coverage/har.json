@@ -1,0 +1,24 @@
+{
+  "not_ported": {
+    "HAR-89": "HARBodies(\"omit\") leaves them out, with the other contents. saltimbanque reads no settings from the environment.",
+    "HAR-90": "The archive is never unpacked, so the names in it lead nowhere: TestOpen of package har.",
+    "HAR-91": "It blocks the event loop of Node. Request.Timing has the time of the browser, and so has the entry.",
+    "HAR-92": "Tracing.StartHAR is the same for each context, so TestHAROfPagesThatLeave counts for this one too.",
+    "HAR-93": "The cases of Response.RemoteAddr, TLS and HTTPVersion look at the values that the entry copies.",
+    "HAR-94": "Only a browser with a window asks for it. Requests never tells of it, see Request.",
+    "HAR-95": "TestSeveralHARsAtOnce, because a case has one context.",
+    "HAR-96": "TestHARThatCannotBeWritten, because a case cannot name such a path.",
+    "HAR-97": "It is about the longest string of V8. Entries go through files here and never stand in memory together.",
+    "HAR-98": "The files stand beside the recording, or in the archive.",
+    "HAR-99": "StopHAR has the requests until its call. TestHAROfPagesThatLeave proves that it waits for their contents."
+  },
+  "partial": {
+    "HAR-29": "The context does not make an internal page, because it reads the storage without one.",
+    "HAR-40": "An archive that somebody has unpacked is the same as a recording with attached files, which is there."
+  },
+  "differences": {
+    "HAR-22": "Playwright leaves out the bytes of a body that is no text. saltimbanque writes them as base64, so that RouteFromHAR can compare them.",
+    "HAR-31": "StartHAR records the requests of the API client of the context too, marked with _apiRequest.",
+    "HAR-45": "Playwright leaves a request open that failed when it was recorded. saltimbanque lets it fail again, with the same reason."
+  }
+}

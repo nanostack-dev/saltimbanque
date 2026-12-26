@@ -3,11 +3,13 @@ package chromium
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -39,7 +41,7 @@ func (e *engine) receive(id driver.PageID, events ...driver.Event) {
 // find waits for an event of a page. A nil match takes the first one of its type.
 func find[T driver.Event](t *testing.T, e *engine, id driver.PageID, match func(T) bool) T {
 	t.Helper()
-	limit := time.After(20 * time.Second)
+	limit := time.After(time.Minute) // a body of 40 MB takes long on a busy machine
 	for {
 		e.mu.Lock()
 		for _, event := range e.events[id] {
@@ -60,7 +62,13 @@ func find[T driver.Event](t *testing.T, e *engine, id driver.PageID, match func(
 
 func open(t *testing.T, args ...string) (*Browser, *engine) {
 	t.Helper()
-	path, err := Kind{}.Find(false)
+	return openWithout(t, nil, args...)
+}
+
+// openWithout starts a browser without some of our switches.
+func openWithout(t *testing.T, drop []string, args ...string) (*Browser, *engine) {
+	t.Helper()
+	path, err := Kind{}.Find(false, "")
 	switch {
 	case runtime.GOOS == "windows":
 		t.Skip("this test starts the browser in the way of unix")
@@ -71,7 +79,7 @@ func open(t *testing.T, args ...string) (*Browser, *engine) {
 	}
 	theirs, commands := pipe(t)
 	messages, ours := pipe(t)
-	cmd := exec.Command(path, commandLine(t, driver.LaunchOptions{Profile: t.TempDir(), Args: args})...)
+	cmd := exec.Command(path, commandLine(t, driver.LaunchOptions{Profile: t.TempDir(), Drop: drop, Args: args})...)
 	cmd.ExtraFiles = []*os.File{theirs, ours}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -101,11 +109,11 @@ func pipe(t *testing.T) (r, w *os.File) {
 
 func newTestPage(t *testing.T, b *Browser, e *engine) driver.PageID {
 	t.Helper()
-	c, err := b.NewContext(t.Context(), driver.Settings{Width: 800, Height: 600})
+	c, err := b.NewContext(t.Context(), driver.Settings{Size: driver.Size{Width: 800, Height: 600}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.NewPage(t.Context(), false)
+	id, err := c.NewPage(t.Context(), driver.NewPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +159,12 @@ func eventually(t *testing.T, what string, cond func() bool) {
 }
 
 // A context or page whose creation was given up does not stay in the browser.
+func TestPermissionsAreKnown(t *testing.T) {
+	if known := slices.Sorted(maps.Keys(permissions)); !slices.Equal(known, driver.Permissions) {
+		t.Errorf("driver.Permissions has other names than %q", known)
+	}
+}
+
 func TestGivenUpCreation(t *testing.T) {
 	b, _ := open(t)
 	var group sync.WaitGroup
@@ -168,14 +182,14 @@ func TestGivenUpCreation(t *testing.T) {
 	group.Wait()
 	eventually(t, "no context is left", func() bool { return b.count(t, "Target.getBrowserContexts") == 0 })
 
-	c, err := b.NewContext(t.Context(), driver.Settings{Width: 800, Height: 600})
+	c, err := b.NewContext(t.Context(), driver.Settings{Size: driver.Size{Width: 800, Height: 600}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	given := 0
 	for i := range 60 {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Duration(i)*300*time.Microsecond)
-		if _, err := c.NewPage(ctx, false); err == nil {
+		if _, err := c.NewPage(ctx, driver.NewPage{}); err == nil {
 			given++
 		}
 		cancel()
@@ -271,4 +285,43 @@ func TestCrashDuringDrag(t *testing.T) {
 		}
 	}
 	t.Log(ends)
+}
+
+// A browser with the feature IgnoreDuplicateNavs, which ours has not, follows a link only once
+// when it is clicked twice, and has no event for the second time.
+func TestIgnoredRepeat(t *testing.T) {
+	answer := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		<-answer
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close) // after the browser, which can hold a request
+	b, e := openWithout(t, []string{"--disable-features"})
+	id := newTestPage(t, b, e)
+	_, err := e.mainWorld(t, id).Call(t.Context(), driver.Call{Function: true, Source: `function(url) {
+		const a = Object.assign(document.createElement('a'), { href: url });
+		for (const at of [0, 200, 400])
+			setTimeout(() => a.click(), at);
+	}`, Args: []driver.Value{{JSON: []byte(`"` + server.URL + `/slow"`)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for seen := 0; seen < 3; {
+		e.mu.Lock()
+		seen = 0
+		for _, event := range e.events[id] {
+			if _, ok := event.(driver.NavigationRequested); ok {
+				seen++
+			}
+		}
+		changed := e.changed
+		e.mu.Unlock()
+		if seen < 3 {
+			<-changed
+		}
+	}
+	close(answer) // the page answers nothing before
+	if why := find[driver.NavigationDropped](t, e, id, nil).Why; why != repeated {
+		t.Errorf("the reason is %q", why)
+	}
 }

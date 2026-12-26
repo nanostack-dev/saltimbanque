@@ -215,3 +215,38 @@ func TestAssetsAreListed(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Only what the race detector does to a new process is tried again, and not for ever.
+func TestLaunch(t *testing.T) {
+	const crash = "launch: the browser ended at start: exit status 66\nThreadSanitizer: CHECK failed: tsan_rtl.cpp:94 \"((part)) == ((part1))\" (0x125fe0000, 0x11bac0000) (tid=45746)"
+	for text, want := range map[string]int{
+		"":    1,
+		crash: 3,
+		"launch: the browser ended at start: exit status 66":                                         1,
+		"launch: the browser ended at start: exit status 1":                                          1,
+		crash + "\nWARNING: DATA RACE":                                                               1,
+		"launch: the browser ended at start: exit status 66\ncannot open the profile\n" + crash[51:]: 1,
+		"launch: the browser ended at start: exit status 66\nThreadSanitizer: CHECK failed: tsan_rtl.cpp:94 \"((a)) == ((b))\" (0x1, 0x2) (tid=1)": 1,
+	} {
+		tries := 0
+		_, err := Launch(func() (int, error) {
+			tries++
+			if text == "" {
+				return 1, nil
+			}
+			return 0, errors.New(text)
+		})
+		if tries != want || (err == nil) != (text == "") {
+			t.Errorf("%q: %d tries, want %d: %v", text, tries, want, err)
+		}
+	}
+	tries := 0
+	if got, err := Launch(func() (int, error) {
+		if tries++; tries == 1 {
+			return 0, errors.New(crash)
+		}
+		return 7, nil
+	}); got != 7 || err != nil {
+		t.Errorf("got %d, %v", got, err)
+	}
+}

@@ -25,8 +25,8 @@ type heldRequest struct {
 // pausedRequest is a request that waits until somebody decides. nil is one that does not.
 type pausedRequest struct {
 	session *cdp.Session
-	id      string // of Fetch
-	request requestPayload
+	id      string         // of Fetch
+	request requestPayload // without an address until start, when the event was too long
 }
 
 // setIntercepting changes whether requests wait. A request that is held then goes on.
@@ -38,7 +38,10 @@ func (n *network) setIntercepting(on bool) {
 	for id := range n.held {
 		n.letPass(id)
 	}
-	clear(n.paused) // Fetch.disable lets them go
+	for id, paused := range n.paused {
+		delete(n.paused, id)
+		paused.release() // Fetch may stay on for a login
+	}
 }
 
 type order struct {
@@ -46,18 +49,73 @@ type order struct {
 	args   any
 }
 
-// intercepting returns what makes the requests of a process wait. The requests of a worker
-// stop in the renderer of its page.
-func intercepting(at *source, on bool) []order {
-	list := []order{{"Network.setCacheDisabled", params{"cacheDisabled": on}}}
-	switch {
-	case at.worker != nil:
-	case on:
-		list = append(list, order{"Fetch.enable", params{"patterns": []params{{"urlPattern": "*", "requestStage": "Request"}}}})
-	default:
-		list = append(list, order{"Fetch.disable", nil})
+// intercepting returns what a process has to hear after a change: its requests wait for their
+// routes, or those to some origins do so for a login. The requests of a worker stop in the
+// renderer of its page.
+func intercepting(at *source, old, now driver.Watch) (list []order) {
+	if old.Intercept != now.Intercept {
+		list = append(list, order{"Network.setCacheDisabled", params{"cacheDisabled": now.Intercept}})
 	}
-	return list
+	if at.worker != nil || old.Intercept == now.Intercept && old.Logins == now.Logins {
+		return list
+	}
+	patterns := []params{}
+	pattern := func(url string) { patterns = append(patterns, params{"urlPattern": url, "requestStage": "Request"}) }
+	switch {
+	case now.Intercept:
+		pattern("*")
+	case now.Logins != nil:
+		// The browser asks for a login only where requests stop.
+		for _, k := range *now.Logins {
+			if k.Origin == "" {
+				pattern("*")
+			} else {
+				pattern(k.Origin + "/*")
+			}
+		}
+	default:
+		return append(list, order{"Fetch.disable", nil})
+	}
+	args := params{"patterns": patterns}
+	if now.Logins != nil {
+		args["handleAuthRequests"] = true
+	}
+	return append(list, order{"Fetch.enable", args})
+}
+
+// maxAsked is how many requests with a login a network remembers.
+const maxAsked = 1000
+
+// onAuthRequired answers a server that asks for a login. It gets the same one only once:
+// after that, the page sees the answer of the server.
+func (n *network) onAuthRequired(session *cdp.Session, logins *[]driver.Login, raw json.RawMessage) {
+	e := decode[struct {
+		RequestID string `json:"requestId"`
+		Challenge struct {
+			Source string `json:"source"`
+			Origin string `json:"origin"`
+		} `json:"authChallenge"`
+	}](raw)
+	answer := params{"response": "Default"}
+	switch {
+	case e.Challenge.Source == "Proxy" || logins == nil:
+	case slices.Contains(n.asked, e.RequestID):
+		// The server has refused them. Without this, a full browser shows an error in place of what
+		// the server has sent.
+		answer = params{"response": "CancelAuth"}
+	default:
+		for _, k := range *logins {
+			if k.Origin == "" || k.Origin == e.Challenge.Origin {
+				answer = params{"response": "ProvideCredentials", "username": k.Username, "password": k.Password}
+				n.asked = append(n.asked, e.RequestID)
+				break
+			}
+		}
+		if len(n.asked) > maxAsked {
+			n.asked = slices.Delete(n.asked, 0, maxAsked/2)
+		}
+	}
+	session.Send("Fetch.continueWithAuth", params{"requestId": e.RequestID, "authChallengeResponse": answer}, nil)
 }
 
 // letPass starts a request that was held, although nothing has stopped it: a service worker
@@ -79,6 +137,10 @@ func (n *network) onPaused(session *cdp.Session, raw json.RawMessage) {
 	paused := &pausedRequest{session, e.RequestID, e.Request}
 	held, x := n.held[e.NetworkID], n.exchanges[e.NetworkID]
 	switch {
+	case !n.intercepting: // it stops for a login only
+		paused.release()
+	case e.NetworkID == "" && e.Request.URL == "": // nobody could say that it had no route
+		paused.send("Fetch.failRequest", params{"errorReason": abortReasons["blockedbyclient"]}, nil)
 	case e.NetworkID == "":
 		paused.release()
 	case held != nil:
@@ -86,7 +148,7 @@ func (n *network) onPaused(session *cdp.Session, raw json.RawMessage) {
 		n.start(held.from, held.event, paused)
 	case x != nil && x.last != nil && e.RedirectedID == "":
 		if c := x.last.changes; c != nil { // the browser sends it again, with a password for example
-			paused.resume(*c, nil)
+			paused.resume(*c)
 			return
 		}
 		paused.release()
@@ -114,23 +176,11 @@ func (p *pausedRequest) release() {
 	}
 }
 
-// follow does the same for a redirect, with the headers that the route of the first request
-// has set.
-func (p *pausedRequest) follow(headers []driver.Header) {
-	args := params{}
-	if len(headers) > 0 {
-		all := slices.Clone(headers)
-		for name, value := range p.request.Headers {
-			if !slices.ContainsFunc(headers, func(h driver.Header) bool { return strings.EqualFold(h.Name, name) }) {
-				all = append(all, driver.Header{Name: name, Value: value})
-			}
-		}
-		args["headers"] = headerList(all)
-	}
-	p.send("Fetch.continueRequest", args, nil)
-}
+// resume lets the request go on with changes.
+func (p *pausedRequest) resume(c driver.Changes) { p.send("Fetch.continueRequest", p.with(c), nil) }
 
-func (p *pausedRequest) resume(c driver.Changes, done func(error)) {
+// with returns the changes as the protocol writes them.
+func (p *pausedRequest) with(c driver.Changes) params {
 	args := params{}
 	for name, value := range map[string]string{"url": c.URL, "method": c.Method} {
 		if value != "" {
@@ -138,23 +188,47 @@ func (p *pausedRequest) resume(c driver.Changes, done func(error)) {
 		}
 	}
 	if c.Headers != nil {
-		args["headers"] = headerList(c.Headers)
+		list := []params{}
+		for _, h := range p.headers(c.Headers) {
+			if !strings.EqualFold(h.Name, "cookie") { // the browser adds its own
+				list = append(list, params{"name": h.Name, "value": h.Value})
+			}
+		}
+		args["headers"] = list
 	}
 	if c.Body != nil {
 		args["postData"] = base64.StdEncoding.EncodeToString(c.Body)
 	}
-	p.send("Fetch.continueRequest", args, done)
+	return args
 }
 
-// headerList leaves cookies out: the browser adds its own.
-func headerList(headers []driver.Header) []params {
-	list := []params{}
-	for _, h := range headers {
-		if !strings.EqualFold(h.Name, "cookie") {
-			list = append(list, params{"name": h.Name, "value": h.Value})
+// headers returns the changed headers, in which those that belong to the browser keep the
+// value of this request.
+func (p *pausedRequest) headers(changed []driver.Header) []driver.Header {
+	all := slices.DeleteFunc(slices.Clone(changed), ownHeader)
+	for name, value := range p.request.Headers {
+		if h := (driver.Header{Name: name, Value: value}); ownHeader(h) {
+			all = append(all, h)
 		}
 	}
-	return list
+	return all
+}
+
+// ownHeaders are those that a script cannot set either, as Playwright has them
+// (server/network.ts).
+var ownHeaders = []string{
+	"accept-charset", "accept-encoding", "access-control-request-headers", "access-control-request-method", "connection",
+	"content-length", "cookie", "date", "dnt", "expect", "host", "keep-alive", "origin", "referer", "set-cookie", "te", "trailer",
+	"transfer-encoding", "upgrade", "via",
+}
+
+func ownHeader(h driver.Header) bool {
+	switch name := strings.ToLower(h.Name); name {
+	case "x-http-method", "x-http-method-override", "x-method-override":
+		return slices.Contains([]string{"CONNECT", "TRACE", "TRACK"}, strings.ToUpper(h.Value))
+	default:
+		return slices.Contains(ownHeaders, name) || strings.HasPrefix(name, "proxy-") || strings.HasPrefix(name, "sec-")
+	}
 }
 
 // allow answers the question before a request to another site, so that the request itself
@@ -184,30 +258,39 @@ type route struct {
 
 var _ driver.Route = (*route)(nil)
 
-// Continue sends the request to the server.
-func (r *route) Continue(c driver.Changes, done func(error)) {
+// decide sends the decision, unless there is one. One that the browser refuses is none.
+func (r *route) decide(changes *driver.Changes, method string, args params, done func(error)) {
 	if r.decided.Swap(true) {
 		return
 	}
 	r.hop.network.mu.Lock()
-	r.hop.changes = &c
+	r.hop.changes, r.hop.filled = changes, method == "Fetch.fulfillRequest"
 	r.hop.network.mu.Unlock()
-	r.paused.resume(c, done)
+	r.paused.send(method, args, func(err error) {
+		if err != nil {
+			r.decided.Store(false)
+		}
+		if done != nil {
+			done(err)
+		}
+	})
+}
+
+// Continue sends the request to the server.
+func (r *route) Continue(c driver.Changes, done func(error)) {
+	r.decide(&c, "Fetch.continueRequest", r.paused.with(c), done)
 }
 
 // Fulfill answers in place of the server.
 func (r *route) Fulfill(reply driver.Reply, done func(error)) {
-	if r.decided.Swap(true) {
-		return
-	}
-	r.hop.network.mu.Lock()
-	r.hop.filled = true
-	r.hop.network.mu.Unlock()
 	headers := []params{}
 	for _, h := range reply.Headers {
 		headers = append(headers, params{"name": h.Name, "value": h.Value})
 	}
-	r.paused.send("Fetch.fulfillRequest", params{
+	r.hop.network.mu.Lock()
+	r.hop.routed = reply.Routed
+	r.hop.network.mu.Unlock()
+	r.decide(nil, "Fetch.fulfillRequest", params{
 		"responseCode": reply.Status, "responsePhrase": cmp.Or(http.StatusText(reply.Status), "Unknown"),
 		"responseHeaders": headers, "body": base64.StdEncoding.EncodeToString(reply.Body),
 	}, done)
@@ -228,8 +311,6 @@ func (r *route) Abort(reason string, done func(error)) error {
 	if name == "" {
 		return fmt.Errorf("no such reason: %q", reason)
 	}
-	if !r.decided.Swap(true) {
-		r.paused.send("Fetch.failRequest", params{"errorReason": name}, done)
-	}
+	r.decide(nil, "Fetch.failRequest", params{"errorReason": name}, done)
 	return nil
 }

@@ -69,7 +69,18 @@ upload: 5 round trips
 	Runtime.callFunctionOn
 	Runtime.releaseObject
 
+upload with a file chooser: 7 round trips
+	DOM.resolveNode
+	DOM.setFileInputFiles
+	Input.dispatchMouseEvent
+	Page.enable
+	Page.setInterceptFileChooserDialog
+	Runtime.callFunctionOn
+
 expect: 1 round trips
+	Runtime.callFunctionOn
+
+expect with an overlay to look for: 1 round trips
 	Runtime.callFunctionOn
 
 evaluate on an element: 5 round trips
@@ -91,6 +102,12 @@ screenshot with a covered text: 8 round trips
 	DOM.disable
 	DOM.enable
 	DOM.getFlattenedDocument
+	Page.captureScreenshot
+	Page.getLayoutMetrics
+	Runtime.callFunctionOn
+	Runtime.evaluate
+
+expect a picture: 5 round trips
 	Page.captureScreenshot
 	Page.getLayoutMetrics
 	Runtime.callFunctionOn
@@ -176,7 +193,7 @@ click where a script listens: 12 round trips
 goto a page with a native drag: 1 round trips
 	Page.navigate
 
-drag: 29 round trips
+drag: 28 round trips
 	DOM.resolveNode
 	DOMDebugger.getEventListeners
 	Input.dispatchDragEvent
@@ -198,7 +215,7 @@ go forward: 2 round trips
 	Page.getNavigationHistory
 	Page.navigateToHistoryEntry
 
-storage state: 6 round trips
+storage state: 7 round trips
 	Fetch.enable
 	Fetch.fulfillRequest
 	Log.enable
@@ -213,7 +230,6 @@ storage state: 6 round trips
 	Runtime.addBinding
 	Runtime.callFunctionOn
 	Runtime.enable
-	Runtime.evaluate
 	Runtime.runIfWaitingForDebugger
 	Storage.getCookies
 	Target.closeTarget
@@ -223,3 +239,33 @@ storage state: 6 round trips
 close the page: 2 round trips
 	Target.closeTarget
 	Target.disposeBrowserContext
+
+open a page with a touch screen: 4 round trips
+	Browser.setDownloadBehavior
+	Emulation.setDeviceMetricsOverride
+	Emulation.setEmulatedMedia
+	Emulation.setFocusEmulationEnabled
+	Emulation.setTouchEmulationEnabled
+	Log.enable
+	Network.enable
+	Page.addScriptToEvaluateOnNewDocument
+	Page.createIsolatedWorld
+	Page.enable
+	Page.getFrameTree
+	Page.navigate
+	Page.setLifecycleEventsEnabled
+	Runtime.addBinding
+	Runtime.enable
+	Runtime.runIfWaitingForDebugger
+	Target.createBrowserContext
+	Target.createTarget
+	Target.setAutoAttach
+
+tap: 10 round trips
+	DOM.resolveNode
+	DOMDebugger.getEventListeners
+	Input.dispatchTouchEvent
+	Page.enable
+	Runtime.callFunctionOn
+	Runtime.evaluate
+	Runtime.releaseObject

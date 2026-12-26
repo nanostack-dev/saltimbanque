@@ -40,6 +40,9 @@ func shop(t *testing.T) string {
 		<button onclick="console.log('saving'); console.error('no space left')">Save</button>
 		<iframe class=login name=login src=/login></iframe>`))
 	mux.HandleFunc("/terms", page(`<title>Terms</title><script>console.log('terms are open')</script>`))
+	mux.HandleFunc("/news", page(`<button onclick="document.querySelector('[role=status]').textContent = 'started'">Start</button><p role=status></p>
+		<dialog aria-label=News><button onclick="this.parentElement.close()">No thanks</button></dialog>
+		<script>setTimeout(() => document.querySelector('dialog').showModal(), 50)</script>`))
 	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			http.SetCookie(w, &http.Cookie{Name: "session", Value: r.FormValue("user"), Path: "/"})
@@ -125,6 +128,26 @@ func TestUsage(t *testing.T) {
 			}
 			return errors.Join(want("sent", sent["item"], 7), want("came", came["items"], 3),
 				saltimbanque.Expect(page.GetByTestID("total")).ToHaveText(ctx, "3 items"))
+		},
+		"an answer of the test": func(ctx context.Context, page *saltimbanque.Page) error {
+			_, err := page.Route(ctx, "**/api/cart", func(ctx context.Context, r *saltimbanque.Route) error {
+				return r.Fulfill(ctx, saltimbanque.Reply{JSON: map[string]int{"items": 12}})
+			})
+			if err != nil {
+				return err
+			}
+			return errors.Join(click(page, "button", "Add")(ctx), saltimbanque.Expect(page.GetByTestID("total")).ToHaveText(ctx, "12 items"))
+		},
+		"a server that is down, once": func(ctx context.Context, page *saltimbanque.Page) error {
+			_, err := page.Route(ctx, "**/api/cart", func(ctx context.Context, r *saltimbanque.Route) error {
+				return r.Abort(ctx, "connectionrefused")
+			}, saltimbanque.Times(1))
+			if err != nil {
+				return err
+			}
+			add := click(page, "button", "Add")
+			return errors.Join(add(ctx), saltimbanque.Expect(page.GetByTestID("total")).ToBeEmpty(ctx),
+				add(ctx), saltimbanque.Expect(page.GetByTestID("total")).ToHaveText(ctx, "3 items"))
 		},
 		"a request found by a function": func(ctx context.Context, page *saltimbanque.Page) error {
 			post, err := page.WaitForRequest(ctx, func(r *saltimbanque.Request) bool { return r.Method() == http.MethodPost }, click(page, "button", "Add"))
@@ -249,7 +272,10 @@ func TestUsage(t *testing.T) {
 				return err
 			}
 			path := filepath.Join(t.TempDir(), "traces", "cart.zip")
-			err := errors.Join(click(page, "button", "Add")(ctx), tracing.Stop(ctx, path))
+			end := tracing.Group("fill the cart")
+			err := click(page, "button", "Add")(ctx)
+			end()
+			err = errors.Join(err, tracing.Stop(ctx, path))
 			if err != nil {
 				return err
 			}
@@ -257,7 +283,8 @@ func TestUsage(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return errors.Join(want("files", len(z.File), 2), z.Close())
+			_, err = z.Open("trace.trace")
+			return errors.Join(err, z.Close())
 		},
 		"every request of a page": func(ctx context.Context, page *saltimbanque.Page) error {
 			var mu sync.Mutex
@@ -278,6 +305,81 @@ func TestUsage(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			return want("paths", strings.Join(paths, " "), " login api/cart")
+		},
+		"what a list and its elements must be": func(ctx context.Context, page *saltimbanque.Page) error {
+			buttons, total := page.GetByRole("button"), page.GetByTestID("total")
+			return errors.Join(
+				saltimbanque.Expect(buttons).ToHaveText(ctx, []any{"add", saltimbanque.RE("^(delete|remove)$"), "rename", "save"}, saltimbanque.IgnoreCase()),
+				saltimbanque.Expect(buttons.First()).ToHaveRole(ctx, "button"),
+				saltimbanque.Expect(buttons.First()).ToBeInViewport(ctx, saltimbanque.InViewportRatio(1)),
+				saltimbanque.Expect(total).ToHaveID(ctx, "total"),
+				saltimbanque.Expect(total).ToHaveJSProperty(ctx, "hidden", false),
+				saltimbanque.Expect(total).ToHaveCSS(ctx, "display", "block"),
+				saltimbanque.Expect(total).Not().ToContainClass(ctx, "error"),
+				saltimbanque.ExpectPage(page).ToHaveURL(ctx, saltimbanque.RE("^HTTP"), saltimbanque.IgnoreCase()),
+			)
+		},
+		"a program that reads the page to act on it": func(ctx context.Context, page *saltimbanque.Page) error {
+			snapshot, err := page.AriaSnapshot(ctx, saltimbanque.AriaForAI())
+			if err != nil {
+				return err
+			}
+			_, after, ok := strings.Cut(snapshot, `button "Add" [ref=`)
+			ref, _, _ := strings.Cut(after, "]")
+			if !ok {
+				return fmt.Errorf("no button in %s", snapshot)
+			}
+			return errors.Join(
+				page.GetByRef(ref).Click(ctx),
+				saltimbanque.ExpectPage(page).ToMatchAriaSnapshot(ctx, `
+					- button "Add"
+					- paragraph: /\d+ items/
+					- link "Terms":
+						- /url: /terms
+				`),
+			)
+		},
+		"a newsletter that comes at any time": func(ctx context.Context, page *saltimbanque.Page) error {
+			news := page.GetByRole("dialog", saltimbanque.Name("News"))
+			page.AddLocatorHandler(news, func(ctx context.Context, l *saltimbanque.Locator) error {
+				return l.GetByRole("button", saltimbanque.Name("No thanks")).Click(ctx)
+			})
+			if _, err := page.Goto(ctx, "/news"); err != nil {
+				return err
+			}
+			if err := page.GetByRole("button", saltimbanque.Name("Start")).Click(ctx); err != nil {
+				return err
+			}
+			return saltimbanque.Expect(page.GetByRole("status")).ToHaveText(ctx, "started")
+		},
+		"a locator to keep in a test": func(ctx context.Context, page *saltimbanque.Page) error {
+			first := page.Locator("button").First()
+			mark, err := first.Highlight(ctx, "outline: 2px solid red")
+			if err != nil {
+				return err
+			}
+			defer mark.Stop()
+			better, err := first.Normalize(ctx)
+			if err != nil {
+				return err
+			}
+			user := page.GetByLabel("User name").Within(page.FrameLocator("iframe.login")).Describe("the name in the login form")
+			return errors.Join(want("locator", better.String(), `getByRole("button", Name("Add"))`), user.Fill(ctx, "Ada"))
+		},
+		"a page that must look as it did": func(ctx context.Context, page *saltimbanque.Page) error {
+			clock := saltimbanque.Style("[role=status] { visibility: hidden }")
+			before, err := page.Screenshot(ctx, clock, saltimbanque.Animations(false))
+			if err != nil {
+				return err
+			}
+			if _, err := page.Reload(ctx); err != nil {
+				return err
+			}
+			err = saltimbanque.ExpectPage(page).ToHaveScreenshot(ctx, before, clock, saltimbanque.MaxDiffPixels(5))
+			if diff, ok := errors.AsType[*saltimbanque.ImageDiff](err); ok {
+				return fmt.Errorf("%w, see %d bytes of PNG", err, len(diff.Diff))
+			}
+			return err
 		},
 		"what happened before a failure": func(ctx context.Context, page *saltimbanque.Page) error {
 			other, err := page.Context().Browser().NewPage(ctx, saltimbanque.History(), saltimbanque.BaseURL(page.URL()))

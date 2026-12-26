@@ -34,7 +34,7 @@ func (l *Locator) fill(ctx context.Context, op, value string, opts []ActionOptio
 	if err != nil {
 		return l.invalidOption(op, err)
 	}
-	return l.gesture(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, op, cfg.force, func(ctx context.Context, s *spot) error {
 		if err := s.hydrate(ctx, typeListeners, nil); err != nil {
 			return err
 		}
@@ -96,7 +96,7 @@ func (s *spot) fill(ctx context.Context, b *navBarrier, value string, cfg action
 		return err
 	}
 	if r.Input == injected.InputDelete {
-		err = s.page.pressKeys(ctx, "Delete")
+		err = s.page.pressKeys(ctx, "Delete", 0)
 	} else {
 		err = s.page.insertText(ctx, value)
 	}
@@ -191,7 +191,7 @@ func (l *Locator) Press(ctx context.Context, key string, opts ...ActionOption) e
 	if err = cmp.Or(err, unknown); err != nil {
 		return l.invalidOption(op, err)
 	}
-	return l.gesture(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, op, false, func(ctx context.Context, s *spot) error {
 		a, _, err := s.focus(ctx, typeListeners, true, changesText(chord))
 		if err != nil || cfg.trial {
 			return err
@@ -201,7 +201,7 @@ func (l *Locator) Press(ctx context.Context, key string, opts ...ActionOption) e
 		}
 		b := s.page.beginBarrier()
 		defer b.end()
-		if err := s.page.pressKeys(ctx, key); err != nil {
+		if err := s.page.pressKeys(ctx, key, cfg.delay); err != nil {
 			return s.keysArrived(ctx, b, a, 0, cfg.noWait, err)
 		}
 		if !cfg.noWait {
@@ -260,7 +260,7 @@ func (l *Locator) PressSequentially(ctx context.Context, text string, opts ...Ac
 	if err != nil {
 		return l.invalidOption(op, err)
 	}
-	return l.gesture(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, op, false, func(ctx context.Context, s *spot) error {
 		if cfg.secret {
 			if err := s.markSecret(ctx, text); err != nil {
 				return err
@@ -286,7 +286,7 @@ func (s *spot) typeKeys(ctx context.Context, b *navBarrier, a *handle, id int64,
 	keys := []rune(strings.ReplaceAll(text, "\r\n", "\n"))
 	for i, r := range keys {
 		told, _ := b.heard(a.ctx.js)
-		err := s.page.typeText(ctx, string(r))
+		err := s.page.typeText(ctx, string(r), cfg.delay)
 		if i == len(keys)-1 {
 			if err == nil && !cfg.noWait {
 				err = b.finish(ctx)
@@ -347,7 +347,7 @@ func (s *spot) focus(ctx context.Context, listeners []string, keys, types bool) 
 // Focus focuses the element. On an element that can never have the focus it does
 // nothing, as in the browser.
 func (l *Locator) Focus(ctx context.Context) error {
-	return l.gesture(ctx, "focus", func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, "focus", false, func(ctx context.Context, s *spot) error {
 		_, _, err := s.focus(ctx, nil, false, false)
 		if o, ok := errors.AsType[*obstacle](err); ok && o.state == injected.StateFocusable {
 			return nil
@@ -358,7 +358,7 @@ func (l *Locator) Focus(ctx context.Context) error {
 
 // Blur takes the focus away from the element.
 func (l *Locator) Blur(ctx context.Context) error {
-	return l.gesture(ctx, "blur", func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, "blur", false, func(ctx context.Context, s *spot) error {
 		var r injected.Result
 		if err := s.frame.ask(ctx, injected.Blur, s.query(), &r); err != nil {
 			return err

@@ -86,7 +86,7 @@ func (p *Page) Listens(ctx context.Context, node driver.Object, events []string)
 		return false, err
 	}
 	defer node.World.Release(*v.Object)
-	path, err := p.Properties(ctx, *v.Object)
+	path, err := node.World.Properties(ctx, *v.Object)
 	if err != nil {
 		return false, err
 	}
@@ -94,13 +94,16 @@ func (p *Page) Listens(ctx context.Context, node driver.Object, events []string)
 	failed := make([]error, len(path))
 	var all sync.WaitGroup
 	for i, item := range path {
+		if item.Value.Object == nil {
+			continue // the page has changed how lists work
+		}
 		all.Go(func() {
-			defer node.World.Release(item.Value)
+			defer node.World.Release(*item.Value.Object)
 			if strings.Trim(item.Name, "0123456789") != "" {
 				return // not a place in the list
 			}
 			var list []listener
-			list, failed[i] = listeners(ctx, item.Value)
+			list, failed[i] = listeners(ctx, *item.Value.Object)
 			found[i] = slices.ContainsFunc(list, func(l listener) bool { return slices.Contains(events, l.Type) })
 		})
 	}
@@ -229,26 +232,6 @@ func (p *Page) ScrollIntoView(ctx context.Context, node driver.Object) error {
 // SetFiles gives files to a file input.
 func (p *Page) SetFiles(ctx context.Context, input driver.Object, paths []string) error {
 	return about(ctx, input, "DOM.setFileInputFiles", params{"files": paths}, nil)
-}
-
-// Properties returns the own properties that hold an object.
-func (p *Page) Properties(ctx context.Context, o driver.Object) ([]driver.Property, error) {
-	var res struct {
-		Result []struct {
-			Name  string        `json:"name"`
-			Value *remoteObject `json:"value"`
-		} `json:"result"`
-	}
-	if err := about(ctx, o, "Runtime.getProperties", params{"ownProperties": true}, &res); err != nil {
-		return nil, err
-	}
-	var list []driver.Property
-	for _, r := range res.Result {
-		if r.Value != nil && r.Value.ObjectID != "" {
-			list = append(list, driver.Property{Name: r.Name, Value: driver.Object{World: o.World, Ref: r.Value.ObjectID}})
-		}
-	}
-	return list, nil
 }
 
 // ClosedRoots looks once at each process.

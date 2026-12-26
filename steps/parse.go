@@ -28,8 +28,14 @@ const (
 // mistakes. A file has at most 1 MiB, 1000 steps, 1000 inputs and 1000 different names
 // in {{ }}.
 func Parse(data []byte) (*Script, error) {
+	script, _, err := parseFile(data)
+	return script, err
+}
+
+// parseFile also returns the decoder, which knows where each value was.
+func parseFile(data []byte) (*Script, *decoder, error) {
 	if len(data) > maxFileBytes {
-		return nil, Problems{{Line: 1, Column: 1, Message: fileTooLarge}}
+		return nil, nil, Problems{{Line: 1, Column: 1, Message: fileTooLarge}}
 	}
 	root, problem := parseJSON(data), (*Problem)(nil)
 	if root == nil {
@@ -37,10 +43,10 @@ func Parse(data []byte) (*Script, error) {
 	}
 	if problem != nil {
 		problem.Message = cutLong(problem.Message)
-		return nil, Problems{*problem}
+		return nil, nil, Problems{*problem}
 	}
 	if len(root.Content) == 0 && isEmpty(root) {
-		return nil, Problems{{Line: 1, Column: 1, Message: emptyFile}}
+		return nil, nil, Problems{{Line: 1, Column: 1, Message: emptyFile}}
 	}
 	return parseRoot(root, data)
 }
@@ -56,19 +62,20 @@ func ParseNode(source []byte, n *yaml.Node) (*Script, error) {
 	if problem := findAlias(n); problem != nil {
 		return nil, Problems{*problem}
 	}
-	return parseRoot(n, source)
+	script, _, err := parseRoot(n, source)
+	return script, err
 }
 
-func parseRoot(root *yaml.Node, data []byte) (*Script, error) {
+func parseRoot(root *yaml.Node, data []byte) (*Script, *decoder, error) {
 	d := newDecoder()
 	d.source = data
 	script := d.script(root)
 	v := &validator{decoder: d}
 	v.script(script)
 	if len(d.problems) > 0 {
-		return nil, d.problems.sorted()
+		return nil, nil, d.problems.sorted()
 	}
-	return script, nil
+	return script, d, nil
 }
 
 type position struct{ line, column int }
@@ -313,7 +320,7 @@ func (d *decoder) text(n *yaml.Node, path string) (string, bool) {
 	s, ok := d.scalar(n, path)
 	key := path[strings.LastIndexByte(path, '.')+1:]
 	if ok && n.Style == 0 && !slices.Contains(neverHash, key) && d.oneSpaceBefore(n) {
-		d.fail(n, path, "%s, or only the text before a comment: %s %s", commentError(n), single(n.Value), n.LineComment)
+		d.fail(n, path, "%s, or only the text before a comment: %s %s", commentError(n), single(n.Value), firstLine(n.LineComment))
 		return "", false
 	}
 	return s, ok
@@ -326,17 +333,25 @@ func (d *decoder) oneSpaceBefore(n *yaml.Node) bool {
 	if d.lines == nil {
 		d.lines = strings.Split(string(d.source), "\n")
 	}
-	// The comment stands on the last line of the value.
+	// The comment stands on the last line of the value. It can go on below, and keeps the spaces
+	// at the end of the line.
+	comment := firstLine(n.LineComment)
 	for i := max(n.Line-1, 0); i < min(len(d.lines), n.Line+len(n.Value)); i++ {
-		if before, found := strings.CutSuffix(strings.TrimRight(d.lines[i], " \t\r"), n.LineComment); found {
+		if before, found := strings.CutSuffix(firstLine(d.lines[i]), comment); found {
 			return strings.HasSuffix(before, " ") && !strings.HasSuffix(before, "  ")
 		}
 	}
-	return false
+	return true // nobody can tell
+}
+
+// firstLine leaves out the spaces at its end.
+func firstLine(s string) string {
+	s, _, _ = strings.Cut(s, "\n")
+	return strings.TrimRight(s, " \t\r")
 }
 
 func commentError(n *yaml.Node) string {
-	whole := n.Value + " " + n.LineComment
+	whole := n.Value + " " + firstLine(n.LineComment)
 	return fmt.Sprintf(`" #" starts a comment, so the value ends at %s: put the whole value in single quotes: %s`,
 		quote(n.Value), single(whole))
 }
@@ -536,33 +551,36 @@ func (d *decoder) answer(n *yaml.Node, path string) *Answer {
 }
 
 func (d *decoder) position(n *yaml.Node, path string) *Position {
-	p := &Position{}
+	x, y := d.pair(n, path, "x", "y", "write both x and y: {x: 10, y: 5}", "a number of pixels", isPixels)
+	return &Position{x, y}
+}
+
+// pair reads two numbers that belong together.
+func (d *decoder) pair(n *yaml.Node, path, first, second, usage, kind string, valid func(float64) bool) (a, b float64) {
 	seen := 0
 	if n.Kind != yaml.MappingNode {
-		d.fail(n, path, "%s", positionUsage)
-		return p
+		d.fail(n, path, "%s", usage)
+		return 0, 0
 	}
-	d.mapping(n, path, vocabulary{what: "key", known: []string{"x", "y"}}, func(key string, value *yaml.Node, path string) {
+	d.mapping(n, path, vocabulary{what: "key", known: []string{first, second}}, func(key string, value *yaml.Node, path string) {
 		seen++
 		s, ok := d.scalar(value, path)
 		f, err := strconv.ParseFloat(s, 64)
-		if ok && (err != nil || !isPixels(f)) {
-			d.fail(value, path, "%s is not a number of pixels", quote(s))
+		if ok && (err != nil || !valid(f)) {
+			d.fail(value, path, "%s is not %s", quote(s), kind)
 			return
 		}
-		if key == "x" {
-			p.X = f
+		if key == first {
+			a = f
 		} else {
-			p.Y = f
+			b = f
 		}
 	})
 	if seen != 2 && !d.failed[path] && !d.partial[path] {
-		d.fail(n, path, "%s", positionUsage)
+		d.fail(n, path, "%s", usage)
 	}
-	return p
+	return a, b
 }
-
-const positionUsage = "write both x and y: {x: 10, y: 5}"
 
 func isPixels(f float64) bool { return f >= -maxPixels && f <= maxPixels } // false for NaN
 

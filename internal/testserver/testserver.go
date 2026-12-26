@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -45,7 +46,7 @@ func Asset(name string) ([]byte, error) {
 // empty body.
 type Route struct {
 	Status   int               `json:"status,omitempty"`
-	Header   map[string]string `json:"header,omitempty"`
+	Header   map[string]string `json:"header,omitempty"` // several values stand on lines of their own
 	Body     string            `json:"body,omitempty"`
 	Asset    string            `json:"asset,omitempty"`    // serve this embedded file instead of Body
 	Redirect string            `json:"redirect,omitempty"` // Location header; the status defaults to 302
@@ -54,10 +55,15 @@ type Route struct {
 	Stall    bool              `json:"stall,omitempty"`    // do not answer until Release
 	Endless  bool              `json:"endless,omitempty"`  // send the body, then keep the response open
 	Destroy  bool              `json:"destroy,omitempty"`  // close the connection without an answer
+	Breaks   int               `json:"breaks,omitempty"`   // the first ones end like that, the next ones do not
+	Cut      bool              `json:"cut,omitempty"`      // those of Breaks end in the middle of the body
+	Encoding string            `json:"encoding,omitempty"` // compress the body: gzip, deflate or raw-deflate
+	Damaged  bool              `json:"damaged,omitempty"`  // and spoil it
 }
 
 type override struct {
 	Route
+	asked   atomic.Int64
 	release chan struct{}
 	once    sync.Once
 }
@@ -68,15 +74,23 @@ type Server struct {
 	Cross  string // http://127.0.0.1:PORT, another site
 	HTTPS  string // https://localhost:PORT with an untrusted certificate
 	WS     string // ws://localhost:PORT
+	Socks  string // socks5://127.0.0.1:PORT, a proxy, as Prefix is one
 
 	servers []*http.Server
+	socks   net.Listener
+	proxy   proxied
 	closed  chan struct{}
 	stop    sync.Once
 
 	mu     sync.Mutex
 	routes map[string]*override
 	hits   map[string]int
+	sent   map[string]http.Header
 	hit    chan struct{} // closed and replaced on every request
+
+	certified map[string]bool // the ports of Certified
+
+	lastClose string // code and reason of a WebSocket that a page has closed
 }
 
 // Start runs a server for the length of a test.
@@ -93,10 +107,12 @@ func Start(tb testing.TB) *Server {
 // New starts a server. The caller closes it.
 func New() (*Server, error) {
 	s := &Server{
-		closed: make(chan struct{}),
-		routes: map[string]*override{},
-		hits:   map[string]int{},
-		hit:    make(chan struct{}),
+		closed:    make(chan struct{}),
+		routes:    map[string]*override{},
+		hits:      map[string]int{},
+		sent:      map[string]http.Header{},
+		certified: map[string]bool{},
+		hit:       make(chan struct{}),
 	}
 	port, listeners, err := listen()
 	if err != nil {
@@ -112,6 +128,12 @@ func New() (*Server, error) {
 		closeAll(listeners)
 		return nil, err
 	}
+	if s.socks, err = net.Listen("tcp4", "127.0.0.1:0"); err != nil {
+		closeAll(append(listeners, secure...))
+		return nil, err
+	}
+	s.Socks = "socks5://" + s.socks.Addr().String()
+	go s.serveSocks(s.socks)
 	s.Prefix = "http://localhost:" + port
 	s.Cross = "http://127.0.0.1:" + port
 	s.WS = "ws://localhost:" + port
@@ -160,7 +182,11 @@ func (s *Server) serve(l net.Listener) {
 func (s *Server) Close() {
 	s.stop.Do(func() {
 		close(s.closed)
-		for _, srv := range s.servers {
+		_ = s.socks.Close()
+		s.mu.Lock()
+		servers := s.servers
+		s.mu.Unlock()
+		for _, srv := range servers {
 			_ = srv.Close()
 		}
 	})
@@ -191,6 +217,13 @@ func (s *Server) Requests(pathname string) int {
 	return s.hits[pathname]
 }
 
+// Sent returns the headers of the last request for a path, nil without one.
+func (s *Server) Sent(pathname string) http.Header {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sent[pathname]
+}
+
 // WaitRequest waits until a path was asked for at least once.
 func (s *Server) WaitRequest(ctx context.Context, pathname string) error {
 	for {
@@ -214,6 +247,7 @@ func (s *Server) record(req *http.Request) *override {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hits[req.URL.Path]++
+	s.sent[req.URL.Path] = req.Header.Clone()
 	close(s.hit)
 	s.hit = make(chan struct{})
 	if req.URL.RawQuery != "" || req.URL.ForceQuery {

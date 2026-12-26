@@ -1,0 +1,218 @@
+[
+ {
+  "id": "CNN-01",
+  "priority": "P0",
+  "title": "A browser of a server",
+  "upstream": "playwright tests/library/browsertype-launch-server.spec.ts BT-022, BT-028, BT-038, BT-053, BT-062, BR-010"
+ },
+ {
+  "id": "CNN-02",
+  "priority": "P0",
+  "title": "Two at the same time do not see each other",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:218 BT-043"
+ },
+ {
+  "id": "CNN-03",
+  "priority": "P0",
+  "title": "After the end nothing works, and Close does",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:311 BT-050, BT-051, BT-054, BT-055, BT-057, BT-058, BT-063, BT-070, BT-090"
+ },
+ {
+  "id": "CNN-04",
+  "priority": "P0",
+  "title": "What waits fails when the connection ends",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:391 BT-056, BT-059, BT-060, BT-061"
+ },
+ {
+  "id": "CNN-05",
+  "priority": "P0",
+  "title": "Nobody is there",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:119 BT-029, BT-035, BT-036, BT-052"
+ },
+ {
+  "id": "CNN-06",
+  "priority": "P1",
+  "title": "Headers of the request",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:254 BT-046, BT-047"
+ },
+ {
+  "id": "CNN-07",
+  "priority": "P1",
+  "title": "Actions wait to be seen",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:301 BT-049"
+ },
+ {
+  "id": "CNN-08",
+  "priority": "P0",
+  "title": "Files come from there",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:603 BT-068, BT-069"
+ },
+ {
+  "id": "CNN-09",
+  "priority": "P0",
+  "title": "Files and folders go there",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:754 BT-076, BT-077, BT-078"
+ },
+ {
+  "id": "CNN-10",
+  "priority": "P0",
+  "title": "Videos, recordings of the traffic and routes are here",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:527 BT-064, BT-072, BT-075"
+ },
+ {
+  "id": "CNN-11",
+  "priority": "P1",
+  "title": "Names of the server",
+  "upstream": "playwright tests/library/browsertype-launch-server.spec.ts:89 BT-029, BT-107"
+ },
+ {
+  "id": "CDC-01",
+  "priority": "P0",
+  "title": "The pages of a browser that runs already",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:28 CD-001, CD-012, CD-017, CD-019, CD-022, CD-026, CD-033"
+ },
+ {
+  "id": "CDC-02",
+  "priority": "P0",
+  "title": "Two programs in one browser",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:316 CD-009, CD-032"
+ },
+ {
+  "id": "CDC-03",
+  "priority": "P0",
+  "title": "A page with an iframe",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:353 CD-010"
+ },
+ {
+  "id": "CDC-04",
+  "priority": "P1",
+  "title": "Service workers that run already",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:374 CD-011"
+ },
+ {
+  "id": "CDC-05",
+  "priority": "P0",
+  "title": "A page that has crashed is left out",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:84 CD-002"
+ },
+ {
+  "id": "CDC-06",
+  "priority": "P1",
+  "title": "Its opener has crashed",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:119 CD-003"
+ },
+ {
+  "id": "CDC-07",
+  "priority": "P0",
+  "title": "Downloads of the profile",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:280 CD-008"
+ },
+ {
+  "id": "CDC-08",
+  "priority": "P1",
+  "title": "The headers and the address of the first request",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:435 CD-013, CD-014, CD-015, CD-020, CD-021"
+ },
+ {
+  "id": "CDC-09",
+  "priority": "P1",
+  "title": "What the user has set stays",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:754 CD-027, CD-035, CD-058"
+ },
+ {
+  "id": "CDC-10",
+  "priority": "P1",
+  "title": "The time of a file",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:805 CD-029, CD-030"
+ },
+ {
+  "id": "CDC-11",
+  "priority": "P1",
+  "title": "A trace of a browser that runs already",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:781 CD-028"
+ },
+ {
+  "id": "CNN-30",
+  "priority": "P2",
+  "title": "The network of the client for the pages of the server",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:868 BT-080 to BT-088"
+ },
+ {
+  "id": "CNN-31",
+  "priority": "P2",
+  "title": "Options of the client for the server",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:701 BT-073, BT-094, BT-092, BT-096"
+ },
+ {
+  "id": "CNN-32",
+  "priority": "P2",
+  "title": "A path that the program chooses, and the process",
+  "upstream": "playwright tests/library/browsertype-launch-server.spec.ts:65 BT-023, BT-026, BT-027, BT-031, BT-033, BT-106"
+ },
+ {
+  "id": "CNN-33",
+  "priority": "P1",
+  "title": "Host names that the server knows, and an open listener",
+  "upstream": "playwright tests/library/browsertype-launch-server.spec.ts:51 BT-024, BT-025, BT-107"
+ },
+ {
+  "id": "CNN-34",
+  "priority": "P2",
+  "title": "The files of a client in artifactsDir",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:547 BT-065, BT-066"
+ },
+ {
+  "id": "CNN-35",
+  "priority": "P1",
+  "title": "Two versions, a limit of time and another protocol",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:240 BT-044, BT-045, BT-093, BT-037, BT-039"
+ },
+ {
+  "id": "CNN-36",
+  "priority": "P2",
+  "title": "A server in front of a browser that runs",
+  "upstream": "playwright tests/library/browser-server.spec.ts:28 BR-008, BR-009"
+ },
+ {
+  "id": "CNN-37",
+  "priority": "P1",
+  "title": "A trace of a browser of a server",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:714 BT-074"
+ },
+ {
+  "id": "CNN-38",
+  "priority": "P2",
+  "title": "Commands that start a server",
+  "upstream": "playwright tests/library/browsertype-connect.spec.ts:1156 BT-105, BT-108"
+ },
+ {
+  "id": "CDC-30",
+  "priority": "P2",
+  "title": "A tab that the browser has put aside",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:156 CD-004"
+ },
+ {
+  "id": "CDC-31",
+  "priority": "P2",
+  "title": "The files are in artifactsDir",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:203 CD-005, CD-007"
+ },
+ {
+  "id": "CDC-32",
+  "priority": "P1",
+  "title": "A busy page, a page that was drawn in advance, a server that says why",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:1042 CD-054, CD-057, CD-031"
+ },
+ {
+  "id": "CDC-33",
+  "priority": "P2",
+  "title": "A transport in JavaScript, and engines of selectors",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:592 CD-036, CD-055, CD-056"
+ },
+ {
+  "id": "CDC-34",
+  "priority": "P2",
+  "title": "Proxies and certificates of the environment",
+  "upstream": "playwright tests/library/chromium/connect-over-cdp.spec.ts:535 CD-018, CD-023, CD-024, CD-025, CD-006, CD-016, CD-034"
+ }
+]

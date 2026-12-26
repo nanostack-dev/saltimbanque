@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
-	"strings"
 	"time"
 )
 
@@ -22,10 +20,11 @@ func pause(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// refusal returns the error of the Dialer option when it refused the document.
+// refusal returns the error of the Dialer option, or that of the proxy, when one of them has
+// refused the document.
 func (f *Frame) refusal(target string, res *Response) error {
 	p := f.page
-	if p.browser.policy == nil {
+	if p.context.policy == nil {
 		return nil
 	}
 	addresses := []string{}
@@ -41,12 +40,12 @@ func (f *Frame) refusal(target string, res *Response) error {
 	p.browser.mu.Lock()
 	for _, d := range []*document{f.current, f.pending} {
 		if d != nil && d.request != nil {
-			addresses = append(addresses, d.request.url) // the last redirect
+			addresses = append(addresses, d.request.URL()) // the last redirect
 		}
 	}
 	p.browser.mu.Unlock()
 	for _, a := range addresses {
-		if err := p.browser.policy.refusal(a); err != nil {
+		if err := p.context.policy.refusal(a); err != nil {
 			return err
 		}
 	}
@@ -89,34 +88,6 @@ func (f *Frame) read(ctx context.Context, op, expression string, out any) error 
 			}
 		}
 	})
-}
-
-var functionSource = regexp.MustCompile(`^(?:async)?\s*function[\s*(]`)
-
-// evaluateUser runs an expression or a function of the caller in the page's own
-// world. It never runs twice, because it can have side effects.
-func (f *Frame) evaluateUser(ctx context.Context, js string, out any, args []any) error {
-	x, err := f.context(ctx, mainWorld)
-	if err != nil {
-		return err
-	}
-	js = strings.TrimSpace(js)
-	if functionSource.MatchString(js) {
-		js = "(" + js + ")" // or it would be a declaration without a value
-	}
-	v, err := x.evaluate(ctx, js, true)
-	if err != nil {
-		return userError(err)
-	}
-	if value := x.wrap(v); value != nil {
-		defer value.release()
-		// A function is called; anything else is only converted to JSON.
-		v, err = x.callFunction(ctx, value, "function(...args) { return typeof this === 'function' ? this(...args) : this }", false, args)
-		if err != nil {
-			return userError(err)
-		}
-	}
-	return decodeResult(v, out)
 }
 
 func userError(err error) error {
@@ -200,6 +171,9 @@ func (p *Page) inputAction(ctx context.Context, op, target string, run func(cont
 		}
 		defer p.gesture.give()
 		err := run(ctx)
+		if errors.Is(err, errDelay) {
+			return p.fail(op, target, nil, errDelay.Error(), err)
+		}
 		if _, isTold := errors.AsType[*Error](err); !isTold && errors.Is(err, context.DeadlineExceeded) {
 			return p.fail(op, target, nil, "the page did not handle the input", err)
 		}

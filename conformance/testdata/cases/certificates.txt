@@ -1,0 +1,177 @@
+=== CRT-01 P0 A client shows its certificate to the server that it is for
+# playwright tests/library/client-certificates.spec.ts CC-002, CC-004, CC-005 (Apache-2.0)
+cert-server
+client {"insecure": true}
+fetch GET {CERTS}/
+answer {"status": 401, "json": {"who": "nobody", "protocol": "", "host": "localhost"}}
+client {"insecure": true, "certificates": {"{CERTS}": "bob"}}
+fetch GET {CERTS}/
+answer {"status": 403, "json": {"who": "bob", "protocol": "", "host": "localhost"}}
+client {"insecure": true, "certificates": {"{CERTS}": "alice"}}
+fetch GET {CERTS}/
+answer {"status": 200, "json": {"who": "alice", "protocol": "", "host": "localhost"}}
+
+=== CRT-02 P0 A redirect to another origin does not take the certificate with it
+# playwright tests/library/client-certificates.spec.ts CC-006 (Apache-2.0)
+cert-server
+redirect /away {CERTS}/
+client {"insecure": true, "certificates": {"{HTTPS}": "alice"}}
+fetch GET {HTTPS}/away
+answer {"status": 401, "url": "{CERTS}/"}
+
+=== CRT-03 P0 A client with certificates goes through its proxy
+# playwright tests/library/client-certificates.spec.ts CC-008, CC-009 (Apache-2.0)
+cert-server
+repeat through={PREFIX},{SOCKS} <<
+client {"insecure": true, "certificates": {"{CERTS}": "alice"}, "proxy": {"server": "{through}"}}
+fetch GET {CERTS}/
+answer {"status": 200}
+proxied ["{CERTS_HOST}"]
+>>
+
+=== CRT-10 P0 A page shows its certificate to the server that it is for
+# playwright tests/library/client-certificates.spec.ts CC-014, CC-017, CC-018, CC-020, CC-021, CC-034 (Apache-2.0)
+cert-server
+repeat who=alice/200,bob/403 <<
+fresh insecure certificates={"{CERTS}/":"{who.0}"}
+goto {CERTS}/ status={who.1}
+want {"who": "{who.0}", "protocol": "http/1.1", "host": "localhost"} JSON.parse(document.body.innerText)
+goto /title.html
+title "Woof-Woof"
+goto {HTTPS}/title.html
+title "Woof-Woof"
+>>
+fresh insecure certificates={"https://bank.test":"alice"}
+goto {CERTS}/ status=401
+want "nobody" JSON.parse(document.body.innerText).who
+
+=== CRT-11 P0 The certificates of the servers are still checked
+# playwright tests/library/client-certificates.spec.ts CC-035, CC-042, CC-043, CC-038 (Apache-2.0)
+cert-server h2
+fresh certificates={"{CERTS}":"alice"}
+saltimbanque fails navigation text="IgnoreHTTPSErrors accepts the certificate" goto {CERTS}/
+playwright goto {CERTS}/ status=503
+saltimbanque fails navigation text="IgnoreHTTPSErrors accepts the certificate" goto {HTTPS}/empty.html
+playwright goto {HTTPS}/empty.html status=503
+goto /empty.html
+saltimbanque want "failed" fetch('{HTTPS}/simple.json', { mode: 'no-cors' }).then(() => 'answered', () => 'failed')
+playwright want "answered" fetch('{HTTPS}/simple.json', { mode: 'no-cors' }).then(() => 'answered', () => 'failed')
+requests /simple.json 0
+fails any fetch GET {CERTS}/
+
+=== CRT-12 P0 HTTP/2 stays HTTP/2
+# playwright tests/library/client-certificates.spec.ts CC-036, CC-037 (Apache-2.0)
+cert-server h2
+fresh insecure certificates={"{CERTS}":"alice"}
+goto {CERTS}/ status=200
+want {"who": "alice", "protocol": "h2", "host": "localhost"} JSON.parse(document.body.innerText)
+want ["alice", "alice", "alice"] Promise.all([1, 2, 3].map(() => fetch('/').then(r => r.json()).then(r => r.who)))
+fresh insecure certificates={"https://bank.test":"alice"}
+goto {CERTS}/ status=401
+want {"who": "nobody", "protocol": "h2", "host": "localhost"} JSON.parse(document.body.innerText)
+
+=== CRT-13 P1 A browser without HTTP/2 gets HTTP/1.1
+# playwright tests/library/client-certificates.spec.ts CC-037 (Apache-2.0)
+options args=--disable-http2
+cert-server h2
+fresh insecure certificates={"{CERTS}":"alice"}
+goto {CERTS}/ status=200
+want "http/1.1" JSON.parse(document.body.innerText).protocol
+
+=== CRT-14 P0 The proxy of a context, or that of the browser, stays on the way
+# playwright tests/library/client-certificates.spec.ts CC-022, CC-025, CC-026 (Apache-2.0)
+options through={"server":"{PREFIX}"}
+cert-server
+fresh insecure certificates={"{CERTS}":"alice"}
+goto {CERTS}/ status=200
+want "alice" JSON.parse(document.body.innerText).who
+proxied ["{CERTS_HOST}"]
+repeat proxy={PREFIX},{SOCKS} <<
+fresh insecure certificates={"{CERTS}":"alice"} proxy={"server":"{proxy}"}
+goto {CERTS}/ status=200
+want "alice" JSON.parse(document.body.innerText).who
+proxied ["{CERTS_HOST}"]
+>>
+
+=== CRT-15 P1 A server that refuses the certificate after the handshake
+# playwright tests/library/client-certificates.spec.ts CC-019, CC-039 (Apache-2.0)
+repeat words=strict,strict+h2,strict+tls1.2 <<
+cert-server {words}
+fresh insecure certificates={"{CERTS}":"bob"}
+saltimbanque fails navigation text="certificate" goto {CERTS}/
+playwright maybe any goto {CERTS}/
+fresh insecure certificates={"{CERTS}":"alice"}
+goto {CERTS}/ status=200
+>>
+
+=== CRT-16 P1 A handshake that breaks off does not hang
+# playwright tests/library/client-certificates.spec.ts CC-027 (Apache-2.0)
+repeat words=closed,closed+tls1.2 <<
+cert-server {words}
+fresh insecure certificates={"{CERTS}":"alice"}
+saltimbanque fails navigation text="no secure connection to the server" goto {CERTS}/
+playwright goto {CERTS}/ status=503
+>>
+
+=== CRT-17 P0 A route and the client of the page show the certificate too
+# playwright tests/library/client-certificates.spec.ts CC-012, CC-033 (Apache-2.0)
+cert-server
+fresh insecure certificates={"{CERTS}":"alice"}
+fetch GET {CERTS}/
+answer {"status": 200}
+mock page **/fetched <<
+  fetch
+  fulfill {"from": true, "headers": {"x-seen": "yes", "content-type": "application/json"}}
+>>
+mock page **/mocked fulfill {"json": {"who": "mock"}}
+mock page **/passed continue
+goto {CERTS}/passed status=200
+want "alice" JSON.parse(document.body.innerText).who
+goto {CERTS}/fetched status=200
+want "alice" JSON.parse(document.body.innerText).who
+goto {CERTS}/mocked status=200
+want "mock" JSON.parse(document.body.innerText).who
+
+=== CRT-18 P1 WebSockets show the certificate, and those without TLS pass
+# saltimbanque, measured on Playwright 1.66.1
+cert-server strict+h2
+fresh insecure certificates={"{CERTS}":"alice"}
+goto /sockets.html
+eval open('wss://{CERTS_HOST}/ws')
+soon ["open", "incoming"] log
+eval open('ws://{HOST}/ws')
+soon ["open", "incoming"] log
+
+=== CRT-19 P1 What the proxy of the browser leaves out stays out
+# playwright tests/library/client-certificates.spec.ts CC-025 (Apache-2.0)
+options through={"server":"{PREFIX}","bypass":["localhost"]}
+cert-server
+fresh insecure certificates={"{CERTS}":"alice"}
+goto {CERTS}/ status=200
+want "alice" JSON.parse(document.body.innerText).who
+proxied []
+goto http://shop.test/title.html
+proxied ["shop.test:80"]
+
+=== CRT-20 P0 A profile has certificates, and another context of its browser has none
+# playwright tests/library/client-certificates.spec.ts CC-040, CC-041 (Apache-2.0)
+cert-server
+saltimbanque fails invalid persistent temporary certificates={"no origin":"alice"}
+persistent temporary insecure certificates={"{CERTS}":"alice"}
+goto {CERTS}/ status=200
+want "alice" JSON.parse(document.body.innerText).who
+fetch GET {CERTS}/
+answer {"status": 200, "json": {"who": "alice", "protocol": "", "host": "localhost"}}
+goto {HTTPS}/title.html
+title "Woof-Woof"
+other-context insecure
+saltimbanque goto {CERTS}/ status=401
+playwright goto {CERTS}/ status=200
+
+=== CRT-21 P1 A profile with certificates goes through its proxy
+# saltimbanque, measured on Playwright 1.66.1
+cert-server
+persistent temporary insecure certificates={"{CERTS}":"alice"} proxy={"server": "{PREFIX}"}
+goto {CERTS}/ status=200
+want "alice" JSON.parse(document.body.innerText).who
+proxied ["{CERTS_HOST}"]

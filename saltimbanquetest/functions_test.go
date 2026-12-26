@@ -3,6 +3,7 @@ package saltimbanquetest
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -207,4 +208,89 @@ func TestFunctionWithContext(t *testing.T) {
 			t.Error("the page did not hear of the failure:", err)
 		}
 	})
+}
+
+// A handle of this package is an argument too, and says so when it is inside another value.
+func TestHandles(t *testing.T) {
+	t.Parallel()
+	p := New(t)
+	p.Goto(needBrowser(t))
+	list := p.EvaluateHandle("() => [{ n: 1 }, { n: 2 }]")
+	var sum int
+	all := list.Properties()
+	p.Evaluate("(a, b) => a.n + b.n", &sum, all["0"], all["1"])
+	if sum != 3 {
+		t.Errorf("the sum is %d", sum)
+	}
+	if text := failure(t, func(t testing.TB) {
+		p := New(t)
+		p.Evaluate("x => x", nil, map[string]any{"list": p.EvaluateHandle("() => []")})
+	}); !strings.Contains(text, "argument of its own") {
+		t.Error(text)
+	}
+}
+
+func TestExpectResponse(t *testing.T) {
+	t.Parallel()
+	url := needBrowser(t)
+	text := failure(t, func(t testing.TB) {
+		p := New(t, saltimbanque.BaseURL(url))
+		p.Goto(url)
+		p.Route("**/title", func(r *Route) {
+			answer := r.Fetch(saltimbanque.Overrides{Method: http.MethodPost})
+			p.ExpectResponse(answer).ToBeOK()
+			r.Fulfill(saltimbanque.Reply{From: answer.Unwrap(), Status: http.StatusAccepted})
+		})
+		var status int
+		if p.Evaluate("fetch('/title').then(r => r.status)", &status); status != http.StatusAccepted {
+			t.Errorf("status is %d", status)
+		}
+		p.ExpectResponse(p.API().Get(url)).ToBeOK()
+		p.ExpectResponse(p.API().Get(url), "the shop is closed").Not().ToBeOK()
+		t.Error("never")
+	})
+	if !strings.Contains(text, "the shop is closed") || !strings.Contains(text, "200 OK") || strings.Contains(text, "never") || strings.Contains(text, "status is") {
+		t.Error(text)
+	}
+}
+
+// A route of a test may fail it, but not because the page has closed at the end.
+func TestRoute(t *testing.T) {
+	t.Parallel()
+	url := needBrowser(t)
+	text := failure(t, func(t testing.TB) {
+		p := New(t)
+		p.Goto(url)
+		p.Route("**/title", func(r *Route) {
+			r.Fulfill(saltimbanque.Reply{Body: []byte(r.Request().Method())})
+		})
+		var got string
+		if p.Evaluate("fetch('/title').then(r => r.text())", &got); got != "GET" {
+			t.Errorf("title is %q", got)
+		}
+		p.Route("**/title", func(r *Route) { r.Abort("nonsense") })
+		p.Evaluate("fetch('/title').catch(e => e.name)", &got)
+		p.Title()
+	})
+	if !strings.Contains(text, `no such reason: "nonsense"`) || strings.Contains(text, "title is") {
+		t.Error(text)
+	}
+	text = failure(t, func(t testing.TB) {
+		p := New(t)
+		p.Goto(url)
+		started, closed := make(chan struct{}), make(chan struct{})
+		p.Route("**/title", func(r *Route) {
+			close(started)
+			<-closed
+			r.Continue()
+		})
+		p.Evaluate("void fetch('/title')", nil)
+		<-started
+		p.Close()
+		close(closed)
+		t.Fatal("the only failure")
+	})
+	if !strings.Contains(text, "the only failure") || strings.Contains(text, "continue") {
+		t.Error(text)
+	}
 }

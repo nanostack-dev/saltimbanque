@@ -3,6 +3,7 @@ package chromium
 import (
 	"encoding/json"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/chromium/cdp"
@@ -38,26 +39,52 @@ func (s *stackTrace) top() (url string, line, column int) {
 // moment reads milliseconds since 1970.
 func moment(ms float64) time.Time { return time.UnixMicro(int64(ms * 1000)) }
 
-// consoleHandles counts the objects that the console of one session keeps alive
-// for us.
-type consoleHandles int
+// consoleHandles are the objects that the console of one session keeps alive for us.
+type consoleHandles struct {
+	session *cdp.Session
 
-// release lets them go in batches.
-func (n *consoleHandles) release(session *cdp.Session, objects ...remoteObject) {
-	for _, o := range objects {
-		if o.ObjectID != "" {
-			*n++
+	mu   sync.Mutex
+	open int      // messages whose objects somebody still reads
+	done []string // what nobody needs any more
+}
+
+// forget lets objects go, in batches.
+func (h *consoleHandles) forget(objects ...string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.done = append(h.done, objects...)
+	switch {
+	case len(h.done) < 100:
+		return
+	case h.open == 0:
+		h.session.Send("Runtime.releaseObjectGroup", params{"objectGroup": "console"}, nil)
+	default:
+		for _, o := range h.done {
+			h.session.Send("Runtime.releaseObject", params{"objectId": o}, nil)
 		}
 	}
-	if *n >= 100 {
-		*n = 0
-		session.Send("Runtime.releaseObjectGroup", params{"objectGroup": "console"}, nil)
+	h.done = nil
+}
+
+// lend keeps the objects of a message until the function that it returns is called.
+func (h *consoleHandles) lend(objects []string) (release func()) {
+	if len(objects) == 0 {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.open++
+	return func() {
+		h.mu.Lock()
+		h.open--
+		h.mu.Unlock()
+		h.forget(objects...)
 	}
 }
 
-// onConsoleEvent handles what the scripts of a page or a worker write. raw is nil
-// when it was too long to keep.
-func (p *Page) onConsoleEvent(session *cdp.Session, handles *consoleHandles, method string, raw json.RawMessage) {
+// onConsoleEvent handles what the scripts of a page or of a worker write. raw is nil when it
+// was too long to keep. worldOf returns nil for a context that is not ours.
+func (p *Page) onConsoleEvent(handles *consoleHandles, worker driver.WorkerID, worldOf func(id int) *World, method string, raw json.RawMessage) {
 	switch method {
 	case "Runtime.consoleAPICalled":
 		if raw == nil {
@@ -68,10 +95,13 @@ func (p *Page) onConsoleEvent(session *cdp.Session, handles *consoleHandles, met
 		if e.ContextID == 0 {
 			return // a replay of messages from before we listened
 		}
-		if p.watch.Console {
-			p.report(e.message())
+		if !p.watch.Console {
+			handles.forget(e.objects()...)
+			return
 		}
-		handles.release(session, e.Args...)
+		m := e.message(handles, worldOf(e.ContextID))
+		m.Worker = worker
+		p.tell(m)
 	case "Runtime.exceptionThrown":
 		if raw == nil {
 			p.report(driver.Exception{Lost: true})
@@ -81,8 +111,8 @@ func (p *Page) onConsoleEvent(session *cdp.Session, handles *consoleHandles, met
 			Details exceptionDetails `json:"exceptionDetails"`
 		}](raw).Details
 		p.report(e.report())
-		if e.Exception != nil {
-			handles.release(session, *e.Exception)
+		if e.Exception != nil && e.Exception.ObjectID != "" {
+			handles.forget(e.Exception.ObjectID)
 		}
 	}
 }
@@ -94,8 +124,24 @@ func (p *Page) report(e driver.Event) {
 	}
 }
 
-func (e *consoleEvent) message() driver.Console {
-	m := driver.Console{Type: e.Type, Time: moment(e.Timestamp)}
+func (e *consoleEvent) objects() (list []string) {
+	for _, a := range e.Args {
+		if a.ObjectID != "" {
+			list = append(list, a.ObjectID)
+		}
+	}
+	return list
+}
+
+// message lends its objects, so somebody has to call Release. in can be nil.
+func (e *consoleEvent) message(handles *consoleHandles, in *World) driver.Console {
+	m := driver.Console{Type: e.Type, Time: moment(e.Timestamp), Release: handles.lend(e.objects())}
+	if in != nil {
+		m.Frame, m.World, m.Args = in.frameID, in, make([]driver.Value, len(e.Args))
+		for i := range e.Args {
+			m.Args[i] = in.value(&e.Args[i])
+		}
+	}
 	words := make([]string, len(e.Args))
 	for i, a := range e.Args {
 		words[i] = a.text()

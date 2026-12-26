@@ -1,0 +1,425 @@
+=== EMU-01 P0 A phone
+# playwright tests/library/browsercontext-device.spec.ts:23 DV-001, DV-007, DV-008; browsercontext-viewport-mobile.spec.ts:62 DV-013, DV-015; browsercontext-viewport.spec.ts:213 VP-017 (Apache-2.0)
+options device="iPhone 6"
+goto /mobile.html
+want true 'ontouchstart' in window
+want 375 innerWidth
+want true navigator.userAgent.includes('iPhone')
+want 2 devicePixelRatio
+want "portrait-primary" screen.orientation.type
+matches false (orientation: landscape)
+sent /mobile.html {"sec-ch-ua-platform": "\"iOS\"", "sec-ch-ua-mobile": "?1"}
+content <meta name="viewport" content="width=device-width, user-scalable=no" />
+want [375, 667, 375, 667] [screen.width, screen.height, innerWidth, innerHeight]
+open device="iPhone 12"
+content <meta name="viewport" content="width=device-width, user-scalable=no" />
+want [390, 844, 390, 664] [screen.width, screen.height, innerWidth, innerHeight]
+viewport-size 390x664
+open device="iPhone 6 landscape"
+goto /mobile.html
+matches true (orientation: landscape)
+want 90 window.orientation
+open device="Pixel 7" viewport=300x500 color=dark
+content <meta name="viewport" content="width=device-width, user-scalable=no" />
+want [412, 915, 300, 500, 2.625] [screen.width, screen.height, innerWidth, innerHeight, devicePixelRatio]
+matches true (prefers-color-scheme: dark)
+
+=== EMU-02 P0 Click and scroll on a phone
+# playwright tests/library/browsercontext-device.spec.ts:33 DV-002, DV-003, DV-005, DV-006; browsercontext-viewport-mobile.spec.ts:190 DV-023, DV-024, DV-025 (Apache-2.0)
+options device="iPhone 6"
+goto /input/button.html
+eval document.querySelector('button').style.marginTop = '200px'
+click button
+want "Clicked" result
+goto /input/scrollable.html
+want true document.body.scrollHeight > 1000
+eval scroll(0, 100)
+want 100 scrollY
+goto /input/scrollable2.html
+want 0 scrollY
+open viewport=400x400 scale=1 mobile
+goto /input/scrollable.html
+click #button-91
+text #button-91 "clicked"
+open viewport=360x640 mobile
+goto /empty.html
+goto {CROSS}/mobile.html
+eval () => { document.body.innerHTML = '<button style="position:absolute; left:10px; top:20px; width:40px; height:40px" onclick="window.result = [event.clientX, event.clientY]">here</button>'; }
+click button
+want [30, 40] result
+open viewport=1000x600 mobile
+goto /input/scrollable.html
+mouse move 50 60
+wheel 0 100
+soon 100 scrollY
+open device="iPhone 12"
+goto /input/background-fixed.html
+click getByRole("button")
+want true scrollY > 1000
+
+=== EMU-03 P0 A page that is larger than the screen of the phone
+# playwright tests/library/browsercontext-viewport-mobile.spec.ts:157 DV-020, DV-021, DV-026 (Apache-2.0)
+options viewport=320x480 mobile
+goto /empty.html
+want 980 innerWidth
+goto /mobile.html
+want 320 innerWidth
+content <<
+  <body style="margin:0; height:3000px; width:2000px">
+  <button style="position:absolute; left:600px; top:1500px; width:200px; height:100px" onclick="window.at = [event.pageX, event.pageY]">in the middle</button>
+  <p style="position:absolute; left:1900px; top:2900px" onmousedown="window.corner = true">corner</p>
+>>
+click button
+want [700, 1550] at
+click p
+want true corner
+screenshot size=320x480
+
+=== EMU-04 P0 Turn the phone
+# playwright tests/library/browsercontext-viewport-mobile.spec.ts:26 DV-011, DV-016, DV-017, DV-018, DV-019 (Apache-2.0)
+options viewport=300x400 mobile
+goto /mobile.html
+want [0, "portrait-primary"] [window.orientation, screen.orientation.type]
+eval () => { window.turns = 0; addEventListener('orientationchange', () => turns++); }
+viewport 400x300
+want [400, 90, "landscape-primary"] [innerWidth, window.orientation, screen.orientation.type]
+soon 1 turns
+goto {CROSS}/mobile.html
+want [90, "landscape-primary"] [window.orientation, screen.orientation.type]
+eval () => { window.turns = 0; addEventListener('orientationchange', () => turns++); }
+viewport 300x400
+soon 1 turns
+want "portrait-primary" screen.orientation.type
+
+=== EMU-05 P0 Touch and mouse
+# playwright tests/library/browsercontext-viewport-mobile.spec.ts:38 DV-012, DV-014, DV-022; browsercontext-viewport.spec.ts:103 VP-008, VP-010, VP-011 (Apache-2.0)
+goto /mobile.html
+want false 'ontouchstart' in window
+matches true (hover: hover)
+matches false (hover: none)
+matches true (any-hover: hover)
+matches true (pointer: fine)
+matches false (pointer: coarse)
+matches false (any-pointer: coarse)
+open device="iPhone 6"
+matches false (hover: hover)
+matches true (hover: none)
+matches true (any-hover: none)
+matches true (pointer: coarse)
+matches false (pointer: fine)
+matches false (any-pointer: fine)
+open noviewport touch
+goto /mobile.html
+want true 'ontouchstart' in window
+open viewport=393x727 touch
+goto /empty.html
+content <div id=tall style="height:3000px">tall</div>
+repeat after=page,element,document <<
+  want [true, 1, true] ['ontouchstart' in window, navigator.maxTouchPoints, matchMedia('(pointer: coarse)').matches]
+  screenshot full
+  want [true, 1, true] ['ontouchstart' in window, navigator.maxTouchPoints, matchMedia('(pointer: coarse)').matches]
+  screenshot on=#tall
+>>
+goto /empty.html
+want [true, 1, true] ['ontouchstart' in window, navigator.maxTouchPoints, matchMedia('(pointer: coarse)').matches]
+
+=== EMU-06 P0 The size of the page
+# playwright tests/library/browsercontext-viewport.spec.ts:24 VP-001, VP-002, VP-003, VP-005, VP-006, VP-007, VP-012, VP-013, VP-016; browsercontext-basic.spec.ts:215 BC-006 (Apache-2.0)
+viewport-size 1280x720
+want [1280, 720, 1280, 720] [innerWidth, innerHeight, screen.width, screen.height]
+viewport 300x310
+viewport-size 300x310
+want [300, 310, 300, 310, 300, 310] [innerWidth, innerHeight, screen.width, screen.height, screen.availWidth, screen.availHeight]
+want true outerWidth >= innerWidth && outerHeight >= innerHeight
+matches true (device-width: 300px)
+matches false (min-device-width: 400px)
+matches true (max-device-height: 400px)
+want 0 screen.orientation.angle
+viewport 500x400
+want [500, 400] [screen.width, screen.height]
+matches true (min-device-width: 400px)
+want 0 screen.orientation.angle
+open screen=1280x720 viewport=1000x600
+want [1280, 720, 1000, 600] [screen.width, screen.height, innerWidth, innerHeight]
+popup eval () => { window.open('about:blank', '', 'width=600,height=300') }
+viewport-size 600x300
+want [600, 300] [innerWidth, innerHeight]
+tab 0
+popup eval () => { window.open('about:blank') }
+viewport-size 1000x600
+want [1000, 600, 1280, 720] [innerWidth, innerHeight, screen.width, screen.height]
+open noviewport
+viewport-size 0x0
+viewport 320x240
+want [320, 240] [innerWidth, innerHeight]
+
+=== EMU-07 P0 Pixels of the device
+# playwright tests/library/browsercontext-dsf.spec.ts:20 DV-009; browsercontext-viewport.spec.ts:187 VP-014; browsercontext-basic.spec.ts:231 BC-008, BC-009, BC-010 (Apache-2.0)
+options scale=2 viewport=300x200
+want 2 devicePixelRatio
+listen page request
+goto /highdpi.html
+soon-events ["request GET /highdpi.html", "request GET /image2x.jpg"]
+content <body style="margin:0; background:#00f"><div style="width:100px; height:50px; background:#f00"></div>
+screenshot size=600x400 pixel=199,99,#ff0000 pixel=201,99,#0000ff
+screenshot on=div size=200x100
+fails any text="deviceScaleFactor|DeviceScaleFactor" open noviewport scale=1.5
+fails any text="isMobile|Mobile" open noviewport mobile
+
+=== EMU-08 P0 What style sheets ask for
+# playwright tests/page/page-emulate-media.spec.ts:36 EM-001, EM-003, EM-004, EM-008, EM-010, EM-011, EM-012 (Apache-2.0)
+repeat feature=type/print/print/screen,color/dark/(prefers-color-scheme: dark)/(prefers-color-scheme: light),motion/reduce/(prefers-reduced-motion: reduce)/(prefers-reduced-motion: no-preference),colors/active/(forced-colors: active)/(forced-colors: none),contrast/more/(prefers-contrast: more)/(prefers-contrast: no-preference) <<
+  matches false {feature.2}
+  matches true {feature.3}
+  media {feature.0}={feature.1}
+  matches true {feature.2}
+  matches false {feature.3}
+  media
+  matches true {feature.2}
+  media {feature.0}=
+  # Now the machine decides, and the Macs of GitHub ask for less motion.
+  want true [matchMedia('{feature.0}' === 'motion' ? 'all' : '{feature.3}').matches, matchMedia('{feature.2}').matches !== matchMedia('{feature.3}').matches].every(Boolean)
+>>
+media type=print color=dark
+media color=light
+matches true print
+matches true (prefers-color-scheme: light)
+open color=dark motion=reduce colors=active contrast=more
+matches true (prefers-color-scheme: dark)
+matches true (prefers-reduced-motion: reduce)
+matches true (forced-colors: active)
+matches true (prefers-contrast: more)
+
+=== EMU-09 P1 A feature that is not there
+# playwright tests/page/page-emulate-media.spec.ts:51 EM-002, EM-005 (Apache-2.0)
+fails any text="expected one of|none of" media type=bad
+fails any text="expected one of|none of" media color=bad
+fails any text="expected one of|none of" media motion=no
+fails any text="expected one of|none of" media colors=red
+fails any text="expected one of|none of" media contrast=less
+matches true screen
+matches true (prefers-color-scheme: light)
+fails any text="expected one of|none of" open color=blue
+
+=== EMU-10 P0 Media before, during and after a navigation
+# playwright tests/page/page-emulate-media.spec.ts:84 EM-006, EM-007, EM-009 (Apache-2.0)
+route /slow delay=300ms body=slow
+start goto /slow
+requested /slow
+repeat color=light,dark,light,dark <<
+  media color={color}
+>>
+finish
+matches true (prefers-color-scheme: dark)
+content <<
+  <style>
+    @media (prefers-color-scheme: dark) { div { background: black; } }
+    @media (prefers-color-scheme: light) { div { background: white; } }
+  </style>
+  <div>Hello</div>
+>>
+want "rgb(0, 0, 0)" getComputedStyle(document.querySelector('div')).backgroundColor
+media color=light
+want "rgb(255, 255, 255)" getComputedStyle(document.querySelector('div')).backgroundColor
+media colors=active motion=reduce
+route /isolated "Cross-Origin-Opener-Policy: same-origin" body="<div>Hello</div>"
+goto /isolated
+matches true (prefers-reduced-motion: reduce)
+matches true (forced-colors: active)
+
+=== EMU-11 P0 Popups and iframes of other sites have the media from their first script on
+# playwright tests/library/browsercontext-basic.spec.ts:487 BC-028, BC-029 (Apache-2.0)
+options color=dark
+route /child body="<script>window.first = [matchMedia('(prefers-color-scheme: dark)').matches, innerWidth, screen.width]</script>child"
+goto /empty.html
+eval () => { document.body.innerHTML = '<iframe width=300 height=200 src="{CROSS}/child"></iframe>'; }
+expect frameLocator("iframe").locator("body") contains child
+in 1 want [true, 300, 1280] window.first
+media color=light
+in 1 want false matchMedia('(prefers-color-scheme: dark)').matches
+popup eval () => { window.open('{CROSS}/child') }
+wait-load load
+want [true, 1280, 1280] window.first
+want true document.hasFocus()
+
+=== EMU-12 P0 All pages are focused
+# playwright tests/library/emulation-focus.spec.ts:21 EM-013, EM-014, EM-015, EM-016, EM-018, EM-020 (Apache-2.0)
+want true document.hasFocus()
+new-page
+want true document.hasFocus()
+tab 0
+want true document.hasFocus()
+goto /input/textarea.html
+focus textarea
+tab 1
+goto /input/textarea.html
+focus textarea
+want "TEXTAREA" document.activeElement.tagName
+tab 0
+want "TEXTAREA" document.activeElement.tagName
+keys first
+tab 1
+keys second
+want "second" result
+tab 0
+want "first" result
+content <iframe srcdoc="<input>"></iframe><iframe srcdoc="<input>"></iframe>
+expect frameLocator("iframe >> nth=1").locator("input") visible
+focus frameLocator("iframe >> nth=0").locator("input")
+in 1 want [true, "INPUT"] [document.hasFocus(), document.activeElement.tagName]
+in 2 want [false, "BODY"] [document.hasFocus(), document.activeElement.tagName]
+focus frameLocator("iframe >> nth=1").locator("input")
+in 1 want false document.hasFocus()
+in 2 want [true, "INPUT"] [document.hasFocus(), document.activeElement.tagName]
+
+=== EMU-13 P0 Limit of navigations
+# playwright tests/page/page-goto.spec.ts:505 NA-031, NA-032, NA-035; page-set-content.spec.ts:75 PA-027 (Apache-2.0)
+options navigation=300ms
+route /slow stall
+fails timeout goto /slow
+fails timeout wait-url **/other
+goto /empty.html
+eval () => { setTimeout(() => document.body.innerHTML = '<button onclick="window.done = true">late</button>', 700) }
+click button
+want true done
+
+=== EMU-14 P1 Pictures for a screen of few pixels
+# playwright tests/library/browsercontext-dsf.spec.ts:41 DV-010 (Apache-2.0)
+listen page request
+goto /highdpi.html
+soon-events ["request GET /highdpi.html", "request GET /image1x.jpg"]
+
+=== EMU-15 P1 Drag on a screen of many pixels
+# playwright tests/page/page-drag.spec.ts:30 (Apache-2.0), with a device scale factor
+options scale=2
+goto /drag-n-drop.html
+drag #source #target
+want true document.querySelector('#target').contains(document.querySelector('#source'))
+
+=== EXT-300 P1 The screen of the phone moves over the page
+# saltimbanque, no upstream test. Playwright finds the page over the button there.
+options viewport=320x480 mobile
+goto /empty.html
+content <<
+  <meta name="viewport" content="width=980, initial-scale=1">
+  <body style="margin:0; height:3000px">
+  <button style="position:absolute; left:600px; top:1500px; width:200px; height:100px" onclick="window.at = [event.pageX, event.pageY]">button</button>
+  <iframe style="position:absolute; left:700px; top:2000px; width:200px; height:200px; border:0" srcdoc="<body style='margin:0'><button style='position:absolute; left:50px; top:60px; width:100px; height:40px' onclick='window.at = [event.clientX, event.clientY]'>inner</button>"></iframe>
+  <p style="position:absolute; left:20px; top:30px; width:100px; height:20px; margin:0; background:#f00" onclick="window.p = true">p</p>
+>>
+want [980, 320] [innerWidth, visualViewport.width]
+saltimbanque click button
+saltimbanque want [700, 1550] at
+saltimbanque want true visualViewport.offsetLeft > 0
+saltimbanque click frameLocator("iframe").locator("button")
+saltimbanque in 1 want [100, 80] at
+saltimbanque click p
+saltimbanque want true p
+saltimbanque screenshot on=p size=100x20 pixel=50,3,#ff0000
+saltimbanque screenshot size=320x480
+
+=== EMU-17 P0 Language, time zone, user agent and headers of the context, from the first script on
+# playwright tests/library/browsercontext-locale.spec.ts:20 LC-001, LC-002, LC-003, LC-005, LC-006, LC-010, LC-011; browsercontext-timezone-id.spec.ts:20 TZ-001, TZ-005, TZ-006; browsercontext-user-agent.spec.ts:20 UA-001, UA-002; browsercontext-set-extra-http-headers.spec.ts:20 NE-119 (Apache-2.0)
+options locale=fr-FR timezone=Asia/Tokyo agent=Ada/1.0 headers={"X-Mine":"yes"}
+route /who.js "Content-Type: text/javascript" <<
+  const first = [navigator.userAgent, navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, (1000000.5).toLocaleString().replace(/\s/g, ' ')].join(' | ');
+  if (self.document) {
+    window.first = first;
+  } else if ('onconnect' in self) {
+    fetch('/ping-shared');
+    onconnect = e => e.ports[0].postMessage(first);
+  } else if (self.registration) {
+    fetch('/ping-service');
+    onmessage = e => e.source.postMessage(first);
+  } else {
+    fetch('/ping-worker');
+    postMessage(first);
+  }
+>>
+route /who body="<script src=who.js></script>who"
+goto /who
+sent /who {"user-agent": "Ada/1.0", "x-mine": "yes", "accept-language": "fr-FR"}
+want "Ada/1.0 | fr-FR | Asia/Tokyo | 1 000 000,5" first
+eval () => { const f = document.createElement('iframe'); f.src = '{CROSS}/who'; document.body.append(f); }
+expect frameLocator("iframe").locator("body") contains who
+in 1 want "Ada/1.0 | fr-FR | Asia/Tokyo | 1 000 000,5" first
+eval () => { new Worker('who.js').onmessage = e => window.worker = e.data }
+soon "Ada/1.0 | fr-FR | Asia/Tokyo | 1 000 000,5" window.worker
+sent /ping-worker {"user-agent": "Ada/1.0", "x-mine": "yes", "accept-language": "fr-FR"}
+saltimbanque eval () => { new SharedWorker('who.js').port.onmessage = e => window.shared = e.data }
+saltimbanque soon "Ada/1.0 | fr-FR | Asia/Tokyo | 1 000 000,5" window.shared
+saltimbanque sent /ping-shared {"user-agent": "Ada/1.0", "x-mine": "yes", "accept-language": "fr-FR"}
+eval <<
+  async () => {
+    navigator.serviceWorker.onmessage = e => window.service = e.data;
+    await navigator.serviceWorker.register('who.js');
+    (await navigator.serviceWorker.ready).active.postMessage('hi');
+  }
+>>
+saltimbanque soon "Ada/1.0 | fr-FR | Asia/Tokyo | 1 000 000,5" window.service
+sent /ping-service {"user-agent": "Ada/1.0", "x-mine": "yes", "accept-language": "fr-FR"}
+popup eval () => { window.open('{CROSS}/who') }
+soon "Ada/1.0 | fr-FR | Asia/Tokyo | 1 000 000,5" window.first
+sent /who {"user-agent": "Ada/1.0", "x-mine": "yes", "accept-language": "fr-FR"}
+
+=== EMU-18 P0 Headers of the page and of the context
+# playwright tests/page/page-set-extra-http-headers.spec.ts:20 NE-114, NE-115, NE-116, NE-118; browsercontext-set-extra-http-headers.spec.ts:20 NE-119 (Apache-2.0)
+options headers={"X-Mine":"option","X-All":"option"}
+set-headers context {"X-Mine": "context", "X-All": "context"}
+goto /empty.html
+sent /empty.html {"x-mine": "context", "x-all": "context"}
+set-headers page {"x-mine": "page"}
+redirect /old /new
+route /new body=new
+goto /old
+sent /old {"x-mine": "page", "x-all": "context"}
+sent /new {"x-mine": "page", "x-all": "context"}
+eval () => { document.body.innerHTML = '<iframe src="{CROSS}/title.html"></iframe>'; new Worker(URL.createObjectURL(new Blob(['fetch("{PREFIX}/ping")']))); }
+sent /title.html {"x-mine": "page", "x-all": "context"}
+sent /ping {"x-mine": "page", "x-all": "context"}
+popup eval () => { window.open('/child.html') }
+sent /child.html {"x-mine": "context", "x-all": "context"}
+tab 0
+set-headers page {}
+set-headers context {}
+goto /one-style.html
+sent /one-style.html {"x-mine": null, "x-all": null}
+sent /one-style.css {"x-mine": null, "x-all": null}
+set-headers page {"referer": "{PREFIX}/empty.html"}
+goto /title.html
+sent /title.html {"referer": "{PREFIX}/empty.html"}
+
+=== EMU-19 P0 Contexts do not share language and time zone
+# playwright tests/library/browsercontext-locale.spec.ts:134 LC-007, LC-008, LC-009; browsercontext-timezone-id.spec.ts:50 TZ-002, TZ-003, TZ-004; browsercontext-user-agent.spec.ts:33 UA-003, UA-006 (Apache-2.0)
+goto /empty.html
+want false navigator.userAgentData.mobile
+open locale=ru-RU timezone=America/Jamaica
+goto /empty.html
+want ["ru-RU", "America/Jamaica"] [navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone]
+new-page
+goto /empty.html
+want ["ru-RU", "America/Jamaica"] [navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone]
+open locale=es-MX timezone=Pacific/Honolulu
+goto /empty.html
+want ["es-MX", "Pacific/Honolulu", "11/10/2016"] [navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date(1476227645123).toLocaleDateString('en-GB')]
+open
+goto /empty.html
+want true !['es-MX', 'ru-RU'].includes(navigator.language)
+want true !['Pacific/Honolulu', 'America/Jamaica'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone)
+fails any text="Invalid timezone|time zone" open timezone=Foo/Bar
+open device="Pixel 7"
+goto /empty.html
+sent /empty.html {"sec-ch-ua-mobile": "?1", "sec-ch-ua-platform": "\"Android\""}
+want [true, "Android"] [navigator.userAgentData.mobile, navigator.userAgentData.platform]
+
+=== EMU-20 P1 The language in requests of scripts
+# playwright tests/library/browsercontext-locale.spec.ts:196 LC-012, LC-013, LC-014 (Apache-2.0)
+options locale=en-GB
+goto /empty.html
+eval async () => { await fetch('/own', { headers: { 'Accept-Language': 'de' } }); await fetch('/plain'); }
+sent /own {"accept-language": "de"}
+sent /plain {"accept-language": "en-GB"}
+eval () => { new WebSocket('{PREFIX}/socket'.replace('http', 'ws')) }
+sent /socket {"accept-language": "en-GB"}
+eval () => { new Worker(URL.createObjectURL(new Blob(['new WebSocket("{PREFIX}/inner".replace("http", "ws"))']))) }
+sent /inner {"accept-language": "en-GB"}

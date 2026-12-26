@@ -1,0 +1,836 @@
+[
+ {
+  "id": "ARI-01",
+  "priority": "P0",
+  "title": "A template and the whole page",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:20 AR-107, AR-108, AR-109, AR-111, AR-112, AR-114, AR-115, AR-117"
+ },
+ {
+  "id": "ARI-02",
+  "priority": "P0",
+  "title": "A list with a name, and details that are closed",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:97 AR-113, AR-118, AR-126"
+ },
+ {
+  "id": "ARI-03",
+  "priority": "P0",
+  "title": "Patterns",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:134 AR-116, AR-135"
+ },
+ {
+  "id": "ARI-04",
+  "priority": "P0",
+  "title": "States of controls",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:173 AR-119, AR-120, AR-121, AR-123, AR-132"
+ },
+ {
+  "id": "ARI-05",
+  "priority": "P0",
+  "title": "Rows that are selected",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:350 AR-124"
+ },
+ {
+  "id": "ARI-06",
+  "priority": "P1",
+  "title": "Fields that are not valid",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:1004 AR-142"
+ },
+ {
+  "id": "ARI-07",
+  "priority": "P0",
+  "title": "These children and no others",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:826 AR-134, AR-136, AR-137, AR-138"
+ },
+ {
+  "id": "ARI-08",
+  "priority": "P0",
+  "title": "Exact at the top",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:946 AR-139, AR-140"
+ },
+ {
+  "id": "ARI-10",
+  "priority": "P0",
+  "title": "Names with quotes and slashes",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:502 AR-128"
+ },
+ {
+  "id": "ARI-11",
+  "priority": "P1",
+  "title": "Items in a list",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:425 AR-125"
+ },
+ {
+  "id": "ARI-12",
+  "priority": "P0",
+  "title": "A template with a mistake",
+  "upstream": "playwright tests/page/to-match-aria-snapshot.spec.ts:616 AR-119, AR-120, AR-122, AR-129, AR-130, AR-133"
+ },
+ {
+  "id": "ARI-16",
+  "priority": "P0",
+  "title": "Snapshot of names and texts",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:25 AR-001, AR-002, AR-003, AR-004, AR-005, AR-006, AR-036"
+ },
+ {
+  "id": "ARI-17",
+  "priority": "P0",
+  "title": "Snapshot of what is closed, hidden or in a shadow root",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:123 AR-007, AR-008, AR-009, AR-018, AR-021, AR-022, AR-033, AR-034"
+ },
+ {
+  "id": "ARI-18",
+  "priority": "P1",
+  "title": "Snapshot of texts with white space and pseudo elements",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:211 AR-011, AR-012, AR-013, AR-014, AR-015, AR-016, AR-017, AR-020, AR-028"
+ },
+ {
+  "id": "ARI-19",
+  "priority": "P0",
+  "title": "Snapshot of fields",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:457 AR-023, AR-024, AR-032, AR-035, AR-097, AR-173"
+ },
+ {
+  "id": "ARI-20",
+  "priority": "P1",
+  "title": "Elements that belong to others",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:492 AR-019, AR-025, AR-026, AR-171"
+ },
+ {
+  "id": "ARI-21",
+  "priority": "P0",
+  "title": "Texts that YAML would take for something else",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:539 AR-027, AR-030, AR-031"
+ },
+ {
+  "id": "ARI-22",
+  "priority": "P1",
+  "title": "Long names",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:622 AR-029"
+ },
+ {
+  "id": "ARI-23",
+  "priority": "P0",
+  "title": "Snapshot waits, and leaves out what is in an iframe",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:774 AR-037, AR-039, AR-040, AR-041, AR-045"
+ },
+ {
+  "id": "ARI-24",
+  "priority": "P0",
+  "title": "Depth and boxes",
+  "upstream": "playwright tests/page/page-aria-snapshot.spec.ts:794 AR-038, AR-042, AR-043, AR-044, AR-104"
+ },
+ {
+  "id": "ARI-25",
+  "priority": "P0",
+  "title": "Snapshot as JSON",
+  "upstream": "playwright tests/page/page-aria-snapshot-json.spec.ts:38 AR-096, AR-098, AR-099, AR-100, AR-106"
+ },
+ {
+  "id": "ARI-26",
+  "priority": "P0",
+  "title": "Elements with refs",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:26 AR-048, AR-101"
+ },
+ {
+  "id": "ARI-28",
+  "priority": "P0",
+  "title": "The refs of a page that went away",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:173 AR-053"
+ },
+ {
+  "id": "ARI-29",
+  "priority": "P0",
+  "title": "What is in iframes",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:101 AR-052, AR-049"
+ },
+ {
+  "id": "ARI-30",
+  "priority": "P0",
+  "title": "A snapshot inside an iframe",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:69 AR-050, AR-079, AR-081, AR-103"
+ },
+ {
+  "id": "ARI-31",
+  "priority": "P0",
+  "title": "Depth goes on in an iframe",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:85 AR-051, AR-090, AR-104"
+ },
+ {
+  "id": "ARI-33",
+  "priority": "P0",
+  "title": "Iframes that go and come",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:208 AR-054, AR-093"
+ },
+ {
+  "id": "ARI-34",
+  "priority": "P1",
+  "title": "Refs only for what the mouse reaches",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:258 AR-055, AR-058, AR-059"
+ },
+ {
+  "id": "ARI-35",
+  "priority": "P1",
+  "title": "Elements without a role",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:288 AR-056, AR-057, AR-086, AR-089"
+ },
+ {
+  "id": "ARI-36",
+  "priority": "P1",
+  "title": "Names that are there twice",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:377 AR-060, AR-061, AR-062, AR-064, AR-068, AR-070, AR-071"
+ },
+ {
+  "id": "ARI-37",
+  "priority": "P1",
+  "title": "Pictures without a name",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:490 AR-065, AR-066, AR-067, AR-087, AR-088"
+ },
+ {
+  "id": "ARI-38",
+  "priority": "P1",
+  "title": "Addresses of links",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:614 AR-072, AR-174"
+ },
+ {
+  "id": "ARI-39",
+  "priority": "P0",
+  "title": "An iframe that cannot be read",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:652 AR-073, AR-080"
+ },
+ {
+  "id": "ARI-40",
+  "priority": "P1",
+  "title": "What has the focus, and what is hidden",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:688 AR-076, AR-077, AR-078, AR-091, AR-092"
+ },
+ {
+  "id": "ARI-41",
+  "priority": "P1",
+  "title": "Pages of frames",
+  "upstream": "playwright tests/page/page-aria-snapshot-ai.spec.ts:829 AR-082, AR-083, AR-084, AR-085"
+ },
+ {
+  "id": "DRG-01",
+  "priority": "P0",
+  "title": "Take hold and drop at a point",
+  "upstream": "playwright tests/page/page-drag.spec.ts:378 DD-015"
+ },
+ {
+  "id": "DRG-03",
+  "priority": "P0",
+  "title": "A native drag with the mouse",
+  "upstream": "playwright tests/page/page-drag.spec.ts:26 DD-001"
+ },
+ {
+  "id": "DRG-04",
+  "priority": "P0",
+  "title": "The right events in the right order",
+  "upstream": "playwright tests/page/page-drag.spec.ts:35 DD-002"
+ },
+ {
+  "id": "DRG-05",
+  "priority": "P1",
+  "title": "No dragover before the second move",
+  "upstream": "playwright tests/page/page-drag.spec.ts:54 DD-003"
+ },
+ {
+  "id": "DRG-06",
+  "priority": "P0",
+  "title": "A drag inside an iframe",
+  "upstream": "playwright tests/page/page-drag.spec.ts:71 DD-004"
+ },
+ {
+  "id": "DRG-07",
+  "priority": "P1",
+  "title": "Escape ends a drag without a drop",
+  "upstream": "playwright tests/page/page-drag.spec.ts:100 DD-005"
+ },
+ {
+  "id": "DRG-08",
+  "priority": "P1",
+  "title": "A drop happens only when the effects agree",
+  "upstream": "playwright tests/page/page-drag.spec.ts:177 DD-008"
+ },
+ {
+  "id": "DRG-09",
+  "priority": "P2",
+  "title": "The effect of a target that names none",
+  "upstream": "playwright tests/page/page-drag.spec.ts:231 DD-028"
+ },
+ {
+  "id": "DRG-10",
+  "priority": "P0",
+  "title": "The page cancels the drag",
+  "upstream": "playwright tests/page/page-drag.spec.ts:263 DD-009"
+ },
+ {
+  "id": "DRG-11",
+  "priority": "P1",
+  "title": "The page stops the event of the drag, but not the drag",
+  "upstream": "playwright tests/page/page-drag.spec.ts:277 DD-010"
+ },
+ {
+  "id": "DRG-12",
+  "priority": "P1",
+  "title": "The mouse drags in an iframe",
+  "upstream": "playwright tests/page/page-drag.spec.ts:291 DD-011"
+ },
+ {
+  "id": "DRG-13",
+  "priority": "P1",
+  "title": "An iframe that never answers does not stop a drag",
+  "upstream": "playwright tests/page/page-drag.spec.ts:301 DD-012"
+ },
+ {
+  "id": "DRG-14",
+  "priority": "P0",
+  "title": "A drag with a locator",
+  "upstream": "playwright tests/page/page-drag.spec.ts:413 DD-016"
+ },
+ {
+  "id": "DRG-15",
+  "priority": "P1",
+  "title": "The buttons that the events of a drag report",
+  "upstream": "playwright tests/page/page-drag.spec.ts:429 DD-018"
+ },
+ {
+  "id": "DRG-16",
+  "priority": "P1",
+  "title": "Data of a type of the page",
+  "upstream": "playwright tests/page/page-drag.spec.ts:481 DD-019"
+ },
+ {
+  "id": "DRG-17",
+  "priority": "P1",
+  "title": "The dragged element leaves the page",
+  "upstream": "playwright tests/page/page-drag.spec.ts:520 DD-020"
+ },
+ {
+  "id": "DRG-19",
+  "priority": "P0",
+  "title": "Steps on the way to the target",
+  "upstream": "playwright tests/page/page-drag.spec.ts, DD-014"
+ },
+ {
+  "id": "DRP-01",
+  "priority": "P0",
+  "title": "Files",
+  "upstream": "playwright tests/page/page-drop.spec.ts:57 DD-021, DD-022"
+ },
+ {
+  "id": "DRP-02",
+  "priority": "P0",
+  "title": "A file of this machine",
+  "upstream": "playwright tests/page/page-drop.spec.ts:80 DD-023"
+ },
+ {
+  "id": "DRP-03",
+  "priority": "P0",
+  "title": "Texts, and a text with a file",
+  "upstream": "playwright tests/page/page-drop.spec.ts:92 DD-024, DD-025"
+ },
+ {
+  "id": "DRP-04",
+  "priority": "P0",
+  "title": "An element that does not take the drop",
+  "upstream": "playwright tests/page/page-drop.spec.ts:120 DD-026, DD-027"
+ },
+ {
+  "id": "ASR-01",
+  "priority": "P0",
+  "title": "Indeterminate",
+  "upstream": "playwright tests/page/expect-boolean.spec.ts:39 EX-004, EX-011"
+ },
+ {
+  "id": "ASR-02",
+  "priority": "P0",
+  "title": "Text in any case, and what is rendered",
+  "upstream": "playwright tests/page/expect-to-have-text.spec.ts:93 EX-280, EX-281, EX-284"
+ },
+ {
+  "id": "ASR-03",
+  "priority": "P0",
+  "title": "Rendered text and shadow roots",
+  "upstream": "playwright tests/page/expect-to-have-text.spec.ts:143 EX-285"
+ },
+ {
+  "id": "ASR-04",
+  "priority": "P0",
+  "title": "Lists of texts and patterns",
+  "upstream": "playwright tests/page/expect-to-have-text.spec.ts:227 EX-291, EX-300, EX-298, EX-299, EX-301"
+ },
+ {
+  "id": "ASR-05",
+  "priority": "P0",
+  "title": "Lists that are empty",
+  "upstream": "playwright tests/page/expect-to-have-text.spec.ts:247 EX-293, EX-294, EX-295, EX-296, EX-297"
+ },
+ {
+  "id": "ASR-06",
+  "priority": "P0",
+  "title": "Values of a multiple select",
+  "upstream": "playwright tests/page/expect-to-have-value.spec.ts:49 EX-306, EX-307, EX-308, EX-309, EX-310"
+ },
+ {
+  "id": "ASR-07",
+  "priority": "P0",
+  "title": "Values need a multiple select, also inverted",
+  "upstream": "playwright tests/page/expect-to-have-value.spec.ts:117 EX-311, EX-312"
+ },
+ {
+  "id": "ASR-08",
+  "priority": "P0",
+  "title": "Accessible name and description",
+  "upstream": "playwright tests/page/expect-to-have-accessible.spec.ts:19 EX-259, EX-260"
+ },
+ {
+  "id": "ASR-09",
+  "priority": "P0",
+  "title": "Accessible error message",
+  "upstream": "playwright tests/page/expect-to-have-accessible.spec.ts:59 EX-261, EX-262, EX-272"
+ },
+ {
+  "id": "ASR-10",
+  "priority": "P0",
+  "title": "aria-invalid decides about the error message",
+  "upstream": "playwright tests/page/expect-to-have-accessible.spec.ts:108 EX-263, EX-264, EX-265, EX-266, EX-267, EX-270, EX-271"
+ },
+ {
+  "id": "ASR-11",
+  "priority": "P0",
+  "title": "Role",
+  "upstream": "playwright tests/page/expect-to-have-accessible.spec.ts:196 EX-273"
+ },
+ {
+  "id": "ASR-12",
+  "priority": "P0",
+  "title": "JavaScript properties",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:94 EX-188, EX-189, EX-190, EX-192, EX-194, EX-196, EX-199"
+ },
+ {
+  "id": "ASR-13",
+  "priority": "P0",
+  "title": "Properties of properties, and none",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:206 EX-200, EX-201, EX-198"
+ },
+ {
+  "id": "ASR-14",
+  "priority": "P0",
+  "title": "Some of the classes",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:272 EX-207, EX-208, EX-209"
+ },
+ {
+  "id": "ASR-15",
+  "priority": "P0",
+  "title": "Classes of a list",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:304 EX-210, EX-211, EX-205, EX-206"
+ },
+ {
+  "id": "ASR-16",
+  "priority": "P0",
+  "title": "Attributes",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:425 EX-223, EX-224, EX-225, EX-226, EX-228"
+ },
+ {
+  "id": "ASR-17",
+  "priority": "P0",
+  "title": "Styles, also of ::before and with a name of its own",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:519 EX-229, EX-230, EX-231"
+ },
+ {
+  "id": "ASR-18",
+  "priority": "P0",
+  "title": "Identifier",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:547 EX-232"
+ },
+ {
+  "id": "ASR-19",
+  "priority": "P0",
+  "title": "A part in the viewport",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:567 EX-234, EX-233"
+ },
+ {
+  "id": "ASR-20",
+  "priority": "P1",
+  "title": "Below another element is in the viewport too",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:602 EX-236"
+ },
+ {
+  "id": "ASR-21",
+  "priority": "P0",
+  "title": "Address in any case",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:409 EX-221"
+ },
+ {
+  "id": "KBD-01",
+  "priority": "P0",
+  "title": "Arrows, and Shift that stays down",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:34 KB-002"
+ },
+ {
+  "id": "KBD-02",
+  "priority": "P0",
+  "title": "InsertText puts in any text",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:63 KB-004"
+ },
+ {
+  "id": "KBD-03",
+  "priority": "P0",
+  "title": "InsertText sends only an input event",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:92 KB-006"
+ },
+ {
+  "id": "KBD-04",
+  "priority": "P0",
+  "title": "Keys while a modifier is down",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:140 KB-009"
+ },
+ {
+  "id": "KBD-05",
+  "priority": "P0",
+  "title": "Two modifiers",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:161 KB-010"
+ },
+ {
+  "id": "KBD-06",
+  "priority": "P1",
+  "title": "The codes of typed characters",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:178 KB-011, KB-012"
+ },
+ {
+  "id": "KBD-07",
+  "priority": "P1",
+  "title": "A plus, alone and in a chord",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:219 KB-014, KB-015, KB-016"
+ },
+ {
+  "id": "KBD-08",
+  "priority": "P1",
+  "title": "A chord with two modifiers, and codes with Shift",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:253 KB-017, KB-018"
+ },
+ {
+  "id": "KBD-09",
+  "priority": "P0",
+  "title": "A key that is held repeats",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:277 KB-019"
+ },
+ {
+  "id": "KBD-10",
+  "priority": "P1",
+  "title": "The location of a key",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:307 KB-021, KB-022"
+ },
+ {
+  "id": "KBD-11",
+  "priority": "P1",
+  "title": "The number pad with and without Shift",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:341 KB-023, KB-024"
+ },
+ {
+  "id": "KBD-12",
+  "priority": "P2",
+  "title": "Keys for sound and video",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:388 KB-026"
+ },
+ {
+  "id": "KBD-13",
+  "priority": "P0",
+  "title": "A key stays down for the time of delay",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts, option delay"
+ },
+ {
+  "id": "KBD-15",
+  "priority": "P1",
+  "title": "Characters of two units, also in an iframe",
+  "upstream": "playwright tests/page/page-keyboard.spec.ts:404 KB-028, KB-029"
+ },
+ {
+  "id": "MSE-01",
+  "priority": "P0",
+  "title": "A click at a point",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:30 MO-001"
+ },
+ {
+  "id": "MSE-02",
+  "priority": "P0",
+  "title": "A double click at a point",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:55 MO-002"
+ },
+ {
+  "id": "MSE-03",
+  "priority": "P0",
+  "title": "Down and up make a click",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:81 MO-003"
+ },
+ {
+  "id": "MSE-04",
+  "priority": "P0",
+  "title": "A click with another button",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:109 MO-004"
+ },
+ {
+  "id": "MSE-05",
+  "priority": "P0",
+  "title": "Two buttons at the same time",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:145 MO-005"
+ },
+ {
+  "id": "MSE-06",
+  "priority": "P1",
+  "title": "The type of the pointer",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:179 MO-006"
+ },
+ {
+  "id": "MSE-07",
+  "priority": "P0",
+  "title": "The mouse selects text",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:209 MO-007"
+ },
+ {
+  "id": "MSE-08",
+  "priority": "P1",
+  "title": "Hover on a disabled button, and in a page without window.Node",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:241 MO-009, MO-010"
+ },
+ {
+  "id": "MSE-09",
+  "priority": "P0",
+  "title": "Keys that are down count for a click",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:259 MO-011"
+ },
+ {
+  "id": "MSE-10",
+  "priority": "P0",
+  "title": "Steps on the way of the mouse",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:283 MO-012"
+ },
+ {
+  "id": "MSE-11",
+  "priority": "P1",
+  "title": "A drag with any button",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:319 MO-014"
+ },
+ {
+  "id": "MSE-12",
+  "priority": "P1",
+  "title": "Moves after a context menu",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:332 MO-015"
+ },
+ {
+  "id": "MSE-13",
+  "priority": "P1",
+  "title": "The mouse goes into an iframe and out of it",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:355 MO-016"
+ },
+ {
+  "id": "MSE-14",
+  "priority": "P0",
+  "title": "The button stays down for the time of delay",
+  "upstream": "playwright tests/page/page-click.spec.ts, option delay"
+ },
+ {
+  "id": "MSE-15",
+  "priority": "P0",
+  "title": "Steps on the way to an element",
+  "upstream": "playwright tests/page/page-click.spec.ts, option steps"
+ },
+ {
+  "id": "MSE-16",
+  "priority": "P0",
+  "title": "An element out of view with noscroll",
+  "upstream": "playwright tests/page/page-click-scroll.spec.ts, option scroll"
+ },
+ {
+  "id": "OVL-01",
+  "priority": "P0",
+  "title": "A click closes what comes over the element first",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:22 LH-001"
+ },
+ {
+  "id": "OVL-02",
+  "priority": "P0",
+  "title": "A function that looks for itself",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:65 LH-002"
+ },
+ {
+  "id": "OVL-03",
+  "priority": "P0",
+  "title": "Hover, checks and waits look for overlays too",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:92 LH-003, LH-006, LH-007"
+ },
+ {
+  "id": "OVL-05",
+  "priority": "P0",
+  "title": "Force looks for no overlay",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:110 LH-004"
+ },
+ {
+  "id": "OVL-06",
+  "priority": "P0",
+  "title": "A function that hangs, and one at a time",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:126 LH-005"
+ },
+ {
+  "id": "OVL-07",
+  "priority": "P0",
+  "title": "The iframe of the overlay goes away",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:223 LH-009"
+ },
+ {
+  "id": "OVL-08",
+  "priority": "P0",
+  "title": "A number of calls",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:253 LH-010"
+ },
+ {
+  "id": "OVL-09",
+  "priority": "P0",
+  "title": "The overlay takes time to go away",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:274 LH-011"
+ },
+ {
+  "id": "OVL-10",
+  "priority": "P0",
+  "title": "An overlay that does not go away",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:294 LH-012"
+ },
+ {
+  "id": "OVL-11",
+  "priority": "P1",
+  "title": "StaysVisible calls the function before each try",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:314 LH-013"
+ },
+ {
+  "id": "OVL-12",
+  "priority": "P0",
+  "title": "Stop",
+  "upstream": "playwright tests/page/page-add-locator-handler.spec.ts:337 LH-014"
+ },
+ {
+  "id": "STX-01",
+  "priority": "P0",
+  "title": "The content of a field, and the text of an element",
+  "upstream": "playwright tests/page/elementhandle-select-text.spec.ts:20 EH-102, EH-103, EH-104"
+ },
+ {
+  "id": "STX-02",
+  "priority": "P0",
+  "title": "Wait until the element is visible",
+  "upstream": "playwright tests/page/elementhandle-select-text.spec.ts:44 EH-105, EH-106"
+ },
+ {
+  "id": "STX-03",
+  "priority": "P0",
+  "title": "All elements at once",
+  "upstream": "playwright tests/page/locator-evaluate.spec.ts:35 LO-086, LO-087, LO-088"
+ },
+ {
+  "id": "STX-04",
+  "priority": "P0",
+  "title": "All texts",
+  "upstream": "playwright tests/page/locator-convenience.spec.ts:175 LO-069"
+ },
+ {
+  "id": "SEL-12",
+  "priority": "P0",
+  "title": "Select by index",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:65 SO-007"
+ },
+ {
+  "id": "SEL-13",
+  "priority": "P0",
+  "title": "Several parts of a choice must all fit",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:72 SO-008, SO-009"
+ },
+ {
+  "id": "SEL-14",
+  "priority": "P0",
+  "title": "Several options",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:107 SO-012, SO-013"
+ },
+ {
+  "id": "SEL-15",
+  "priority": "P0",
+  "title": "A text is the value or the label",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:37 SO-003, SO-005"
+ },
+ {
+  "id": "SEL-16",
+  "priority": "P1",
+  "title": "The select leads to another page",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:97 SO-011"
+ },
+ {
+  "id": "SEL-17",
+  "priority": "P0",
+  "title": "Without a choice nothing is selected",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:137 SO-016, SO-019, SO-022, SO-023"
+ },
+ {
+  "id": "SEL-18",
+  "priority": "P1",
+  "title": "A page without window.Event, and events that bubble",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:235 SO-025, SO-014"
+ },
+ {
+  "id": "SEL-19",
+  "priority": "P1",
+  "title": "Wait for an index, and for the second of two options",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:260 SO-027, SO-028"
+ },
+ {
+  "id": "SEL-20",
+  "priority": "P1",
+  "title": "The input event leaves a shadow root",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:296 SO-029"
+ },
+ {
+  "id": "SEL-21",
+  "priority": "P1",
+  "title": "Wait for a group, and for a dialog that closes",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:386 SO-032, SO-034"
+ },
+ {
+  "id": "SEL-22",
+  "priority": "P1",
+  "title": "Two choices for a list that takes one",
+  "upstream": "saltimbanque, against SO-010 and SO-018: Playwright takes the first that fits"
+ },
+ {
+  "id": "SEL-23",
+  "priority": "P1",
+  "title": "SetChecked",
+  "upstream": "playwright tests/page/page-check.spec.ts:110 CH-013"
+ },
+ {
+  "id": "MSE-21",
+  "priority": "P2",
+  "title": "A click between two pixels",
+  "upstream": "playwright tests/page/page-mouse.spec.ts:310 MO-013"
+ },
+ {
+  "id": "SEL-24",
+  "priority": "P2",
+  "title": "Choices of a wrong type, and option handles",
+  "upstream": "playwright tests/page/page-select-option.spec.ts:58 SO-006, SO-020, SO-024"
+ },
+ {
+  "id": "ASR-26",
+  "priority": "P2",
+  "title": "A property that must be undefined",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:193 EX-198"
+ },
+ {
+  "id": "ASR-27",
+  "priority": "P2",
+  "title": "An address and a function or a URLPattern",
+  "upstream": "playwright tests/page/expect-misc.spec.ts:375 EX-217, EX-218, EX-219, EX-220, EX-222"
+ },
+ {
+  "id": "DRG-20",
+  "priority": "P2",
+  "title": "Drags of links and files, not working upstream",
+  "upstream": "playwright tests/page/page-drag.spec.ts DD-006, DD-007"
+ }
+]

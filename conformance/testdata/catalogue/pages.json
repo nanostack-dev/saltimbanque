@@ -1,0 +1,110 @@
+[
+ {
+  "id": "PDF-01",
+  "priority": "P0",
+  "title": "A PDF has the pages of the document, on the paper Letter",
+  "upstream": "playwright tests/library/pdf.spec.ts PD-001"
+ },
+ {
+  "id": "PDF-02",
+  "priority": "P0",
+  "title": "The outline and the tags make the file larger",
+  "upstream": "playwright tests/library/pdf.spec.ts PD-002"
+ },
+ {
+  "id": "PDF-03",
+  "priority": "P0",
+  "title": "Format, size, direction and range of the pages",
+  "upstream": "playwright-core types: Page.pdf"
+ },
+ {
+  "id": "PDF-04",
+  "priority": "P1",
+  "title": "The size that the document asks for",
+  "upstream": "playwright-core types: Page.pdf"
+ },
+ {
+  "id": "PDF-05",
+  "priority": "P1",
+  "title": "Templates of the header and the footer",
+  "upstream": "playwright-core types: Page.pdf"
+ },
+ {
+  "id": "PDF-06",
+  "priority": "P1",
+  "title": "A paper or a length that does not exist",
+  "upstream": "playwright-core lib/server/chromium/crPdf.ts"
+ },
+ {
+  "id": "CLO-01",
+  "priority": "P0",
+  "title": "Close does not ask a page that wants to stay",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-002, BU-004"
+ },
+ {
+  "id": "CLO-02",
+  "priority": "P0",
+  "title": "Close that asks: the page closes when the dialog is accepted",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-005"
+ },
+ {
+  "id": "CLO-03",
+  "priority": "P0",
+  "title": "The page works on after its dialog is dismissed",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-006, BU-009, BU-010"
+ },
+ {
+  "id": "CLO-04",
+  "priority": "P0",
+  "title": "The page closes at the second time",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-011"
+ },
+ {
+  "id": "CLO-05",
+  "priority": "P1",
+  "title": "A page that has no wish closes at once",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-005"
+ },
+ {
+  "id": "CLO-06",
+  "priority": "P1",
+  "title": "A click that is dismissed does not stop the next one",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-008"
+ },
+ {
+  "id": "CLO-07",
+  "priority": "P1",
+  "title": "Requests of a page that stays are answered",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-012"
+ },
+ {
+  "id": "CLO-08",
+  "priority": "P1",
+  "title": "A page that wants to stay can be left with goto",
+  "upstream": "playwright tests/library/beforeunload.spec.ts BU-003"
+ },
+ {
+  "id": "FRO-01",
+  "priority": "P1",
+  "title": "Pages in front and behind are visible",
+  "upstream": "playwright tests/library/headful.spec.ts HE-012"
+ },
+ {
+  "id": "SLO-01",
+  "priority": "P1",
+  "title": "Each action of a person waits",
+  "upstream": "playwright tests/library/slowmo.spec.ts SL-001 to SL-014"
+ },
+ {
+  "id": "SLO-02",
+  "priority": "P1",
+  "title": "An action in an iframe waits too",
+  "upstream": "playwright tests/library/slowmo.spec.ts SL-015 to SL-027"
+ },
+ {
+  "id": "SLO-30",
+  "priority": "P2",
+  "title": "SlowMo waits after the actions of an ElementHandle",
+  "upstream": "playwright tests/library/slowmo.spec.ts SL-028 to SL-039"
+ }
+]

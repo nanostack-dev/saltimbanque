@@ -23,7 +23,7 @@ Agreed before the first implementation, 2026-12-24. This is a snapshot: the code
 3. API that a Playwright user can read at once, in idiomatic Go.
 4. A YAML step list with the same behaviour, checked before a browser starts.
 
-Not goals for v0.1: Firefox and WebKit, tracing, video, network mocks, a test runner.
+Not goals for v0.1: Firefox and WebKit, a test runner.
 
 ## Decisions
 
@@ -38,4 +38,4 @@ Not goals for v0.1: Firefox and WebKit, tracing, video, network mocks, a test ru
 | Out-of-process iframes | Map points through the iframe's content quad | Playwright misses borders, padding and transforms |
 | Strictness | Playwright's count, but an ambiguity must last 300 ms | Two views overlap during a route change |
 | Network policy | A loopback proxy that dials through the caller's function | Request interception misses WebSockets and redirects |
-| Evidence | Nothing recorded while steps pass | Tracing doubled the time of 200 actions |
+| Evidence | Nothing recorded unless asked for | Tracing doubled the time of 200 actions |

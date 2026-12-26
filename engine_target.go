@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"time"
 
@@ -19,7 +18,7 @@ const maxPages = 50
 // onPageOpened runs with browserState.mu held, as all functions here that begin with "on".
 func (b *Browser) onPageOpened(id driver.PageID, e driver.PageOpened) {
 	c, opener := b.contexts[e.Context], b.pages[e.Opener]
-	if c == nil || e.Opener != "" && len(c.pages) >= maxPages {
+	if c == nil || e.Opener != "" && len(c.pages) >= maxPages && !c.shared {
 		e.Page.Discard()
 		if opener != nil {
 			opener.popupWaiters = deliver(opener.popupWaiters, nil, errTooManyPages)
@@ -41,10 +40,19 @@ func (b *Browser) onPageOpened(id driver.PageID, e driver.PageOpened) {
 		dialogs:     map[driver.DialogID]*Dialog{},
 		capture:     newTurn(),
 		gesture:     newTurn(),
+		highlights:  highlights{turn: newTurn()},
+		scene:       scene{turn: newTurn()},
+		cast:        cast{turn: newTurn()},
+		counting:    counting{turn: newTurn()},
 		input:       inputState{turn: newTurn()},
 	}}
 	p.main = p.newFrame(e.Frame, nil, true)
-	p.held = !p.hidden && (c.on.page.heard() || opener != nil && opener.on.page.heard())
+	p.own = emulation{size: c.settings.Size, screen: c.settings.Screen, media: c.settings.Media}
+	if e.Asked != (driver.Size{}) && p.own.size != (driver.Size{}) {
+		p.own.size, p.own.screen = e.Asked, e.Asked
+	}
+	p.driver.Apply(p.settings(), nil)
+	p.held = !p.hidden && (c.arriving || c.on.page.heard() || opener != nil && opener.on.page.heard())
 	p.callbacks.tell, p.callbacks.held = p.tellMissed, p.held
 	if !p.held {
 		close(p.introduced)
@@ -53,6 +61,15 @@ func (b *Browser) onPageOpened(id driver.PageID, e driver.PageOpened) {
 	c.pages = append(c.pages, p)
 	c.speaking++
 	p.watch()
+	if c.cfg.video != nil && !p.hidden {
+		p.video = p.startVideo(*c.cfg.video)
+		if style := c.cfg.video.actions; style != nil {
+			p.markActions(style)
+		}
+	}
+	if r := c.traced.Load(); r != nil {
+		r.startFilm(p)
+	}
 }
 
 // onPageGone ends a page whose tab no longer exists.
@@ -60,11 +77,15 @@ func (b *Browser) onPageGone(p *Page, err error) {
 	delete(b.pages, p.id)
 	p.context.pages = slices.DeleteFunc(p.context.pages, func(o *Page) bool { return o == p })
 	p.end(err)
+	p.traceEnd()
 	p.main.remove()
 	close(p.detached)
 	p.notify()
 	b.forgetRequests(func(r *Request) bool { return r.page == p })
 	c := p.context
+	if p.asked && c.ownedByPage && p.opener == nil {
+		go c.Close() // as Close does when it does not ask
+	}
 	must(p, &p.on.closed, &c.on.closed, p)
 	p.callbacks.mustRun(func() {
 		close(p.closeHeard)
@@ -102,7 +123,7 @@ func (b *Browser) onGone() {
 // explain adds why the process has ended. The status takes a moment longer than the end of
 // the connection, and nobody waits for it.
 func (b *Browser) explain(lost []*Page) {
-	reason := fmt.Errorf("%w: %s", errBrowserGone, b.proc.lastWords())
+	reason := fmt.Errorf("%w: %s", errBrowserGone, b.host.lastWords())
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.gone = reason
@@ -112,9 +133,9 @@ func (b *Browser) explain(lost []*Page) {
 }
 
 // openPage creates a page in the context and waits until it is ready.
-func (c *BrowserContext) openPage(ctx context.Context, hidden bool) (*Page, error) {
+func (c *BrowserContext) openPage(ctx context.Context, cfg driver.NewPage) (*Page, error) {
 	b := c.browser
-	id, err := c.driver.NewPage(ctx, hidden)
+	id, err := c.driver.NewPage(ctx, cfg)
 	if err != nil {
 		return nil, c.closedOr(b.rootError(err))
 	}
@@ -137,6 +158,10 @@ func (c *BrowserContext) end() {
 		c.closed = true
 		close(c.goneCh)
 		c.browser.forgetRequests(func(r *Request) bool { return r.context == c })
+		for _, w := range c.workers {
+			w.end(errContextClosed)
+		}
+		c.workers = nil
 	}
 	c.finish()
 }
@@ -176,14 +201,8 @@ func (p *Page) waitReady(ctx context.Context) error {
 // closeLimit bounds how long a close waits for the browser.
 const closeLimit = 5 * time.Second
 
-func (p *Page) close() error {
-	p.browser.mu.Lock()
-	p.closing = true
-	p.browser.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), closeLimit)
-	defer cancel()
-	return p.driver.Close(ctx)
-}
+// copyLimit bounds how long it waits for contents before, see harRecording.
+const copyLimit = 3 * time.Second
 
 // rootError translates the failure of a command for the browser itself.
 func (b *Browser) rootError(err error) error {
@@ -197,32 +216,83 @@ func (b *Browser) rootError(err error) error {
 }
 
 func (b *Browser) createContext(ctx context.Context, cfg contextConfig, ownedByPage bool) (*BrowserContext, error) {
-	inBrowser, err := b.driver.NewContext(ctx, cfg.settings())
+	next, err := newLogins(cfg.credentials)
 	if err != nil {
+		return nil, err
+	}
+	policy, err := b.policyFor(&cfg)
+	if err != nil {
+		return nil, err
+	}
+	settings := policy.settings(cfg.page)
+	if policy != b.policy {
+		settings.Proxy = policy.address()
+	}
+	inBrowser, err := b.driver.NewContext(ctx, settings)
+	if err != nil {
+		if policy != b.policy {
+			err = errors.Join(err, policy.close())
+		}
 		return nil, b.rootError(err)
 	}
-	c := &BrowserContext{contextState{browser: b, driver: inBrowser, cfg: cfg, ownedByPage: ownedByPage, origins: map[string]struct{}{}, heard: make(chan struct{}), goneCh: make(chan struct{})}}
+	c := b.addContext(inBrowser, cfg, policy, next)
+	c.ownedByPage = ownedByPage
+	return c, c.prepare(ctx)
+}
+
+func (b *Browser) addContext(inBrowser driver.Context, cfg contextConfig, policy *networkPolicy, next *logins) *BrowserContext {
+	c := &BrowserContext{contextState{browser: b, driver: inBrowser, cfg: cfg, policy: policy, settings: policy.settings(cfg.page), clock: clockState{turn: newTurn()}, passkeys: passkeyState{turn: newTurn()}, origins: map[string]struct{}{}, heard: make(chan struct{}), goneCh: make(chan struct{}), secretKnown: make(chan struct{})}}
 	c.callbacks.tell = c.tellMissed
-	c.tracing.context = c
+	c.tracing.context, c.api.context = c, c
 	b.mu.Lock()
 	b.made++
 	c.number = b.made
 	b.contexts[inBrowser.ID()] = c
+	if c.useLogins(next); next != nil {
+		c.watch()
+	}
 	b.mu.Unlock()
 	b.clean.watch(&c.secrets)
-	c.downloadDir, err = os.MkdirTemp(b.proc.downloads, "context-")
-	if cfg.acceptDownloads {
+	if b.slowMo > 0 {
+		c.slowDown(b.slowMo)
+	}
+	if cfg.video != nil && cfg.video.actions != nil {
+		c.watchMarks()
+	}
+	for _, secret := range policy.second().Secrets() { // which no page gets to know
+		c.secrets.Add(secret)
+	}
+	return c
+}
+
+// prepare gives a new context what it has beside the settings of its pages. It closes the
+// context if that fails.
+func (c *BrowserContext) prepare(ctx context.Context) (err error) {
+	b, cfg := c.browser, &c.cfg
+	files, far := b.reach()
+	if far == nil {
+		c.downloadDir, err = files.MakeDir(ctx, "context-")
+	} else if cfg.acceptDownloads {
+		err = far
+	}
+	if err == nil && cfg.acceptDownloads {
 		b.mu.Lock()
 		c.allowDownloads(+1)
 		b.mu.Unlock()
 	}
+	if err == nil && cfg.blockServiceWorkers {
+		_, err = install(ctx, c, driver.InitScript{Source: blockServiceWorkersJS}, nil)
+	}
+	if err == nil && len(cfg.permissions) > 0 {
+		err = c.grant(ctx, cfg.permissions, nil)
+	}
 	if err == nil && cfg.storageState != nil {
-		err = c.restore(ctx, cfg.storageState)
+		err = c.restore(ctx, cfg.storageState, false)
 	}
 	if err != nil {
-		return nil, errors.Join(b.rootError(err), c.Close())
+		return errors.Join(b.rootError(err), c.Close())
 	}
-	return c, nil
+	return nil
 }
 
 func (c *BrowserContext) close() error {
@@ -239,9 +309,19 @@ func (c *BrowserContext) close() error {
 	}
 	b.mu.Unlock()
 
+	ending, enough := context.WithTimeout(context.Background(), copyLimit)
+	c.endHARs(ending)
+	enough()
+	endVideos(c.allVideos()...)
+	traced := c.tracing.close()
 	ctx, cancel := context.WithTimeout(context.Background(), closeLimit)
 	defer cancel()
-	err := c.driver.Close(ctx)
+	var err error
+	if c.persistent {
+		err = b.Close()
+	} else {
+		err = c.driver.Close(ctx)
+	}
 	for _, p := range pages {
 		select {
 		case <-p.detached:
@@ -249,11 +329,33 @@ func (c *BrowserContext) close() error {
 			err = errors.Join(err, ctx.Err())
 		}
 	}
+	b.performance.forget(c) // while it is still in the list
 	b.mu.Lock()
 	b.failDownloads(c) // one can have started since
 	delete(b.contexts, c.driver.ID())
 	c.end()
 	b.mu.Unlock()
+	endVideos(c.allVideos()...) // a popup can have come since
+	c.api.close()
+	_, saved := c.saveHARs(context.Background()) // nothing is on its way any more
+	err = errors.Join(err, saved)
+	if c.policy != b.policy {
+		err = errors.Join(err, c.policy.close())
+	}
 	b.clean.forget(&c.secrets)
-	return errors.Join(err, c.tracing.drop(nil), removeAll(c.downloadDir))
+	return errors.Join(err, traced, c.tracing.drop(nil), c.removeFiles())
+}
+
+// removeFiles removes what the browser has got and has written.
+func (c *BrowserContext) removeFiles() error {
+	files, err := c.browser.reach()
+	if err != nil {
+		return nil //nolint:nilerr // there are none
+	}
+	for _, dir := range append(c.lent, c.downloadDir) {
+		if dir != "" { // or it could not be made
+			err = errors.Join(err, files.Remove(dir))
+		}
+	}
+	return err
 }

@@ -45,7 +45,7 @@ func (s *store) pictures(list []steps.Picture) ([]savedPicture, error) {
 		one := savedPicture{Step: p.Step, Name: p.Name, MediaType: p.MediaType}
 		if s.dir != "" {
 			one.Path = s.path(p.Step, p.Name, "."+strings.TrimPrefix(p.MediaType, "image/"))
-			errs = append(errs, os.WriteFile(one.Path, p.Bytes, 0o644))
+			errs = append(errs, writePrivate(one.Path, p.Bytes))
 		}
 		saved = append(saved, one)
 	}
@@ -58,12 +58,35 @@ func (s *store) download(d steps.Download, content io.Reader) error {
 		return nil
 	}
 	path := s.path(d.Step, d.Name, "-"+d.File)
-	f, err := os.Create(path)
+	f, err := openPrivate(path)
 	if err != nil {
 		return err
 	}
 	s.saved = append(s.saved, path)
 	_, err = io.Copy(f, content)
+	return errors.Join(err, f.Close())
+}
+
+// openPrivate makes a file that only the current user can read: what a run saves has what a
+// signed-in person sees, and a trace has cookies and tokens. A file that is there already gets the
+// same mode.
+func openPrivate(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if info, err := f.Stat(); err == nil && info.Mode().IsRegular() { // not /dev/stdout
+		_ = f.Chmod(0o600) // it belongs to somebody else, who let us write
+	}
+	return f, nil
+}
+
+func writePrivate(path string, content []byte) error {
+	f, err := openPrivate(path)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(content)
 	return errors.Join(err, f.Close())
 }
 
@@ -81,6 +104,33 @@ func (s *store) downloads(list []steps.Download) ([]savedDownload, error) {
 		out = append(out, one)
 	}
 	return out, errors.Join(errs...)
+}
+
+// recorded is a file that a run writes at its end, for an option such as --trace. It does not
+// exist before something is written, so a run that never starts leaves none.
+type recorded struct {
+	path string
+	file *os.File
+}
+
+func (r *recorded) Write(data []byte) (n int, err error) {
+	if r.file == nil {
+		if err := os.MkdirAll(filepath.Dir(r.path), 0o755); err != nil {
+			return 0, err
+		}
+		if r.file, err = openPrivate(r.path); err != nil {
+			return 0, err
+		}
+	}
+	return r.file.Write(data)
+}
+
+// close returns the path, or "" when nothing was written.
+func (r *recorded) close() (path string, err error) {
+	if r.file == nil {
+		return "", nil
+	}
+	return r.path, r.file.Close()
 }
 
 // path builds a file name that starts with the step number. A page chooses the

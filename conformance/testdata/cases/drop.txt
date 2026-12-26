@@ -1,0 +1,118 @@
+=== DRP-01 P0 Files
+# playwright tests/page/page-drop.spec.ts:57 DD-021, DD-022 (Apache-2.0)
+content <<
+  <style>#zone { width: 300px; height: 200px; border: 2px dashed #888; }</style>
+  <div id=zone></div>
+  <script>
+    window.dropped = null;
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', async e => {
+      e.preventDefault();
+      const files = [], data = {};
+      for (const type of e.dataTransfer.types) {
+        if (type !== 'Files')
+          data[type] = e.dataTransfer.getData(type);
+      }
+      const at = [e.clientX, e.clientY];
+      for (const file of e.dataTransfer.files)
+        files.push([file.name, file.type, await file.text()]);
+      window.dropped = { files, data, at };
+    });
+  </script>
+>>
+drop #zone file=note.txt:text/plain:hello
+soon {"files":[["note.txt","text/plain","hello"]],"data":{},"at":[160,110]} dropped
+drop #zone file=a.txt:text/plain:AAA file=b.txt:text/plain:BB at=10,20
+soon {"files":[["a.txt","text/plain","AAA"],["b.txt","text/plain","BB"]],"data":{},"at":[20,30]} dropped
+
+=== DRP-02 P0 A file of this machine
+# playwright tests/page/page-drop.spec.ts:80 DD-023 (Apache-2.0)
+content <<
+  <style>#zone { width: 300px; height: 200px; border: 2px dashed #888; }</style>
+  <div id=zone></div>
+  <script>
+    window.dropped = null;
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', async e => {
+      e.preventDefault();
+      const files = [], data = {};
+      for (const type of e.dataTransfer.types) {
+        if (type !== 'Files')
+          data[type] = e.dataTransfer.getData(type);
+      }
+      const at = [e.clientX, e.clientY];
+      for (const file of e.dataTransfer.files)
+        files.push([file.name, file.type, await file.text()]);
+      window.dropped = { files, data, at };
+    });
+  </script>
+>>
+drop #zone path=file-to-upload.txt
+soon [["file-to-upload.txt","text/plain","contents of the file"]] dropped && dropped.files
+
+=== DRP-03 P0 Texts, and a text with a file
+# playwright tests/page/page-drop.spec.ts:92 DD-024, DD-025 (Apache-2.0)
+content <<
+  <style>#zone { width: 300px; height: 200px; border: 2px dashed #888; }</style>
+  <div id=zone></div>
+  <script>
+    window.dropped = null;
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', async e => {
+      e.preventDefault();
+      const files = [], data = {};
+      for (const type of e.dataTransfer.types) {
+        if (type !== 'Files')
+          data[type] = e.dataTransfer.getData(type);
+      }
+      const at = [e.clientX, e.clientY];
+      for (const file of e.dataTransfer.files)
+        files.push([file.name, file.type, await file.text()]);
+      window.dropped = { files, data, at };
+    });
+  </script>
+>>
+drop #zone text="text/plain:hello world" text=text/uri-list:https://example.com
+soon [[], {"text/plain":"hello world","text/uri-list":"https://example.com"}] dropped && [dropped.files, dropped.data]
+eval dropped = null
+drop #zone file=mix.txt:text/plain:mix text=text/plain:label
+soon [[["mix.txt","text/plain","mix"]], {"text/plain":"label"}] dropped && [dropped.files, dropped.data]
+
+=== DRP-04 P0 An element that does not take the drop
+# playwright tests/page/page-drop.spec.ts:120 DD-026, DD-027 (Apache-2.0)
+content <div id=zone style="width: 200px; height: 100px"></div>
+eval () => { window.events = []; for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) zone.addEventListener(type, e => events.push(type)); }
+fails notapplied drop #zone text=text/plain:nope
+want ["dragenter", "dragover", "dragleave"] events
+fails invalid drop #zone
+
+=== DRP-05 P0 A drop in an iframe, after a scroll, and one that something covers
+# saltimbanque, no upstream test
+content <div style="height: 2000px"></div><iframe name=inner style="width: 400px; height: 300px"></iframe>
+in inner content <<
+  <style>#zone { width: 300px; height: 200px; border: 2px dashed #888; }</style>
+  <div id=zone></div>
+  <script>
+    window.dropped = null;
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', async e => {
+      e.preventDefault();
+      const files = [], data = {};
+      for (const type of e.dataTransfer.types) {
+        if (type !== 'Files')
+          data[type] = e.dataTransfer.getData(type);
+      }
+      const at = [e.clientX, e.clientY];
+      for (const file of e.dataTransfer.files)
+        files.push([file.name, file.type, await file.text()]);
+      window.dropped = { files, data, at };
+    });
+  </script>
+>>
+in inner drop #zone text=text/plain:deep at=5,6
+in inner soon true !!dropped
+# Playwright gives the page the position in the main frame.
+saltimbanque in inner want [15, 16] dropped.at
+in inner eval () => { dropped = null; document.body.insertAdjacentHTML('beforeend', '<div id=cover style="position: fixed; inset: 0"></div>'); }
+fails covered,timeout in inner drop #zone text=text/plain:deep timeout=700ms
+in inner want null dropped

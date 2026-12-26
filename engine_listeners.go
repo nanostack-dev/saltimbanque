@@ -29,6 +29,7 @@ type topics struct {
 	domReady topic[func(*Page)]
 	loaded   topic[func(*Page)]
 	console  topic[func(ConsoleMessage)]
+	worker   topic[func(*Worker)] // of a page only
 
 	frameAttached, frameNavigated, frameDetached topic[func(*Frame)]
 
@@ -36,6 +37,7 @@ type topics struct {
 	dialog       topic[func(*Dialog) error]
 	dialogClosed topic[func(*Dialog)]
 	download     topic[func(*Download)]
+	chooser      topic[func(*FileChooser)] // of a page only
 	traffic
 }
 
@@ -60,7 +62,6 @@ func listen[F any](t *topic[F], fn F, of listened, over <-chan struct{}) *Listen
 type listened interface {
 	owner() *Browser
 	watch() // tells the driver what is wanted; browserState.mu is held
-	config() *contextConfig
 	around(ctx context.Context, op, target string, run func(context.Context) error) error
 	failNext(err error) error
 }
@@ -70,10 +71,13 @@ const (
 	messageCalls  = "messages"
 	errorCalls    = "errors"
 	downloadCalls = "downloads"
+	chooserCalls  = "file choosers"
 	loadCalls     = "load events"
 	dialogCalls   = "dialogs"
 	frameCalls    = "events of frames"
 	requestCalls  = "events of requests"
+	socketCalls   = "events of WebSockets"
+	protocolCalls = "events of the protocol"
 )
 
 // publish calls the functions of a page soon, and then those of its context. size is that
@@ -146,8 +150,9 @@ type callback struct {
 	bytes int
 }
 
-// add queues a call that holds texts of this many bytes.
-func (q *callbackQueue) add(kind string, bytes int, find func() func()) {
+// add queues a call that holds texts of this many bytes. It reports false for one that is
+// dropped.
+func (q *callbackQueue) add(kind string, bytes int, find func() func()) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.missed != nil || len(q.pending) >= maxCallbacks || bytes == tooManyBytes || len(q.pending) > 0 && q.bytes+bytes > maxCallbackBytes {
@@ -156,9 +161,10 @@ func (q *callbackQueue) add(kind string, bytes int, find func() func()) {
 		}
 		q.missed[kind]++
 		q.start()
-		return
+		return false
 	}
 	q.put(callback{find: find, bytes: bytes})
+	return true
 }
 
 // must queues a call that is not dropped, whatever waits.
@@ -170,6 +176,13 @@ func (q *callbackQueue) must(find func() func()) {
 
 // mustRun is must for a call that has no functions to look up.
 func (q *callbackQueue) mustRun(run func()) { q.must(func() func() { return run }) }
+
+// flush waits for the calls that are in the queue now. None of them may call it.
+func (q *callbackQueue) flush() {
+	over := make(chan struct{})
+	q.mustRun(func() { close(over) })
+	<-over
+}
 
 func (q *callbackQueue) put(c callback) {
 	if !q.held {

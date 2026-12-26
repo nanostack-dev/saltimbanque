@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
+	"github.com/nanostack-dev/saltimbanque/internal/redact"
 )
 
 type goldenLocator struct{ Expression, Selector string }
@@ -256,7 +257,7 @@ func TestDescribeMatches(t *testing.T) {
 	got := describeMatches([]injected.Match{
 		{Selector: `internal:role=link[name="Sign in"i]`, Note: "its role is link"},
 		{Selector: `#a >> nth=0`},
-	})
+	}, &redact.Set{})
 	want := []string{`getByRole("link", Name("Sign in")) (its role is link)`, `locator("#a").first()`}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q", got)

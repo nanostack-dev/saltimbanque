@@ -1,0 +1,12 @@
+{
+  "not_ported": {
+    "WSK-90": "Playwright marks the test as broken: the browser keeps open connections.",
+    "WSK-91": "ConnectToServer returns the side of the server each time, so nobody has to carry it around: TestConnectToServerTwice."
+  },
+  "partial": {},
+  "differences": {
+    "WSK-07": "After a navigation Playwright does not say that a connection has ended, because its process says nothing any more.",
+    "WSK-37": "HandleClose gets 1001, the code that a server sees when a page goes away. Playwright gives none.",
+    "WSK-43": "The WebSocket of a route says what it is, and gives the errors of the real one."
+  }
+}

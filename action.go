@@ -22,6 +22,10 @@ type action struct {
 	parent     *action // the one whose function has made this call, as in Page.Popup
 	start, end time.Time
 	err        error // what the program gets
+
+	spot  *spot // where the last try has looked for the element
+	aimed bool  // observer.aimed has told of it
+	shown int64 // the element that watchMarks has shown last, or 1
 }
 
 // observer watches the actions of a context. Each function can be nil. The action waits for
@@ -30,9 +34,20 @@ type observer struct {
 	before func(ctx context.Context, a *action)
 	after  func(ctx context.Context, a *action)
 
-	// aimed comes when an element can be hit now: the mouse is about to go to this point of
-	// the main viewport. An action that has to try again aims again.
-	aimed func(ctx context.Context, a *action, at point)
+	// aimed comes when an element can be hit now: the mouse or a finger is about to go to this
+	// point of the main viewport. An action that has to try again aims again.
+	aimed func(ctx context.Context, a *action, t *aimed, at point)
+
+	// input comes before the input of a Keyboard, a Mouse or a Touchscreen. The first one has no
+	// point.
+	input func(ctx context.Context, a *action, at *point)
+
+	// typing comes before each try to change an element without the mouse, as Locator.Fill does.
+	// An error ends the try.
+	typing func(ctx context.Context, a *action, s *spot) error
+
+	// log gets what the action waits for.
+	log func(a *action, text string)
 }
 
 // observe adds an observer. It sees the actions that start from now on.
@@ -60,6 +75,12 @@ func (c *BrowserContext) watching() []*observer {
 
 type actionKey struct{}
 
+// actionOf returns the action that ctx belongs to, or nil when nobody watches.
+func actionOf(ctx context.Context) *action {
+	a, _ := ctx.Value(actionKey{}).(*action)
+	return a
+}
+
 // perform runs one action and tells those who watch. Without them it costs two looks.
 func (c *BrowserContext) perform(ctx context.Context, a action, run func(context.Context) error) error {
 	if a.locator != nil {
@@ -79,7 +100,7 @@ func (c *BrowserContext) perform(ctx context.Context, a action, run func(context
 		a.target = a.locator.String()
 	}
 	a.context, a.number = c, c.actions.Add(1)
-	a.parent, _ = ctx.Value(actionKey{}).(*action)
+	a.parent = actionOf(ctx)
 	inner := context.WithValue(ctx, actionKey{}, &a)
 	a.start = time.Now()
 	for _, o := range list {
@@ -110,14 +131,57 @@ func (c *BrowserContext) awaitWatch(ctx context.Context, told <-chan struct{}) {
 }
 
 // tellAim passes on where the mouse goes. ctx is that of the action.
-func (p *Page) tellAim(ctx context.Context, at point) {
-	a, _ := ctx.Value(actionKey{}).(*action)
+func (p *Page) tellAim(ctx context.Context, t *aimed, at point) {
+	a := actionOf(ctx)
+	if a == nil {
+		return
+	}
+	a.aimed = true
+	for _, o := range p.context.watching() {
+		if o.aimed != nil {
+			o.aimed(ctx, a, t, at)
+		}
+	}
+}
+
+// tellInput passes on that input comes. ctx is that of the action.
+func (p *Page) tellInput(ctx context.Context, at *point) {
+	a := actionOf(ctx)
 	if a == nil {
 		return
 	}
 	for _, o := range p.context.watching() {
-		if o.aimed != nil {
-			o.aimed(ctx, a, at)
+		if o.input != nil {
+			o.input(ctx, a, at)
+		}
+	}
+}
+
+// tellTyping passes on where an action looks for its element.
+func (a *action) tellTyping(ctx context.Context, s *spot) error {
+	for _, o := range a.context.watching() {
+		if o.typing != nil {
+			if err := o.typing(ctx, a, s); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// tellLog passes on what the action of ctx waits for. text is not called when nobody listens.
+func (c *BrowserContext) tellLog(ctx context.Context, text func() string) {
+	list := c.watching()
+	if len(list) == 0 {
+		return
+	}
+	a := actionOf(ctx)
+	if a == nil {
+		return
+	}
+	for _, o := range list {
+		if o.log != nil {
+			o.log(a, text())
 		}
 	}
 }

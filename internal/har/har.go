@@ -6,13 +6,14 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
 
 // Entry is one request with its answer.
 type Entry struct {
-	PageRef         string   `json:"pageref,omitempty"`
+	PageRef         string   `json:"pageref,omitempty" clean:"-"`
 	Started         string   `json:"startedDateTime"` // see Time
 	Time            float64  `json:"time"`
 	Request         Request  `json:"request"`
@@ -23,7 +24,30 @@ type Entry struct {
 	ServerPort      int      `json:"_serverPort,omitempty"`
 	Security        *TLS     `json:"_securityDetails,omitempty"`
 	ResourceType    string   `json:"_resourceType,omitempty"`
-	MonotonicTime   float64  `json:"_monotonicTime,omitempty"` // of a trace
+	APIRequest      bool     `json:"_apiRequest,omitempty"` // no page has sent it
+
+	// Of a trace.
+	MonotonicTime float64 `json:"_monotonicTime,omitempty"`
+	FrameRef      string  `json:"_frameref,omitempty" clean:"-"`
+	ClientRef     string  `json:"_apiRequestRef,omitempty" clean:"-"`    // in place of APIRequest
+	WorkerRef     string  `json:"_serviceWorkerRef,omitempty" clean:"-"` // that has sent it, and no page
+
+	Messages []Message `json:"_webSocketMessages,omitempty"` // or they are in the file of the content
+}
+
+// The kinds of messages.
+const (
+	TextMessage   = 1
+	BinaryMessage = 2
+)
+
+// Message is one of a WebSocket.
+type Message struct {
+	Type    string  `json:"type"`              // send or receive
+	Time    float64 `json:"time"`              // milliseconds since 1970, or -1
+	Opcode  int     `json:"opcode"`            // TextMessage or BinaryMessage
+	Data    string  `json:"data"`              // base64 for bytes
+	Comment string  `json:"comment,omitempty"` // why there is none
 }
 
 // Request is what the page has sent.
@@ -77,12 +101,23 @@ type PostData struct {
 	MimeType string `json:"mimeType"`
 	Params   []Pair `json:"params"`
 	Text     string `json:"text"`
+	Stored
 }
 
 // Content is the body of an answer.
 type Content struct {
-	Size     int64  `json:"size"`
-	MimeType string `json:"mimeType"`
+	Size        int64   `json:"size"`
+	Compression *int64  `json:"compression,omitempty"` // bytes that it has saved
+	MimeType    string  `json:"mimeType"`
+	Text        *string `json:"text,omitempty"`
+	Stored
+}
+
+// Stored says where the bytes of a body are, when they are no plain text.
+type Stored struct {
+	Encoding string `json:"encoding,omitempty"`        // of the text: base64
+	File     string `json:"_file,omitempty" clean:"-"` // beside the recording, in place of the text
+	Comment  string `json:"comment,omitempty"`         // why there is none
 }
 
 // Timings are the parts of the time.
@@ -163,30 +198,53 @@ func plain(text string) string {
 // Sent returns the cookies of a request.
 func Sent(h http.Header) []Cookie {
 	list := []Cookie{}
-	for _, c := range (&http.Request{Header: h}).Cookies() {
-		list = append(list, Cookie{Name: c.Name, Value: c.Value})
+	for _, line := range h["Cookie"] {
+		for part := range strings.SplitSeq(line, ";") {
+			list = append(list, cookie(part))
+		}
 	}
 	return list
+}
+
+// cookie reads name=value as browsers do: a text without "=" is the value of a cookie without
+// a name, and quotes belong to the value. Package http drops all three.
+func cookie(part string) Cookie {
+	name, value, named := strings.Cut(strings.TrimSpace(part), "=")
+	if !named {
+		return Cookie{Value: name}
+	}
+	return Cookie{Name: strings.TrimSpace(name), Value: strings.TrimSpace(value)}
 }
 
 // Set returns the cookies that an answer sets. now is the time of the answer.
 func Set(h http.Header, now time.Time) []Cookie {
 	list := []Cookie{}
-	for _, c := range (&http.Response{Header: h}).Cookies() {
-		out := Cookie{Name: c.Name, Value: c.Value, Path: c.Path, Domain: c.Domain, HTTPOnly: c.HttpOnly, Secure: c.Secure}
-		switch {
-		case c.MaxAge != 0:
-			out.Expires = Time(now.Add(time.Duration(c.MaxAge) * time.Second))
-		case !c.Expires.IsZero():
-			out.Expires = Time(c.Expires)
-		}
-		switch c.SameSite {
-		case http.SameSiteLaxMode:
-			out.SameSite = "Lax"
-		case http.SameSiteStrictMode:
-			out.SameSite = "Strict"
-		case http.SameSiteNoneMode:
-			out.SameSite = "None"
+	for _, line := range h["Set-Cookie"] {
+		first, rest, _ := strings.Cut(line, ";")
+		out := cookie(first)
+		lifetime := false
+		for part := range strings.SplitSeq(rest, ";") {
+			name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
+			switch strings.ToLower(name) {
+			case "path":
+				out.Path = value
+			case "domain":
+				out.Domain = value
+			case "httponly":
+				out.HTTPOnly = true
+			case "secure":
+				out.Secure = true
+			case "samesite":
+				out.SameSite = value
+			case "max-age": // it counts more than Expires
+				if seconds, err := strconv.Atoi(value); err == nil {
+					out.Expires, lifetime = Time(now.Add(time.Duration(seconds)*time.Second)), true
+				}
+			case "expires":
+				if at, err := http.ParseTime(value); err == nil && !lifetime {
+					out.Expires = Time(at)
+				}
+			}
 		}
 		list = append(list, out)
 	}

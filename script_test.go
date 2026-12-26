@@ -175,7 +175,7 @@ func TestExposedFunctionUsesThePage(t *testing.T) {
 	})
 	openAt(t, p, s.Prefix+"/empty.html")
 	equal(t, "address", script[string](t, p, "address()"), "/empty.html")
-	script[any](t, p, "void leave()")
+	script[any](t, p, "void setTimeout(leave)") // or the answer of this script can be lost with its document
 	if err := <-ended; err != nil {
 		t.Errorf("a navigation ended the function that made it: %v", err)
 	}

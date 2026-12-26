@@ -114,7 +114,7 @@ func TestWatchedAim(t *testing.T) {
 	content(t, p, `<body style="margin: 0"><iframe style="border: 0; position: absolute; left: 100px; top: 50px"
 		srcdoc="<button style='position: absolute; left: 10px; top: 20px; width: 40px; height: 30px; padding: 0'>x</button>"></iframe>`)
 	var got []string
-	defer p.Context().observe(&observer{aimed: func(ctx context.Context, a *action, at point) {
+	defer p.Context().observe(&observer{aimed: func(ctx context.Context, a *action, _ *aimed, at point) {
 		got = append(got, fmt.Sprintf("%s %v,%v", a.op, at.X, at.Y))
 		if err := p.Evaluate(ctx, "1", nil); err != nil { // it can use the page
 			t.Error(err)
@@ -129,11 +129,14 @@ func TestWatchedAim(t *testing.T) {
 
 // notActions take a context, but do not act on a page.
 var notActions = map[string]string{
-	"Browser":  "there is no context yet that somebody could watch",
-	"Request":  "it only waits for what is on its way",
-	"Response": "it only waits for what is on its way",
-	"Download": "it only waits for the file",
-	"Tracing":  "a recording does not have itself in it",
+	"Browser":         "there is no context yet that somebody could watch",
+	"ChromiumBrowser": "it acts on the browser, not in a context",
+	"Request":         "it only waits for what is on its way",
+	"Response":        "it only waits for what is on its way",
+	"Download":        "it only waits for the file",
+	"Tracing":         "a recording does not have itself in it",
+	"Video":           "it only waits for the file",
+	"Route":           "it answers a request of the page, beside the actions",
 }
 
 // TestEveryActionIsSeen follows the calls inside the package: each public method that takes
@@ -232,4 +235,67 @@ func ownerOf(fn *types.Func) string {
 		return n.Obj().Name()
 	}
 	return ""
+}
+
+// Who cancels an action before a poll in the page is over hears what it was waiting for, not that
+// the page did not answer.
+func TestCancelSaysWhatTheActionWaitsFor(t *testing.T) {
+	p := openPage(t)
+	content(t, p, `<button style="display:none">Pay</button>`)
+	quickest := time.Hour
+	for range 5 {
+		ctx, cancel := context.WithCancel(testContext(t))
+		began := time.Now()
+		stop := p.Context().observe(&observer{log: func(_ *action, text string) {
+			if strings.HasPrefix(text, "  ") { // a reason
+				quickest = min(quickest, time.Since(began))
+				cancel()
+			}
+		}})
+		err := p.Locator("button").Click(ctx)
+		stop()
+		cancel()
+		failsWith(t, err, context.Canceled)
+		errorHas(t, err, "hidden", "then the caller cancelled")
+	}
+	if quickest > pollSlice/2 {
+		t.Errorf("the first reason came after %v", quickest)
+	}
+}
+
+// The page has said what the click waits for, and computes from the first poll on.
+func TestCancelWhenThePageComputesInTheFirstPoll(t *testing.T) {
+	p := openPage(t)
+	var err error
+	for range 10 { // a slow machine has not looked before the page computes
+		content(t, p, `<button style="display:none">Pay</button>`)
+		script[any](t, p, `() => { setTimeout(() => { for (const end = Date.now() + 1500; Date.now() < end;); }, 50) }`)
+		ctx, cancel := context.WithCancel(testContext(t))
+		time.AfterFunc(300*time.Millisecond, cancel)
+		err = p.Locator("button").Click(ctx)
+		cancel()
+		failsWith(t, err, context.Canceled)
+		if strings.Contains(err.Error(), "hidden") {
+			return
+		}
+	}
+	t.Error(err)
+}
+
+// The page has said what the click waits for, and computes when the click ends.
+func TestEndOfAnActionOnABusyPage(t *testing.T) {
+	p := openPage(t)
+	var err error
+	for _, begin := range []int{300, 3000} { // a slow machine has not looked before the first one
+		content(t, p, `<button style="display:none">Pay</button>`)
+		script[any](t, p, `ms => { setTimeout(() => { for (const end = Date.now() + 2500; Date.now() < end;); }, ms) }`, begin)
+		ctx, cancel := context.WithTimeout(testContext(t), time.Duration(begin+1000)*time.Millisecond)
+		err = p.Locator("button").Click(ctx)
+		cancel()
+		if err != nil && strings.Contains(err.Error(), "hidden") {
+			break
+		}
+	}
+	failsWith(t, err, context.DeadlineExceeded)
+	errorHas(t, err, "hidden", "timed out")
 }

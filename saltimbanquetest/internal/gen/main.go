@@ -34,12 +34,23 @@ import (
 
 // byHand lists what package saltimbanquetest does in its own way.
 var byHand = map[string]bool{
-	"Browser":    true,
-	"Expect":     true,
-	"ExpectPage": true,
-	"Launch":     true,
-	"Next":       true,
-	"wrapPage":   true, // it notes the page of the scope
+	"Browser":        true,
+	"Expect":         true,
+	"ExpectPage":     true,
+	"ExpectResponse": true,
+	"Launch":         true,
+	"Next":           true,
+	"wrapPage":       true, // it notes the page of the scope
+
+	"BrowserContext.RouteFromHAR": true,
+	"Page.RouteFromHAR":           true,
+	"Tracing.Start":               true, // it takes the place of Config.Trace
+
+	// They compare with a file.
+	"Expectation.ToHaveScreenshot":     true,
+	"PageExpectation.ToHaveScreenshot": true,
+
+	"Locator.Within": true, // it takes one of two wrappers
 }
 
 func main() {
@@ -266,7 +277,7 @@ func (g *generator) wrap(f *ast.FuncDecl) error {
 	owner, s := receiver(f), shapeOf(f.Type)
 	self, wrapped := g.receivers[owner]
 	switch {
-	case byHand[owner], owner == "" && byHand[f.Name.Name]:
+	case byHand[owner], byHand[owner+"."+f.Name.Name], owner == "" && byHand[f.Name.Name]:
 		return nil
 	case owner == "" && !s.hasContext && !s.hasError:
 		return g.option(f, s)
@@ -339,8 +350,8 @@ func (g *generator) comment(f *ast.FuncDecl) {
 		g.printf("// %s calls saltimbanque.%s%s.\n", f.Name.Name, owner, f.Name.Name)
 		return
 	}
-	for _, line := range f.Doc.List {
-		g.printf("%s\n", line.Text)
+	for _, line := range g.lines(f.Doc) {
+		g.printf("%s\n", line)
 	}
 }
 
@@ -413,6 +424,8 @@ func (g *generator) write(typ ast.Expr) string {
 		if t.Len == nil {
 			return "[]" + g.write(t.Elt)
 		}
+	case *ast.MapType:
+		return "map[" + g.write(t.Key) + "]" + g.write(t.Value)
 	case *ast.Ellipsis:
 		return "..." + g.write(t.Elt)
 	case *ast.FuncType:
@@ -473,8 +486,12 @@ func (g *generator) wrapValue(scope, value string, typ ast.Expr) string {
 	if name := g.wrapperOf(typ); name != "" {
 		return one(name, value)
 	}
+	wrap := "wrapAll"
+	if m, ok := typ.(*ast.MapType); ok {
+		wrap, typ = "wrapMap", m.Value
+	}
 	if name := g.wrapperOf(element(typ)); name != "" {
-		return fmt.Sprintf("wrapAll(%s, func(raw *saltimbanque.%s) *%s { return %s })", value, name, name, one(name, "raw"))
+		return fmt.Sprintf("%s(%s, func(raw *saltimbanque.%s) *%s { return %s })", wrap, value, name, name, one(name, "raw"))
 	}
 	return value
 }

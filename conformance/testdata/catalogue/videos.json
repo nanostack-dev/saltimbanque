@@ -1,0 +1,122 @@
+[
+ {
+  "id": "VID-01",
+  "priority": "P0",
+  "title": "The video of a page has its size and its colors, in their order",
+  "upstream": "playwright tests/library/video.spec.ts VI-001, VI-003, VI-025"
+ },
+ {
+  "id": "VID-02",
+  "priority": "P0",
+  "title": "The end of the context ends the videos",
+  "upstream": "playwright tests/library/video.spec.ts VI-006, VI-020"
+ },
+ {
+  "id": "VID-03",
+  "priority": "P0",
+  "title": "It goes on when a popup closes",
+  "upstream": "playwright tests/library/video.spec.ts VI-005"
+ },
+ {
+  "id": "VID-04",
+  "priority": "P0",
+  "title": "A popup has a video of its own",
+  "upstream": "playwright tests/library/video.spec.ts VI-014"
+ },
+ {
+  "id": "VID-05",
+  "priority": "P0",
+  "title": "It goes on in another process",
+  "upstream": "playwright tests/library/video.spec.ts VI-012"
+ },
+ {
+  "id": "VID-06",
+  "priority": "P1",
+  "title": "The picture gets smaller",
+  "upstream": "playwright tests/library/video.spec.ts VI-015"
+ },
+ {
+  "id": "VID-07",
+  "priority": "P1",
+  "title": "The whole page is in it, on a sharp screen too",
+  "upstream": "playwright tests/library/video.spec.ts VI-028, VI-029"
+ },
+ {
+  "id": "VID-08",
+  "priority": "P1",
+  "title": "It has the pictures in one second that were asked for",
+  "upstream": "playwright tests/library/video.spec.ts VI-018, VI-019"
+ },
+ {
+  "id": "VID-09",
+  "priority": "P1",
+  "title": "A video that was deleted is gone",
+  "upstream": "playwright tests/library/video.spec.ts VI-007"
+ },
+ {
+  "id": "VID-10",
+  "priority": "P1",
+  "title": "A profile has videos too",
+  "upstream": "playwright tests/library/video.spec.ts VI-021"
+ },
+ {
+  "id": "VID-11",
+  "priority": "P1",
+  "title": "The default size is that of the page",
+  "upstream": "playwright tests/library/video.spec.ts VI-016, VI-017, VI-022"
+ },
+ {
+  "id": "VID-12",
+  "priority": "P1",
+  "title": "A picture of another shape than the page",
+  "upstream": "playwright tests/library/video.spec.ts VI-004"
+ },
+ {
+  "id": "VID-13",
+  "priority": "P1",
+  "title": "A trace with a film strip at the same time",
+  "upstream": "playwright tests/library/video.spec.ts VI-030"
+ },
+ {
+  "id": "VID-30",
+  "priority": "P1",
+  "title": "A page that never drew anything has a video or says so",
+  "upstream": "playwright tests/library/video.spec.ts VI-008, VI-011, VI-026"
+ },
+ {
+  "id": "VID-31",
+  "priority": "P1",
+  "title": "The end of the browser, asked for or not",
+  "upstream": "playwright tests/library/video.spec.ts VI-023, VI-024"
+ },
+ {
+  "id": "VID-32",
+  "priority": "P1",
+  "title": "A transformed element is where it should be",
+  "upstream": "playwright tests/library/video.spec.ts VI-013"
+ },
+ {
+  "id": "VID-33",
+  "priority": "P1",
+  "title": "The pages that the library opens for itself have no video",
+  "upstream": "playwright tests/library/video.spec.ts VI-027"
+ },
+ {
+  "id": "VID-34",
+  "priority": "P2",
+  "title": "The directory of the videos",
+  "upstream": "playwright tests/library/video.spec.ts VI-002, VI-010"
+ },
+ {
+  "id": "VID-35",
+  "priority": "P2",
+  "title": "A page of an odd size",
+  "upstream": "playwright tests/library/video.spec.ts VI-009"
+ },
+ {
+  "id": "VID-36",
+  "priority": "P1",
+  "title": "The videos of the tests that fail",
+  "upstream": "playwright tests/playwright-test/playwright.spec.ts"
+ }
+]

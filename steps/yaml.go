@@ -22,6 +22,8 @@ import (
 //     line that is often the start of the list. `Marshal` quotes it, and `findTrap`
 //     looks for the real place. `TestMarshalKeepsEveryText`
 //     `TestMistakeIsFoundBelowValidSteps`
+//   - A comment keeps the spaces at the end of its line, and the comments of the next lines are
+//     a part of it. `TestCommentsWithSpacesAndLines`
 
 // parseYAML returns the root value of the only document. Aliases are refused:
 // in a script a * is always meant as text.

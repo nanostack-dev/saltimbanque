@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>Sockets</title>
+<script>
+// open connects, and writes down what happens. Without a scheme the address is one of this
+// server.
+function open(url, protocols, binaryType = 'blob') {
+  window.log = [];
+  const ws = window.ws = protocols === undefined ? new WebSocket(url) : new WebSocket(url, protocols);
+  ws.binaryType = binaryType;
+  ws.addEventListener('open', () => log.push('open'));
+  ws.addEventListener('error', () => log.push('error'));
+  ws.addEventListener('close', e => log.push(`close ${e.code} ${e.reason} ${e.wasClean}`));
+  ws.addEventListener('message', async e => {
+    if (typeof e.data === 'string')
+      log.push(e.data.length > 100 ? e.data.length : e.data);
+    else if (e.data instanceof Blob)
+      log.push('blob ' + await e.data.text());
+    else
+      log.push('buffer ' + new TextDecoder().decode(e.data));
+  });
+}
+</script>

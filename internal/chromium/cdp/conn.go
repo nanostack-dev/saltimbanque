@@ -160,7 +160,7 @@ func (c *Conn) read(r io.Reader) {
 }
 
 // readMessage reads up to the next zero byte. It returns nil for something that is
-// no message. Of one that is too long it keeps only the envelope, with the number of a request.
+// no message. Of one that is too long it keeps only the envelope, with the numbers of a request.
 func readMessage(br *bufio.Reader) (m *message, size int, err error) {
 	var raw []byte
 	limit := maxEvent
@@ -173,7 +173,7 @@ func readMessage(br *bufio.Reader) (m *message, size int, err error) {
 			switch {
 			case bytes.HasPrefix(part, []byte(`{"id":`)):
 				limit = maxReply
-			case bytes.HasPrefix(part, []byte(`{"method":"Network.requestWillBeSent",`)):
+			case bytes.HasPrefix(part, []byte(`{"method":"Network.requestWillBeSent",`)), bytes.HasPrefix(part, []byte(`{"method":"Fetch.requestPaused",`)):
 				limit = maxRequest
 			}
 		}
@@ -197,11 +197,11 @@ func readMessage(br *bufio.Reader) (m *message, size int, err error) {
 }
 
 // Chromium writes the number or the method first and the session last.
-const headSize, tailSize = 256, 256
+const headSize, tailSize = 256, 512
 
 var (
 	envelopeHead = regexp.MustCompile(`^\{(?:"id":(\d+)|"method":"([\w.]+)"),(?:"params":(\{"requestId":"[^"]+"),)?`)
-	envelopeTail = regexp.MustCompile(`\},"sessionId":"(\w+)"\}$`)
+	envelopeTail = regexp.MustCompile(`(?:"frameId":"\w+","resourceType":"\w+",("networkId":"[^"]+")(?:,"redirectedRequestId":"[^"]+")?)?\},"sessionId":"(\w+)"\}$`)
 )
 
 // envelope reads what is left of a message that was too long.
@@ -212,11 +212,15 @@ func envelope(raw []byte) *message {
 	}
 	m := &message{Method: string(head[2]), tooLong: true}
 	m.ID, _ = strconv.ParseInt(string(head[1]), 10, 64)
+	tail := envelopeTail.FindSubmatch(raw)
+	if tail != nil {
+		m.SessionID = string(tail[2])
+	}
 	if head[3] != nil { // a request can wait for our answer
 		m.Params = json.RawMessage(string(head[3]) + "}")
-	}
-	if tail := envelopeTail.FindSubmatch(raw); tail != nil {
-		m.SessionID = string(tail[1])
+		if tail != nil && tail[1] != nil {
+			m.Params = json.RawMessage(string(head[3]) + "," + string(tail[1]) + "}")
+		}
 	}
 	return m
 }

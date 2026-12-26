@@ -84,7 +84,11 @@ func TestRunCallsTheBrowserInOrder(t *testing.T) {
 		`read {testid: order-id} `,
 		`expect status contains "Order 42 is paid" 0`,
 		`expect listitem count "" 0`,
+		`expect aria "- heading \"Order 42\" [level=1]\n- list:\n  - /children: equal\n  - listitem: /Tea .*/"`,
 		`screenshot`,
+		`clock {fast_forward: 30m}`,
+		`drag listitem "Milk" > button "Move" to {role: listitem, has_text: Done}`,
+		`drag slider "Price" by 120, -5.5`,
 	}
 	if !slices.Equal(*p.calls, want) {
 		for i := range max(len(want), len(*p.calls)) {
@@ -102,7 +106,7 @@ func TestRunCallsTheBrowserInOrder(t *testing.T) {
 	if want := []Download{{Step: 18, Name: "invoice", File: "file.txt", URL: "https://shop.example/file", Bytes: 7}}; !reflect.DeepEqual(res.Downloads, want) {
 		t.Errorf("downloads: %+v", res.Downloads)
 	}
-	if want := []Picture{{Step: 23, Name: "paid", MediaType: "image/png", Bytes: []byte("image")}}; !reflect.DeepEqual(res.Screenshots, want) {
+	if want := []Picture{{Step: 24, Name: "paid", MediaType: "image/png", Bytes: []byte("image")}}; !reflect.DeepEqual(res.Screenshots, want) {
 		t.Errorf("pictures: %+v", res.Screenshots)
 	}
 	if len(res.Dialogs) != 0 || p.dialogs != nil {
@@ -303,6 +307,34 @@ func TestNothingRunsWithoutEveryValue(t *testing.T) {
 	}
 }
 
+func TestClockOfTheScript(t *testing.T) {
+	const nine, list = "clock: 2026-12-24T09:00:00Z\n", "steps:\n  - goto: https://shop.example\n  - clock: {fast_forward: 30m}\n"
+	p := newFake()
+	for range 2 { // the second one finds the clock of the first
+		if _, err := run(t.Context(), p, mustParse(t, nine+list), Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{
+		"install the clock at 2026-12-24T09:00:00Z", "goto https://shop.example", "clock {fast_forward: 30m}",
+		"goto https://shop.example", "clock {fast_forward: 30m}",
+	}
+	if !slices.Equal(*p.calls, want) {
+		t.Errorf("got %q", *p.calls)
+	}
+	*p.calls = nil
+	result, err := run(t.Context(), p, mustParse(t, "clock: 2026-12-24T10:00:00Z\n"+list), Options{})
+	if !errors.Is(err, saltimbanque.ErrInvalid) || !strings.Contains(err.Error(), "began at 2026-12-24T09:00:00Z, and the script has clock: 2026-12-24T10:00:00Z: run it on a page of a new browser context") {
+		t.Errorf("got %v", err)
+	}
+	if len(*p.calls) != 0 || result.Steps[0].Status != NotRun {
+		t.Errorf("steps ran: %q", *p.calls)
+	}
+	if _, err := run(t.Context(), p, mustParse(t, list), Options{}); err != nil {
+		t.Errorf("a script without a clock: %v", err)
+	}
+}
+
 func TestBrowserOfTheScript(t *testing.T) {
 	const list = "steps:\n  - fill: textbox\n    value: '{{password}}'\n"
 	options := Options{Resolve: func(string) (string, bool, error) { return "hunter2hunter2", true, nil }}
@@ -420,6 +452,32 @@ func TestOpenedPages(t *testing.T) {
 	res, err = run(t.Context(), p, mustParse(t, stepList("  - click: link\n    opens: a\n    timeout_ms: 20\n")), Options{})
 	if err == nil || res.Steps[0].Error != "no page opened; gave up after 20ms, the timeout_ms of this step" {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestOverlaysOfEveryPage(t *testing.T) {
+	p := newFake()
+	p.next = p.child("receipt")
+	script := mustParse(t, `overlays:
+  - when: {text: "Hello {{name}}"}
+    click: button "Close"
+    frame: {title: Chat}
+`+stepList("  - click: link\n    opens: receipt\n  - hover: button\n    page: receipt\n"))
+	equal := func(got, want []string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	equal(script.References(), []string{"name"})
+	if _, err := run(t.Context(), p, script, Options{Resolve: fromMap(map[string]string{"name": "Ada"})}); err != nil {
+		t.Fatal(err)
+	}
+	const overlay = `frame {title: Chat} > {text: Hello Ada} -> frame {title: Chat} > button "Close"`
+	equal(p.overlays, []string{overlay, "stop " + overlay})
+	equal(p.next.overlays, []string{overlay, "stop " + overlay})
+	if text := script.Overlays[0].When.Text.Is; text != "Hello {{name}}" {
+		t.Errorf("the script of the caller changed: %s", text)
 	}
 }
 
@@ -772,6 +830,48 @@ func TestSecretReadLateHidesEarlierTexts(t *testing.T) {
 	}
 	if all := everything(res, nil); strings.Contains(all, "123456") {
 		t.Errorf("found the token in %s", all)
+	}
+}
+
+// The program that starts the run knows secrets that stand in the script, or that only the page
+// shows. No cut leaves a part of one.
+func TestSecretsOfTheProgram(t *testing.T) {
+	const secret = "hunter22-swordfish"
+	long := strings.Repeat("x", maxShown-8) + secret
+	p := newFake()
+	p.on = func(_ context.Context, call string) error {
+		if strings.HasPrefix(call, "hover") {
+			p.dialogs(&fakeDialog{typ: "alert", message: long})
+			return &saltimbanque.Error{Op: "hover", Kind: saltimbanque.ErrNotFound, Reason: strings.Repeat("y", maxReason-20) + secret}
+		}
+		return nil
+	}
+	p.texts["status"] = reading{text: "your key is " + secret, found: true}
+	script := mustParse(t, "name: with "+secret+"\nsteps:\n  - fill: {label: Key}\n    value: "+secret+"\n  - read: status\n    save_as: key\n  - screenshot: "+secret+
+		"\n  - hover: {text: "+secret+"}\n    name: "+long+"\n")
+	var events strings.Builder
+	res, err := run(t.Context(), p, script, Options{Secrets: []string{"", secret}, OnStep: func(s StepResult) { fmt.Fprintf(&events, "%+v\n", s) }})
+	if statuses(res) != "passed passed passed failed" {
+		t.Fatalf("%v %s", err, statuses(res))
+	}
+	if all := everything(res, err) + events.String(); strings.Contains(all, "hunter") || strings.Contains(all, "swordfish") || strings.Contains(all, "xhun") {
+		t.Errorf("found the secret in %s", all)
+	}
+	if v := res.Values["key"]; !v.Secret() || !res.Steps[0].Secret {
+		t.Errorf("value %v, step %+v", v, res.Steps[0])
+	}
+	if !slices.Equal(p.covered, []string{"{label: Key}", "status"}) || !slices.Contains(p.hidden, secret) {
+		t.Errorf("covered %q, hidden %q", p.covered, p.hidden)
+	}
+
+	_, err = run(t.Context(), newFake(), script, Options{Secrets: []string{secret}, Video: io.Discard})
+	if !errors.Is(err, saltimbanque.ErrInvalid) || !strings.Contains(err.Error(), "Options.Secrets") {
+		t.Errorf("a video: %v", err)
+	}
+	wrong := &Script{Steps: []Step{{Goto: "/" + secret}}}
+	_, err = run(t.Context(), newFake(), wrong, Options{Secrets: []string{secret}})
+	if _, ok := errors.AsType[Problems](err); !ok || strings.Contains(err.Error(), "hunter") {
+		t.Errorf("a mistake in the script: %v", err)
 	}
 }
 

@@ -15,7 +15,7 @@ func TestSearchFindsTheSame(t *testing.T) {
 			t.Parallel()
 			p := open(t, `<!doctype html><title>x</title><body>`)
 			compare := fmt.Sprintf("(() => { const module = {};\n%s\nreturn (%s)(module.exports.InjectedScript(), %s, %s, %d, %d) })()",
-				playwright, expression(readFile(t, "testdata/search_test.js")), options("chromium", "data-testid"), expression(search), seed, rounds)
+				playwright, expression(readFile(t, "testdata/search_test.js")), options(Options{Browser: "chromium", TestIDAttribute: "data-testid"}), expression(search), seed, rounds)
 			var res remote
 			p.send("Runtime.evaluate", dict{"expression": compare, "contextId": p.context, "returnByValue": true}, &res)
 			var text string
@@ -80,7 +80,7 @@ func TestSearchInOddPages(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, `<!doctype html><title>x</title><body>`)
 			js := fmt.Sprintf("(() => { const module = {};\n%s\nreturn (%s)(module.exports.InjectedScript(), %s, %s, () => { %s }, %s) })()",
-				playwright, compare, options("chromium", "data-testid"), expression(search), c.setup, c.selectors)
+				playwright, compare, options(Options{Browser: "chromium", TestIDAttribute: "data-testid"}), expression(search), c.setup, c.selectors)
 			var res remote
 			p.send("Runtime.evaluate", dict{"expression": js, "contextId": p.context, "returnByValue": true}, &res)
 			var text string

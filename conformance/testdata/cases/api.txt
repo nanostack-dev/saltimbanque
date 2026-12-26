@@ -1,0 +1,651 @@
+=== API-01 P0 A client without a browser sends each method
+# playwright tests/library/global-fetch.spec.ts FE-001 (Apache-2.0)
+client {}
+repeat method=GET,POST,PUT,PATCH,DELETE <<
+  fetch {method} /echo?x=1
+  answer {"status": 200, "statusText": "OK", "ok": true, "url": "/echo?x=1", "headers": {"content-type": "application/json"}, "sent": {"method": "{method}", "url": "/echo?x=1", "body": ""}}
+  answer-ok
+>>
+fetch HEAD /simple.json
+answer {"status": 200, "text": "", "headers": {"content-type": "application/json; charset=utf-8"}}
+
+=== API-02 P0 The client of a page
+# playwright tests/library/browsercontext-fetch.spec.ts FE-088, FE-089, tests/library/browsercontext-fetch-happy-eyeballs.spec.ts FE-185, FE-186 (Apache-2.0)
+fetch GET /simple.json
+answer {"url": "/simple.json", "status": 200, "statusText": "OK", "ok": true, "json": {"foo": "bar"}, "text": "{\"foo\": \"bar\"}\n", "local": true, "certificate": null}
+
+=== API-03 P1 What a client sends without options
+# playwright tests/library/browsercontext-fetch.spec.ts FE-130, FE-131, FE-132 (Apache-2.0)
+redirect /old /echo
+repeat path=/echo,/old <<
+  fetch GET {path}
+  answer {"url": "/echo", "sent": {"headers": {"accept": "*/*", "content-length": null, "cookie": null}}}
+  fetch POST /echo {"body": "xyz"}
+  answer {"sent": {"body": "xyz", "headers": {"content-length": "3", "content-type": "application/octet-stream"}}}
+>>
+
+=== API-04 P0 The user agent of a client
+# playwright tests/library/global-fetch.spec.ts FE-003, FE-028 (Apache-2.0)
+client {"agent": "My Agent"}
+fetch GET /echo
+answer {"sent": {"headers": {"user-agent": "My Agent"}}}
+
+=== API-05 P1 Headers of a client, and of one request
+# playwright tests/library/global-fetch.spec.ts FE-005, tests/library/browsercontext-fetch.spec.ts FE-133, FE-134, FE-135 (Apache-2.0)
+redirect /a /b
+redirect /b /echo
+client {"headers": {"My-Secret": "Value", "x-both": "client"}}
+fetch GET /a {"headers": {"foo": "bar", "x-both": "request", "User-Agent": "Mine", "Accept": "text/plain", "Accept-Encoding": "identity"}}
+answer {"url": "/echo", "sent": {"headers": {"my-secret": "Value", "foo": "bar", "x-both": "request", "user-agent": "Mine", "accept": "text/plain", "accept-encoding": "identity"}}}
+
+=== API-06 P0 A login stays with its origin
+# playwright tests/library/global-fetch.spec.ts FE-006 (Apache-2.0)
+client {"headers": {"Authorization": "Bearer abc"}}
+redirect /same /echo
+redirect /cross {CROSS}/echo
+fetch GET /same
+answer {"sent": {"headers": {"authorization": "Bearer abc"}}}
+fetch GET /cross
+answer {"url": "{CROSS}/echo", "sent": {"headers": {"authorization": null}}}
+fetch GET /cross {"headers": {"authorization": "Basic x"}}
+answer {"sent": {"headers": {"authorization": null}}}
+
+=== API-07 P0 A certificate that nobody trusts
+# playwright tests/library/global-fetch.spec.ts FE-018, FE-019, tests/library/browsercontext-fetch.spec.ts FE-103, FE-138, tests/library/browsercontext-fetch-happy-eyeballs.spec.ts FE-187 (Apache-2.0)
+client {}
+fails any fetch GET {HTTPS}/empty.html
+fetch GET {HTTPS}/empty.html {"insecure": true}
+answer {"status": 200, "url": "{HTTPS}/empty.html"}
+fetch POST {HTTPS}/echo {"insecure": true, "body": "x"}
+answer {"sent": {"method": "POST"}}
+redirect /to {HTTPS}/simple.json
+client {"insecure": true}
+fetch GET /to
+answer {"status": 200, "json": {"foo": "bar"}, "url": "{HTTPS}/simple.json"}
+
+=== API-08 P1 A page that takes any certificate has a client that does
+# playwright tests/library/browsercontext-fetch.spec.ts FE-139 (Apache-2.0)
+options insecure
+fetch GET {HTTPS}/simple.json
+answer {"status": 200, "timing": "secure"}
+
+=== API-09 P1 Where an answer comes from
+# playwright tests/library/global-fetch.spec.ts FE-020, FE-021, FE-023 (Apache-2.0)
+client {"insecure": true}
+fetch GET {HTTPS}/empty.html
+answer {"local": true, "certificate": "saltimbanque test server"}
+fetch GET /empty.html
+answer {"local": true, "certificate": null}
+
+=== API-10 P0 An address starts from the base
+# playwright tests/library/global-fetch.spec.ts FE-025, tests/library/browsercontext-fetch.spec.ts FE-140 (Apache-2.0)
+client {"base": "{PREFIX}/v1/"}
+route /v1/users body=there
+fetch GET users
+answer {"url": "/v1/users", "text": "there"}
+fetch GET /simple.json
+answer {"url": "/simple.json"}
+
+=== API-11 P1 An answer without a content
+# playwright tests/library/global-fetch.spec.ts FE-029, FE-037, tests/library/browsercontext-fetch-algorithms.spec.ts FE-183, FE-184 (Apache-2.0)
+client {}
+repeat encoding=gzip,deflate,br <<
+  route /empty "Content-Encoding: {encoding}"
+  fetch GET /empty
+  answer {"status": 200, "text": ""}
+  fetch HEAD /empty
+  answer {"status": 200, "text": ""}
+>>
+fetch GET /empty.html
+answer {"status": 200, "text": ""}
+
+=== API-12 P0 A client that is closed
+# playwright tests/library/global-fetch.spec.ts FE-047, tests/library/browsercontext-fetch.spec.ts FE-176 (Apache-2.0)
+client {}
+route /slow stall
+start fails any text="closed|disposed" fetch GET /slow
+requested /slow
+client-close
+finish
+fails any text="closed|disposed" fetch GET /empty.html
+client-close
+
+=== API-13 P0 A request that runs when the context closes
+# playwright tests/library/browsercontext-fetch.spec.ts FE-168, tests/library/global-fetch.spec.ts FE-030, FE-031 (Apache-2.0)
+redirect /to-slow /slow
+route /slow stall
+start fails any text="closed|disposed" fetch GET /to-slow
+requested /slow
+close context
+finish
+fails any text="closed|disposed" fetch GET /empty.html
+
+=== API-14 P0 A form that is sent on
+# playwright tests/library/global-fetch.spec.ts FE-032, tests/library/browsercontext-fetch.spec.ts FE-105 (Apache-2.0)
+redirect /form /echo
+client {}
+fetch POST /form {"json": {"foo": "bar"}}
+answer {"url": "/echo", "sent": {"method": "GET", "body": "", "headers": {"content-length": null, "content-type": null}}}
+
+=== API-15 P0 Which method a redirect leads to
+# playwright tests/library/browsercontext-fetch.spec.ts FE-105 (Apache-2.0)
+client {}
+repeat case=301/POST/GET,302/POST/GET,303/POST/GET,303/PUT/GET,303/DELETE/GET,302/PUT/PUT,301/DELETE/DELETE <<
+  route /from status={case.0} "Location: /echo"
+  fetch {case.1} /from {"body": "text", "type": "text/plain"}
+  answer {"url": "/echo", "sent": {"method": "{case.2}"}}
+>>
+repeat code=307,308 <<
+  route /from status={code} "Location: /echo"
+  fetch POST /from {"body": "text", "type": "text/plain"}
+  answer {"sent": {"method": "POST", "body": "text", "headers": {"content-type": "text/plain", "content-length": "4"}}}
+>>
+
+=== API-16 P0 A bad status is an answer
+# playwright tests/library/global-fetch.spec.ts FE-038, FE-053, tests/library/browsercontext-fetch.spec.ts FE-102, tests/page/expect-boolean.spec.ts EX-070 (Apache-2.0)
+client {}
+route /missing status=404 "Content-Type: text/plain" body="Text error"
+fetch GET /missing
+answer {"status": 404, "statusText": "Not Found", "ok": false, "text": "Text error"}
+fails expectation text=404 text="Text error" answer-ok
+answer-not-ok
+fails any text=404 fetch GET /missing {"fail": true}
+fetch GET /empty.html
+fails expectation answer-not-ok
+
+=== API-17 P1 A client that fails with a bad status
+# playwright tests/library/global-fetch.spec.ts FE-052 (Apache-2.0)
+client {"fail": true}
+route /missing status=404
+route /moved status=304
+fails any text=404 fetch GET /missing
+fetch GET /moved
+answer {"status": 304, "ok": false}
+
+=== API-18 P0 How many redirects a request follows
+# playwright tests/library/global-fetch.spec.ts FE-039, FE-040, FE-041 (Apache-2.0)
+client {}
+redirect /a /b
+redirect /b /c
+redirect /c /simple.json
+fetch GET /a {"redirects": 3}
+answer {"url": "/simple.json"}
+fails any text="Max redirect count exceeded|more than 2 times" fetch GET /a {"redirects": 2}
+fetch GET /a {"redirects": 0}
+answer {"status": 302, "url": "/a", "headers": {"location": "/b"}}
+fails any text="maxRedirects|MaxRedirects" fetch GET /a {"redirects": -1}
+redirect /loop /loop
+fails any text="Max redirect count exceeded|more than 20 times" fetch GET /loop
+
+=== API-19 P1 The limit of redirects of a client
+# playwright tests/library/global-fetch.spec.ts FE-042, FE-043, FE-044 (Apache-2.0)
+redirect /a /b
+redirect /b /simple.json
+client {"redirects": 0}
+fetch GET /a
+answer {"status": 302}
+fetch GET /a {"redirects": 2}
+answer {"status": 200, "url": "/simple.json"}
+client {"redirects": 1}
+fails any text="Max redirect count exceeded|more than 1 times" fetch GET /a
+
+=== API-20 P0 A connection that breaks
+# playwright tests/library/global-fetch.spec.ts FE-048, tests/library/browsercontext-fetch.spec.ts FE-092, FE-093, FE-094, FE-095, FE-177 (Apache-2.0)
+client {}
+route /broken destroy
+redirect /to-broken /broken
+fails any fetch GET /broken
+fails any fetch GET /to-broken
+fails any fetch POST /broken {"body": "text"}
+route /twice breaks=2 body=Hello
+fails any fetch GET /twice {"retries": 1}
+fetch GET /twice {"retries": 1}
+answer {"status": 200, "text": "Hello"}
+route /thrice breaks=3 body=Hello
+fetch POST /thrice {"retries": 3, "body": "text"}
+answer {"text": "Hello"}
+requests /thrice 4
+fails any text="ECONNREFUSED|refused" fetch GET http://127.0.0.1:{CLOSED}/
+
+=== API-21 P1 A connection that breaks within the answer
+# playwright tests/library/browsercontext-fetch.spec.ts FE-178, FE-179 (Apache-2.0)
+route /cut breaks=2 cut encoding=gzip body="Hello from the server, once more"
+fetch GET /cut {"retries": 3}
+answer {"status": 200, "text": "Hello from the server, once more"}
+requests /cut 3
+
+=== API-22 P0 An answer that takes too long
+# playwright tests/library/global-fetch.spec.ts FE-004, tests/library/browsercontext-fetch.spec.ts FE-148, FE-150, tests/page/page-request-intercept.spec.ts RO-143 (Apache-2.0)
+route /slow stall
+redirect /to-slow /slow
+fails any fetch GET /slow {"timeout": "200ms"}
+fails any fetch GET /to-slow {"timeout": "200ms"}
+client {"timeout": "200ms"}
+fails any fetch GET /slow
+
+=== API-23 P0 Compressed answers
+# playwright tests/library/browsercontext-fetch.spec.ts FE-141, FE-142, FE-146, tests/library/browsercontext-fetch-algorithms.spec.ts FE-180, FE-181, FE-182 (Apache-2.0)
+client {}
+repeat encoding=gzip,x-gzip,GZip,deflate <<
+  route /packed encoding={encoding} body="Hello, world!"
+  fetch GET /packed
+  answer {"status": 200, "text": "Hello, world!"}
+>>
+# Browsers read this one too, and Playwright does not.
+route /packed encoding=raw-deflate body="Hello, world!"
+playwright fails any text=decompress fetch GET /packed
+saltimbanque fetch GET /packed
+saltimbanque answer {"text": "Hello, world!"}
+
+=== API-24 P1 A compressed answer that is damaged
+# playwright tests/library/browsercontext-fetch.spec.ts FE-143, FE-147 (Apache-2.0)
+client {}
+repeat encoding=gzip,deflate <<
+  route /packed encoding={encoding} damaged body="Hello, world!"
+  fails any text="decompress" fetch GET /packed
+>>
+
+=== API-25 P0 Cookies go to the server and come back
+# playwright tests/library/browsercontext-fetch.spec.ts FE-096, FE-107, FE-108, FE-109, FE-110, FE-104, tests/library/global-fetch-cookie.spec.ts FE-060 (Apache-2.0)
+add-cookies [{"name": "username", "value": "John Doe", "url": "{PREFIX}/"}]
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "username=John Doe"}}}
+fetch GET /echo {"headers": {"Cookie": "foo=bar"}}
+answer {"sent": {"headers": {"cookie": "foo=bar"}}}
+route /set "Set-Cookie: session=value\nfoo=bar; max-age=3600"
+fetch GET /set
+cookies [{"name": "foo", "value": "bar", "domain": "localhost", "path": "/", "expires": "later"}, {"name": "session", "value": "value", "domain": "localhost", "path": "/", "expires": "session"}, {"name": "username", "value": "John Doe", "domain": "localhost", "path": "/", "expires": "session"}]
+goto /empty.html
+want "foo=bar; session=value; username=John Doe" document.cookie.split('; ').sort().join('; ')
+client-clear-cookies name=foo
+client-cookies [{"name": "session"}, {"name": "username"}] {PREFIX}/
+client-clear-cookies
+cookies []
+client-add-cookies [{"name": "a", "value": "b", "url": "{PREFIX}/"}]
+want "a=b" document.cookie
+
+=== API-26 P0 A client has cookies of its own
+# playwright tests/library/global-fetch-cookie.spec.ts FE-054, FE-055, FE-057, FE-061, FE-062 (Apache-2.0)
+client {}
+route /set "Set-Cookie: a=b\nc=d; HttpOnly"
+fetch GET /set
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "a=b; c=d"}}}
+cookies []
+client-cookies [{"name": "a", "value": "b", "httpOnly": false, "expires": "session"}, {"name": "c", "value": "d", "httpOnly": true, "expires": "session"}]
+client-add-cookies [{"name": "e", "value": "f", "domain": "example.com", "path": "/x"}]
+client-cookies [{"name": "e", "domain": "example.com", "path": "/x"}] http://example.com/x/y
+client-cookies [] http://example.com/
+client-clear-cookies name=/^[ac]$/
+client-cookies [{"name": "e"}]
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": null}}}
+client-clear-cookies
+client-cookies []
+
+=== API-27 P1 Cookies that are refused
+# playwright tests/library/global-fetch-cookie.spec.ts FE-056 (Apache-2.0)
+client {}
+fails any client-add-cookies [{"name": "a", "value": "b"}]
+fails any client-add-cookies [{"name": "a", "value": "b", "url": "{PREFIX}/", "path": "/"}]
+client-cookies []
+
+=== API-28 P1 Cookies without a name
+# playwright tests/library/global-fetch-cookie.spec.ts FE-063, FE-064, FE-065 (Apache-2.0)
+client {}
+route /set "Set-Cookie: token\na=b"
+fetch GET /set
+client-cookies [{"name": "", "value": "token"}, {"name": "a", "value": "b"}]
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "token; a=b"}}}
+client-clear-cookies name=""
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "a=b"}}}
+
+=== API-29 P1 The path of a cookie
+# playwright tests/library/global-fetch-cookie.spec.ts FE-058, FE-059, FE-066 (Apache-2.0)
+client {}
+route /a/set "Set-Cookie: v=1; Path=/echo/deep\ndefault=2\nroot=3; path=/"
+fetch GET /a/set
+client-cookies [{"name": "default", "path": "/a"}, {"name": "root", "path": "/"}, {"name": "v", "path": "/echo/deep"}]
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "root=3"}}}
+fetch GET /echo/deeper
+answer {"sent": {"headers": {"cookie": "root=3"}}}
+fetch GET /echo/deep/er
+answer {"sent": {"headers": {"cookie": "v=1; root=3"}}}
+
+=== API-30 P0 Cookies that end
+# playwright tests/library/global-fetch-cookie.spec.ts FE-074, FE-075, FE-076, FE-078, FE-079, FE-082, tests/library/browsercontext-fetch.spec.ts FE-114, FE-115 (Apache-2.0)
+route /clear/1 "Set-Cookie: a=v; max-age=-1; path=/\nb=v; max-age=-1; path=/"
+route /clear/2 "Set-Cookie: a=v; Max-Age=0; path=/\nb=v; Max-Age=0; path=/"
+route /clear/3 "Set-Cookie: a=v; expires=Wed, 01 Jan 1000 00:00:00 GMT; path=/\nb=v; expires=Wed, 01 Jan 1000 00:00:00 GMT; path=/"
+route /clear/4 "Set-Cookie: a=v; expires=Thu, 01 Jan 1970 00:00:01 GMT; path=/\nb=v; expires=Thu, 01 Jan 1970 00:00:01 GMT; path=/"
+repeat who=page,own <<<
+  repeat way=1,2,3,4 <<
+    route /set "Set-Cookie: a=v; max-age=100000\nb=v"
+    fetch GET /set
+    client-cookies [{"name": "a", "expires": "later"}, {"name": "b", "expires": "session"}]
+    fetch GET /clear/{way}
+    client-cookies []
+  >>
+  route /set "Set-Cookie: a=v; max-age=soon\nb=v; expires=Fri, 31 Dec 2100 23:59:59 GMT"
+  fetch GET /set
+  client-cookies [{"name": "a", "expires": "session"}, {"name": "b", "expires": "later"}]
+  client-clear-cookies
+  client {}
+>>>
+
+=== API-31 P1 Max-Age wins over Expires
+# playwright tests/library/global-fetch-cookie.spec.ts FE-077 (Apache-2.0)
+client {}
+route /set "Set-Cookie: a=v; max-age=100; expires=Thu, 01 Jan 1970 00:00:01 GMT\nb=v; expires=Thu, 01 Jan 1970 00:00:01 GMT; max-age=100"
+fetch GET /set
+client-cookies [{"name": "a", "expires": "later"}, {"name": "b", "expires": "later"}]
+
+=== API-32 P1 The value of a cookie
+# playwright tests/library/global-fetch-cookie.spec.ts FE-080, FE-081, tests/library/browsercontext-fetch.spec.ts FE-112, FE-172 (Apache-2.0)
+repeat who=page,own <<
+  route /set "Set-Cookie: f=value == value=; path=/\nfirst=\nsecond=; expires=Fri, 31 Dec 2100 23:59:59 GMT"
+  fetch GET /set
+  client-cookies [{"name": "f", "value": "value == value="}, {"name": "first", "value": ""}, {"name": "second", "value": ""}]
+  route /set "Set-Cookie: f=other; path=/"
+  fetch GET /set
+  client-cookies [{"name": "f", "value": "other"}, {"name": "first", "value": ""}, {"name": "second", "value": ""}]
+  client-clear-cookies
+  client {}
+>>
+
+=== API-33 P1 The attributes of a cookie
+# playwright tests/library/browsercontext-fetch.spec.ts FE-166, FE-170, FE-171, FE-173, FE-097, tests/library/global-fetch-cookie.spec.ts FE-068, FE-071 (Apache-2.0)
+options insecure
+repeat who=page,own <<
+  repeat site=Strict,Lax,None <<<
+    route /set "Set-Cookie: a=v; secure; SameSite={site}; domain=localhost"
+    fetch GET {HTTPS}/set
+    client-cookies [{"name": "a", "sameSite": "{site}", "secure": true, "domain": "localhost"}]
+  >>>
+  route /set "Set-Cookie: b=v; SameSite=strict\nother=v; domain=example.com"
+  fetch GET {CROSS}/set
+  client-cookies [{"name": "b", "sameSite": "Strict", "domain": "127.0.0.1"}] {CROSS}/
+  fetch GET /echo
+  answer {"sent": {"headers": {"cookie": "a=v"}}}
+  client-clear-cookies
+  client {"insecure": true}
+>>
+
+=== API-34 P0 Cookies of each step of a redirect
+# playwright tests/library/browsercontext-fetch.spec.ts FE-116, FE-113 (Apache-2.0)
+route /a status=301 "Set-Cookie: r1=v1; SameSite=Lax" "Location: /b"
+route /b status=301 "Set-Cookie: r2=v2; SameSite=Lax" "Location: /echo"
+fetch GET /a
+answer {"sent": {"headers": {"cookie": "r1=v1; r2=v2"}}}
+cookies [{"name": "r1", "value": "v1"}, {"name": "r2", "value": "v2"}]
+route /body "Set-Cookie: a=b" body="the body"
+fetch GET /body
+answer {"text": "the body"}
+
+=== API-35 P1 Headers with several values
+# playwright tests/library/browsercontext-fetch.spec.ts FE-117, FE-111 (Apache-2.0)
+route /set "Set-Cookie: a=b\nc=d" "Name-A: v1\nv2" "Name-B: v4"
+fetch GET /set
+answer {"headers": {"name-a": "v1, v2", "name-b": "v4"}, "setCookies": ["a=b", "c=d"]}
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "a=b; c=d"}}}
+
+=== API-36 P0 The state of a client
+# playwright tests/library/global-fetch-cookie.spec.ts FE-083, FE-084, FE-085, FE-087, tests/library/browsercontext-fetch.spec.ts FE-165 (Apache-2.0)
+client {"state": {"cookies": [], "origins": []}}
+client-state {"cookies": {}, "origins": {}}
+client {"state": {"cookies": [{"name": "a", "value": "b", "domain": "localhost", "path": "/", "expires": -1, "httpOnly": false, "secure": false, "sameSite": "Lax"}], "origins": [{"origin": "https://example.com", "localStorage": [{"name": "name1", "value": "value1"}]}]}}
+fetch GET /echo
+answer {"sent": {"headers": {"cookie": "a=b"}}}
+route /set "Set-Cookie: c=d"
+fetch GET /set
+client {"state": "mine"}
+client-state {"cookies": {"a": "b", "c": "d"}, "origins": {"https://example.com": {"name1": "value1"}}}
+
+=== API-37 P1 The state of the client of a page
+# playwright tests/library/browsercontext-fetch.spec.ts FE-165 (Apache-2.0)
+goto /empty.html
+eval localStorage.setItem('name', 'value')
+route /set "Set-Cookie: a=b"
+fetch GET /set
+client-state {"cookies": {"a": "b"}, "origins": {"": {"name": "value"}}}
+
+=== API-38 P0 Parameters go behind those of the address
+# playwright tests/library/browsercontext-fetch.spec.ts FE-098, FE-099, FE-100, FE-101, FE-167 (Apache-2.0)
+client {}
+repeat method=GET,POST,DELETE <<
+  fetch {method} /echo {"query": {"p1": "v1", "парам2": "знач2"}}
+  answer {"sent": {"url": "/echo?p1=v1&%D0%BF%D0%B0%D1%80%D0%B0%D0%BC2=%D0%B7%D0%BD%D0%B0%D1%872"}}
+  fetch {method} /echo?a=1 {"query": {"b": ["2", "x y&z"]}}
+  answer {"url": "/echo?a=1&b=2&b=x+y%26z", "sent": {"url": "/echo?a=1&b=2&b=x+y%26z"}}
+>>
+
+=== API-39 P1 A redirect to an address in another writing
+# playwright tests/library/browsercontext-fetch.spec.ts FE-106 (Apache-2.0)
+route /start status=301 "Location: {PREFIX}/echo?message=マスクПривет"
+fetch GET /start
+answer {"sent": {"url": "/echo?message=%E3%83%9E%E3%82%B9%E3%82%AF%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82"}}
+route /start status=301 "Location: /echo#part"
+fetch GET /start
+answer {"sent": {"url": "/echo"}}
+
+=== API-40 P0 Each method can have a body
+# playwright tests/library/browsercontext-fetch.spec.ts FE-124, FE-125, FE-127, FE-128, FE-129 (Apache-2.0)
+client {}
+repeat method=GET,POST,PUT,PATCH,DELETE <<
+  fetch {method} /echo {"body": "My request"}
+  answer {"sent": {"method": "{method}", "body": "My request", "headers": {"content-length": "10", "content-type": "application/octet-stream"}}}
+>>
+
+=== API-41 P0 JSON as a body
+# playwright tests/library/browsercontext-fetch.spec.ts FE-157, FE-154, tests/library/global-fetch.spec.ts FE-035 (Apache-2.0)
+client {}
+fetch POST /echo {"json": {"file": {"name": "f.js"}, "firstName": "John"}}
+answer {"sent": {"body": "{\"file\":{\"name\":\"f.js\"},\"firstName\":\"John\"}", "headers": {"content-type": "application/json"}}}
+
+=== API-42 P1 A content type of the program wins
+# playwright tests/library/browsercontext-fetch.spec.ts FE-163, FE-154 (Apache-2.0)
+client {}
+fetch POST /echo {"json": {"a": 1}, "headers": {"content-type": "application/vnd.api+json"}}
+answer {"sent": {"body": "{\"a\":1}", "headers": {"content-type": "application/vnd.api+json"}}}
+fetch POST /echo {"body": "{}", "headers": {"Content-Type": "application/json"}}
+answer {"sent": {"body": "{}", "headers": {"content-type": "application/json"}}}
+
+=== API-43 P0 A form
+# playwright tests/library/browsercontext-fetch.spec.ts FE-155, FE-156 (Apache-2.0)
+client {}
+fetch POST /echo {"form": {"file": ["f.js", "g.js"], "firstName": "John Doe", "lastName": "Дoe&=+"}}
+answer {"sent": {"method": "POST", "headers": {"content-type": "application/x-www-form-urlencoded"}, "body": "file=f.js&file=g.js&firstName=John+Doe&lastName=%D0%94oe%26%3D%2B"}}
+
+=== API-44 P0 A form with files
+# playwright tests/library/browsercontext-fetch.spec.ts FE-158, FE-160, FE-161, FE-162 (Apache-2.0)
+client {}
+fetch POST /echo {"fields": {"firstName": "John", "names": ["a", "b"]}, "files": {"file": {"name": "f.js", "type": "text/javascript", "body": "var x = 10;\r\n;console.log(x);"}}}
+answer {"parts": [["form-data; name=\"firstName\"", "", "John"], ["form-data; name=\"names\"", "", "a"], ["form-data; name=\"names\"", "", "b"], ["form-data; name=\"file\"; filename=\"f.js\"", "text/javascript", "var x = 10;\r\n;console.log(x);"]]}
+
+=== API-45 P1 Names of a form with quotes and new lines
+# playwright tests/library/browsercontext-fetch.spec.ts FE-159 (Apache-2.0)
+client {}
+fetch POST /echo {"fields": {"field\"; filename=\"evil.txt\"\r\nX-Injected: 1": "field value"}, "files": {"fi\"le": {"name": "na\"me\r\n.txt", "type": "text/plain", "body": "content"}}}
+answer {"parts": [["form-data; name=\"field%22; filename=%22evil.txt%22%0D%0AX-Injected: 1\"", "", "field value"], ["form-data; name=\"fi%22le\"; filename=\"na%22me%0D%0A.txt\"", "text/plain", "content"]]}
+
+=== API-46 P1 Requests that cannot be sent
+# playwright tests/library/browsercontext-fetch.spec.ts FE-136, FE-137 (Apache-2.0)
+client {}
+fails any fetch GET /empty.html {"headers": {"foo": "недопустимое значение"}}
+fails any text="Protocol|http and https" fetch GET file:///etc/hosts
+fails any text="Protocol|http and https" fetch GET data:text/plain,test
+fails any fetch GET not-an-address
+redirect /to-file file:///etc/hosts
+fails any fetch GET /to-file
+
+=== API-47 P1 The host after a redirect
+# playwright tests/library/browsercontext-fetch.spec.ts FE-174 (Apache-2.0)
+client {}
+redirect /to {CROSS}/echo
+fetch GET /echo {"headers": {"host": "shop.test"}}
+answer {"sent": {"headers": {"host": "shop.test"}}}
+fetch GET /to {"headers": {"Host": "shop.test"}}
+answer {"url": "{CROSS}/echo", "sent": {"url": "/echo"}}
+
+=== API-48 P1 The moments of a request
+# playwright tests/library/browsercontext-fetch.spec.ts FE-090, FE-091 (Apache-2.0)
+client {"insecure": true}
+fetch GET /empty.html
+answer {"timing": "opened"}
+fetch GET {HTTPS}/empty.html
+answer {"timing": "secure"}
+
+=== API-49 P0 A route asks the server and answers with that
+# playwright tests/page/page-request-fulfill.spec.ts RO-110, tests/page/page-request-intercept.spec.ts RO-138, RO-142, RO-139 (Apache-2.0)
+mock page **/* <<
+  fetch
+  answer {"status": 200, "statusText": "OK", "ok": true, "url": "/title.html", "headers": {"content-type": "text/html; charset=utf-8"}}
+  fulfill {"from": true}
+>>
+goto /title.html status=200
+title "Woof-Woof"
+requests /title.html 1
+events []
+
+=== API-50 P0 A route changes the answer of the server
+# playwright tests/page/page-request-intercept.spec.ts RO-134, RO-135, RO-136, tests/page/page-request-fulfill.spec.ts RO-109 (Apache-2.0)
+route /page status=200 "foo: server" "bar: server" body="my content"
+goto /empty.html
+mock page **/page times=1 <<
+  fetch
+  fulfill {"from": true, "status": 201, "headers": {"foo": "bar"}, "type": "text/plain", "body": "Yo, page!"}
+>>
+want ["bar", null, "text/plain", 201, "Yo, page!"] <<
+  fetch('/page').then(async r => [r.headers.get('foo'), r.headers.get('bar'), r.headers.get('content-type'), r.status, await r.text()])
+>>
+mock page **/page times=1 <<
+  fetch
+  fulfill {"from": true, "status": 202}
+>>
+want ["server", "server", 202, "my content"] <<
+  fetch('/page').then(async r => [r.headers.get('foo'), r.headers.get('bar'), r.status, await r.text()])
+>>
+mock page **/page times=1 <<
+  fetch
+  fulfill {"from": true, "body": ""}
+>>
+want [200, ""] fetch('/page').then(async r => [r.status, await r.text()])
+mock page **/page times=1 <<
+  fetch
+  fulfill {"status": 201}
+>>
+want [201, "", null] fetch('/page').then(async r => [r.status, await r.text(), r.headers.get('foo')])
+events []
+
+=== API-51 P0 A route answers with what another address says
+# playwright tests/page/page-request-fulfill.spec.ts RO-107, RO-108, tests/page/page-request-intercept.spec.ts RO-137 (Apache-2.0)
+mock page **/empty.html <<
+  run fetch GET /simple.json
+  fulfill {"from": true}
+>>
+goto /empty.html status=200
+want "{\"foo\": \"bar\"}\n" document.body.textContent
+client {}
+goto /empty.html status=200
+want "{\"foo\": \"bar\"}\n" document.body.textContent
+events []
+
+=== API-52 P1 A route passes several cookies on
+# playwright tests/page/page-request-fulfill.spec.ts RO-112, RO-111 (Apache-2.0)
+route /set "Set-Cookie: a=b\nc=d"
+mock page **/set <<
+  fetch
+  fulfill {"from": true}
+>>
+goto /set
+want "a=b; c=d" document.cookie.split('; ').sort().join('; ')
+events []
+
+=== API-53 P0 A route answers with what the server has compressed
+# playwright tests/page/page-request-fulfill.spec.ts RO-117 (Apache-2.0)
+route /packed encoding=gzip body="Hello, world!"
+goto /empty.html
+mock page **/packed <<
+  fetch
+  answer {"text": "Hello, world!"}
+  fulfill {"from": true}
+>>
+want "Hello, world!" fetch('/packed').then(r => r.text())
+events []
+
+=== API-54 P1 A route asks for too long
+# playwright tests/page/page-request-intercept.spec.ts RO-143 (Apache-2.0)
+route /slow stall
+goto /empty.html
+mock page **/slow <<
+  fails "Timeout|time" run fetch GET /slow {"timeout": "200ms"}
+  fulfill {"body": "late"}
+>>
+want "late" fetch('/slow').then(r => r.text())
+events []
+
+=== API-55 P1 A route sees a redirect
+# playwright tests/page/page-request-intercept.spec.ts RO-144 (Apache-2.0)
+redirect /foo /empty.html
+mock page **/foo <<
+  fetch {"redirects": 0}
+  answer {"status": 302, "headers": {"location": "/empty.html"}}
+  fulfill {"body": "hello"}
+>>
+goto /foo status=200
+want "hello" document.body.textContent
+events []
+
+=== API-56 P0 A route asks for something else
+# playwright tests/page/page-request-intercept.spec.ts RO-145, RO-146 (Apache-2.0)
+goto /empty.html
+mock page **/other times=1 <<
+  fetch {"url": "/simple.json"}
+  fulfill {"from": true}
+>>
+want "{\"foo\": \"bar\"}\n" fetch('/other').then(r => r.text())
+mock page **/echo <<
+  fetch {"method": "POST", "json": {"foo": "bar"}, "headers": {"x-more": "1"}}
+  answer {"sent": {"method": "POST", "body": "{\"foo\":\"bar\"}", "headers": {"x-more": "1"}}}
+  fulfill {"from": true}
+>>
+want "POST" fetch('/echo').then(r => r.json()).then(r => r.method)
+events []
+
+=== API-57 P0 A request that a route sends again is the same
+# playwright tests/page/page-request-intercept.spec.ts RO-138, RO-140, tests/library/browsercontext-fetch.spec.ts FE-154 (Apache-2.0)
+goto /empty.html
+add-cookies [{"name": "a", "value": "b", "url": "{PREFIX}/"}]
+mock page **/echo <<
+  fetch
+  answer {"sent": {"method": "PUT", "body": "data", "headers": {"x-mine": "1", "content-type": "text/plain;charset=UTF-8", "cookie": "a=b", "content-length": "4"}}}
+  fulfill {"from": true}
+>>
+want "data" fetch('/echo', {method: 'PUT', body: 'data', headers: {'x-mine': '1'}}).then(r => r.json()).then(r => r.body)
+events []
+
+=== API-58 P1 Routes that go away while they ask the server
+# playwright tests/library/unroute-behavior.spec.ts RO-200, RO-201 (Apache-2.0)
+goto /empty.html
+repeat who=page,context <<<
+  route /a-{who} delay=100ms body=a
+  route /b-{who} delay=400ms body=b
+  mock {who} **/a-{who} <<
+    fetch
+    fulfill {"from": true, "body": "mocked"}
+  >>
+  mock {who} **/b-{who} <<
+    fetch
+    fulfill {"from": true, "body": "mocked"}
+  >>
+  start want ["mocked", "mocked"] Promise.all(['/a-{who}', '/b-{who}'].map(path => fetch(path).then(r => r.text())))
+  requested /a-{who}
+  requested /b-{who}
+  unroute-all {who}
+  finish
+>>>
+events []

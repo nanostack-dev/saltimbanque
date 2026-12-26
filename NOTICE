@@ -11,6 +11,10 @@ This product includes software from Playwright, licensed under the Apache Licens
   (https://github.com/puppeteer/puppeteer), available under the Apache 2.0
   license (https://github.com/puppeteer/puppeteer/blob/master/LICENSE).
 
-internal/injected embeds a minified build of Playwright's injected script.
+internal/injected embeds minified builds of Playwright's injected script, storage script,
+snapshotter and clock, and has scripts adapted from it. So is internal/webauthn.
+internal/devices has Playwright's list of devices.
 conformance ports tests and fixtures from Playwright (Apache License 2.0) and
 Cypress (MIT License, Copyright (c) 2023 Cypress.io).
+internal/imagediff is written after pixelmatch (ISC License, Copyright (c) 2019,
+Mapbox), with its licence in internal/imagediff/LICENSE.

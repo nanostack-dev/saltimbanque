@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
 )
 
@@ -166,30 +167,10 @@ func (l *Locator) BoundingBox(ctx context.Context) (*Rect, error) {
 	return box, err
 }
 
-// AriaSnapshot returns the accessibility tree as YAML.
-func (l *Locator) AriaSnapshot(ctx context.Context) (string, error) {
-	return readOne[string](ctx, l, "read accessibility tree", injected.ReadAriaSnapshot)
-}
-
 // Evaluate calls a JavaScript function with the element as first argument, in the
 // page's own world, and decodes its JSON result into out, which may be nil.
 func (l *Locator) Evaluate(ctx context.Context, js string, out any, args ...any) error {
-	return l.act(ctx, "evaluate", func(ctx context.Context, s *spot) error {
-		el, err := s.reach(ctx)
-		if err != nil {
-			return err
-		}
-		defer el.release()
-		node, err := el.adopt(ctx, mainWorld)
-		if err != nil {
-			return err
-		}
-		defer node.release()
-		// The new line ends a comment at the end of js.
-		fn := "function(...args) { const f = (" + js + "\n); return typeof f === 'function' ? f(this, ...args) : f }"
-		// It is never repeated, because it can have side effects.
-		return userError(node.call(ctx, fn, out, args...))
-	})
+	return l.evaluate(ctx, js, false, args, func(_ home, _ driver.World, v driver.Value) error { return decodeResult(v, out) })
 }
 
 // State is a condition of an element.
@@ -217,7 +198,7 @@ func (l *Locator) WaitFor(ctx context.Context, state State) error {
 }
 
 func (l *Locator) waitFor(ctx context.Context, op string, states ...string) error {
-	return l.act(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.change(ctx, op, false, func(ctx context.Context, s *spot) error {
 		_, err := s.wait(ctx, states...)
 		return err
 	})
@@ -234,7 +215,7 @@ func (l *Locator) waitUntilGone(ctx context.Context, op, expression string) erro
 
 // ScrollIntoViewIfNeeded scrolls until the element is visible on the screen.
 func (l *Locator) ScrollIntoViewIfNeeded(ctx context.Context) error {
-	return l.act(ctx, "scroll", func(ctx context.Context, s *spot) error {
+	return l.change(ctx, "scroll", false, func(ctx context.Context, s *spot) error {
 		el, err := s.reach(ctx, hoverStates...)
 		if err != nil {
 			return err
@@ -250,20 +231,16 @@ func (l *Locator) ScrollIntoViewIfNeeded(ctx context.Context) error {
 // Screenshot captures the element, after it was scrolled into view.
 func (l *Locator) Screenshot(ctx context.Context, opts ...ScreenshotOption) ([]byte, error) {
 	const op = "screenshot"
-	if newScreenshotConfig(opts).fullPage {
-		return nil, l.invalidOption(op, fmt.Errorf("%w: FullPage does not work with an element, use the Screenshot method of the page", ErrInvalid))
+	cfg, err := newScreenshotConfig(opts)
+	if err == nil {
+		err = cfg.checkElement()
+	}
+	if err != nil {
+		return nil, l.invalidOption(op, err)
 	}
 	var image []byte
-	err := l.act(ctx, op, func(ctx context.Context, s *spot) error {
-		el, err := s.reach(ctx, hoverStates...)
-		if err != nil {
-			return err
-		}
-		defer el.release()
-		image, err = el.screenshot(ctx, opts...)
-		if errors.Is(err, errNoLayout) {
-			return &obstacle{kind: ErrNotReady, reason: errNoLayout.Error()}
-		}
+	err = l.change(ctx, op, false, func(ctx context.Context, s *spot) error {
+		image, err = s.picture(ctx, cfg)
 		return err
 	})
 	return image, err

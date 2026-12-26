@@ -43,6 +43,7 @@ func TestSchemaAgreesWithParse(t *testing.T) {
 		"steps:\n  - expect: button \"a \\\"b\\\"\"\n    state: hidden\n",
 		"steps:\n  - select: listbox\n    index: 0\n  - press: Enter\n",
 		"steps:\n  - click: {text: 5}\n    dialog: dismiss\n",
+		"clock: 2026-12-24T09:00:00Z\nsteps:\n  - clock: {pause_at: 2026-12-24T09:00:00.5-05:00}\n  - clock: {resume: true}\n  - clock: {run_for: 1h30m0.5s}\n",
 	}
 	for _, source := range valid {
 		mustParse(t, source)
@@ -60,6 +61,7 @@ func TestSchemaAgreesWithParse(t *testing.T) {
 		"click: button\n    timeout_ms: 0", "click: button\n    timeout_ms: 5s", "click: button\n    position: {x: 1}",
 		"click: button\n    dialog: ok", "click: button\n    modifiers: [Ctrl]", "upload: button\n    files: []",
 		"screenshot: a b", "read: status\n    save_as: 5", "click: button\n    frame: []",
+		"clock: 30m", "clock: {}", "clock: {run_for: 30}", "clock: {run_for: -30s}", "clock: {resume: false}", "clock: {pause_at: '2026-12-24'}", "clock: {run_for: 5s, resume: true}",
 	} {
 		source := "steps:\n  - " + step + "\n"
 		if _, err := Parse([]byte(source)); err == nil {

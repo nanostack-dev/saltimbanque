@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/bridge"
 )
 
 // shared is the browser of the test program.
@@ -50,11 +51,11 @@ func New(t testing.TB, opts ...saltimbanque.ContextOption) *Page {
 
 func newPage(t tester, opts []saltimbanque.ContextOption) *Page {
 	t.Helper()
-	keep, err := keepScreenshot()
+	keep, err := chosenArtifacts()
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := open(opts)
+	page, err := open(keep, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,16 +63,28 @@ func newPage(t tester, opts []saltimbanque.ContextOption) *Page {
 	t.Cleanup(func() {
 		t.Helper()
 		p.s.end()
+		p.s.endTrace()
+		if keep.video != KeepNever && !keep.video.wants(p.s.Failed()) {
+			bridge.DropVideos(page.Context()) // the close does not wait for their last picture then
+		}
 		if err := page.Context().Close(); err != nil && !errors.Is(err, saltimbanque.ErrClosed) {
 			t.Fatal(fmt.Sprintf("close the page: %v", err))
 		}
+		p.s.saveVideos()
 	})
+	if err := p.s.startTrace(); err != nil {
+		t.Fatal(err)
+	}
 	return p
 }
 
-func open(opts []saltimbanque.ContextOption) (*saltimbanque.Page, error) {
+func open(keep artifacts, opts []saltimbanque.ContextOption) (*saltimbanque.Page, error) {
 	shared.mu.Lock()
-	opts = slices.Concat(shared.config.Context, opts)
+	first := shared.config.Context
+	if keep.video != KeepNever {
+		first = append(slices.Clone(first), saltimbanque.RecordVideo(shared.config.VideoOptions...))
+	}
+	opts = slices.Concat(first, opts)
 	shared.mu.Unlock()
 	b, err := browser(nil)
 	if err != nil {
@@ -122,13 +135,27 @@ func (p *Page) Timeout(d time.Duration) *Page {
 	return &Page{&inner, p.raw}
 }
 
+// Scope is a *Locator or a *FrameLocator, for Within.
+type Scope interface{ unwrapScope() saltimbanque.Scope }
+
+func (l *Locator) unwrapScope() saltimbanque.Scope      { return l.raw }
+func (f *FrameLocator) unwrapScope() saltimbanque.Scope { return f.raw }
+
+// Within finds the same elements, but only inside an element that outer finds, or inside its
+// iframe when outer is a FrameLocator. First, Last and Nth then count inside each of them.
+//
+//	second := p.GetByRole("cell").Nth(1)
+//	p.Expect(second.Within(p.GetByRole("row"))).ToHaveText([]string{"Ada", "Bob"})
+func (l *Locator) Within(outer Scope) *Locator {
+	return &Locator{l.s, l.raw.Within(outer.unwrapScope())}
+}
+
 // Expect starts an expectation on an element. A message comes first in the failure:
 //
 //	p.Expect(menu, "should be signed in").ToBeVisible()
 func (p *Page) Expect(l *Locator, message ...string) *Expectation {
 	inner := *l.s
-	inner.test = p.s.test
-	inner.base = p.s.base
+	inner.test, inner.base, inner.try = p.s.test, p.s.base, p.s.try
 	if p.s.limit > 0 {
 		inner.limit = p.s.limit
 	}
@@ -141,6 +168,16 @@ func (p *Page) ExpectPage(message ...string) *PageExpectation {
 	inner := *p.s
 	inner.message = strings.Join(message, " ")
 	return &PageExpectation{&inner, saltimbanque.ExpectPage(p.raw)}
+}
+
+// ExpectResponse starts an expectation on an answer to an APIContext, with a message as in
+// Expect.
+//
+//	p.ExpectResponse(p.API().Get("/health")).ToBeOK()
+func (p *Page) ExpectResponse(r *APIResponse, message ...string) *ResponseExpectation {
+	inner := *p.s
+	inner.message = strings.Join(message, " ")
+	return &ResponseExpectation{&inner, saltimbanque.ExpectResponse(r.raw)}
 }
 
 // Next is saltimbanque.Next: it runs action and returns the first event for which match
@@ -167,3 +204,6 @@ func (p *Page) Fatalf(format string, args ...any) {
 	p.s.Helper()
 	p.s.fail(fmt.Sprintf(format, args...))
 }
+
+// MarshalJSON fails, as that of saltimbanque.JSHandle does.
+func (h *JSHandle) MarshalJSON() ([]byte, error) { return h.raw.MarshalJSON() }

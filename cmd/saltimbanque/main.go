@@ -26,7 +26,8 @@ const (
 
 const usage = `saltimbanque drives a browser. It waits and checks like Playwright, without Node.js.
 
-  saltimbanque install               download the tested browser
+  saltimbanque install [--headed]    download the tested browser; with --headed the one
+                                     that has a window
   saltimbanque run FILE [options]    run a step file in a browser
   saltimbanque check FILE...         check step files without a browser
   saltimbanque version               print versions
@@ -37,6 +38,10 @@ Options of run:
                                 keep it out of all output; [NAME=]VARIABLE names both
   --file NAME=PATH              the file that an upload step calls NAME
   --out DIRECTORY               save screenshots and downloads, and a picture of a failure
+  --trace FILE                  record each step with the page before and after it; look at
+                                it with: npx playwright show-trace FILE
+  --video FILE.mp4              film the page; .webm and .gif need ffmpeg
+  --video-with-secrets          also when the script has a secret, which a video cannot cover
   --json                        print the result as JSON
   --headed                      show the browser window
   --browser NAME                use this browser: ` + string(saltimbanque.Chromium) + `
@@ -141,10 +146,16 @@ func (a *app) version(args []string) int {
 }
 
 func (a *app) install(ctx context.Context, args []string) int {
-	if err := noArguments("install", args); err != nil {
+	flags := flag.NewFlagSet("install", flag.ContinueOnError)
+	headed := flags.Bool("headed", false, "")
+	others, err := parse(flags, args)
+	if err == nil && len(others) > 0 {
+		err = errors.New("install takes no arguments, only --headed")
+	}
+	if err != nil {
 		return a.misuse(err)
 	}
-	path, downloaded, err := install.Install(ctx, a.progress())
+	path, downloaded, err := install.Install(ctx, *headed, a.progress())
 	if a.terminal {
 		fmt.Fprint(a.err, "\r\033[K")
 	}

@@ -4,18 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
-	"time"
-
-	"github.com/nanostack-dev/saltimbanque/internal/trace"
 )
 
-// Tracing records what a context does. It costs nothing until Start.
+// Tracing records what a context does, for Playwright's trace viewer. It costs nothing until
+// Start.
 //
 //saltimbanquetest:wrap
 type Tracing struct {
@@ -28,9 +23,14 @@ type Tracing struct {
 // Tracing returns the recorder of the context.
 func (c *BrowserContext) Tracing() *Tracing { return &c.tracing }
 
-type traceConfig struct{ title string }
+type traceConfig struct {
+	title     string
+	noFilm    bool
+	sources   bool
+	snapshots []string // nil for the default
+}
 
-// TraceOption changes Tracing.Start.
+// TraceOption changes Tracing.Start, and TraceTitle also Tracing.StartChunk.
 type TraceOption interface{ applyTrace(*traceConfig) }
 
 type traceOption func(*traceConfig)
@@ -42,17 +42,53 @@ func TraceTitle(title string) TraceOption {
 	return traceOption(func(c *traceConfig) { c.title = title })
 }
 
-// Start records the actions of the program and the requests of the pages, until Stop.
+// TraceScreenshots says whether the trace has the film strip: small pictures of the pages
+// while they change. It has one by default.
+func TraceScreenshots(v bool) TraceOption {
+	return traceOption(func(c *traceConfig) { c.noFilm = !v })
+}
+
+// TraceSources adds the Go files that made the calls, so that the viewer shows them. Whoever
+// gets the trace can read them.
+func TraceSources() TraceOption {
+	return traceOption(func(c *traceConfig) { c.sources = true })
+}
+
+// The kinds of TraceSnapshots.
+const (
+	snapshotDOM    = "dom"
+	snapshotAria   = "aria"
+	snapshotScreen = "screen"
+)
+
+// TraceSnapshots says what is kept of the page before and after each action: "dom", its
+// document, which is the default, "aria", what assistive technology reads, and "screen", a
+// picture. Without a kind there are none, and the trace is smaller and its actions are faster.
+//
+//	err := tracing.Start(ctx, saltimbanque.TraceSnapshots("dom", "screen"))
+func TraceSnapshots(kinds ...string) TraceOption {
+	return traceOption(func(c *traceConfig) { c.snapshots = append([]string{}, kinds...) })
+}
+
+// Start records the actions of the program and what the pages do, until Stop: documents,
+// requests with their contents, messages of the console, errors and dialogs.
 //
 //	if err := page.Context().Tracing().Start(ctx); err != nil {
 //		return err
 //	}
 //	_, err := page.Goto(ctx, "https://example.com")
 //	return errors.Join(err, page.Context().Tracing().Stop(ctx, "trace.zip"))
+//
+// While it runs, each action takes longer, most of all on a page with a large document.
+//
+// The file has cookies, tokens and all else that the pages send and show, but not what
+// AddSecrets and the option Secret name. The first time that the context gets to know a
+// secret, the pictures so far are deleted, because it could be in them. From then on there is
+// one after each action, with the secrets covered.
 func (t *Tracing) Start(ctx context.Context, opts ...TraceOption) error {
 	const op = "start the trace"
 	c := t.context
-	var cfg traceConfig
+	cfg := traceConfig{snapshots: []string{snapshotDOM}}
 	for _, o := range opts {
 		o.applyTrace(&cfg)
 	}
@@ -62,24 +98,18 @@ func (t *Tracing) Start(ctx context.Context, opts ...TraceOption) error {
 	if err != nil {
 		return c.fail(op, "", err)
 	}
-	c.browser.mu.Lock()
-	ready := make([]<-chan struct{}, len(c.pages))
-	for i, p := range c.pages {
-		ready[i] = p.watching()
-	}
-	c.browser.mu.Unlock()
-	for _, told := range ready {
-		select {
-		case <-told:
-		case <-c.browser.lost:
-		case <-ctx.Done():
-			return c.fail(op, "", errors.Join(ctx.Err(), t.drop(r)))
-		}
+	if err := errors.Join(r.settleIn(ctx), c.told(ctx)); err != nil {
+		return c.fail(op, "", errors.Join(err, t.drop(r)))
 	}
 	return nil
 }
 
 func (t *Tracing) begin(cfg traceConfig) (*traceRecording, error) {
+	for _, kind := range cfg.snapshots {
+		if known := []string{snapshotDOM, snapshotAria, snapshotScreen}; !slices.Contains(known, kind) {
+			return nil, fmt.Errorf("%w: TraceSnapshots takes %s, not %q", ErrInvalid, strings.Join(known, ", "), kind)
+		}
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.now != nil {
@@ -97,10 +127,8 @@ func (t *Tracing) begin(cfg traceConfig) (*traceRecording, error) {
 
 // Stop ends the recording and writes it as a zip file, which opens in Playwright's viewer:
 // https://trace.playwright.dev or "npx playwright show-trace". It makes the directories that
-// are missing. An empty path drops the recording.
-//
-// The file has the addresses and headers of all requests, cookies included, but not what
-// AddSecrets and the option Secret name.
+// are missing. An empty path drops the recording, if there is one. After StopChunk there is
+// nothing to write, so the path has to be empty.
 func (t *Tracing) Stop(ctx context.Context, path string) error {
 	const op = "stop the trace"
 	c := t.context
@@ -110,20 +138,106 @@ func (t *Tracing) Stop(ctx context.Context, path string) error {
 	defer t.mu.Unlock()
 	r := t.now
 	t.now = nil
-	if r == nil {
-		if c.Closed() {
-			return c.fail(op, path, fmt.Errorf("%w: a trace ends with its context: stop it before you close the page or the context", ErrClosed))
-		}
-		return c.fail(op, path, fmt.Errorf("%w: nothing is recorded: call Start first", ErrInvalid))
+	switch {
+	case r == nil && path == "":
+		return nil
+	case r == nil:
+		return c.fail(op, path, t.missing())
 	}
-	var err error
-	if path != "" {
-		err = r.save(ctx, path)
-	}
+	err := r.end(ctx, path)
 	if err = errors.Join(err, r.drop()); err != nil {
 		return c.fail(op, path, err)
 	}
 	return nil
+}
+
+// missing says why nothing is recorded.
+func (t *Tracing) missing() error {
+	if t.context.Closed() {
+		return fmt.Errorf("%w: a trace ends with its context: stop it before you close the page or the context", ErrClosed)
+	}
+	return fmt.Errorf("%w: nothing is recorded: call Start first", ErrInvalid)
+}
+
+// StartChunk begins another file in a recording that Start has begun. What was recorded since
+// the last StopChunk is dropped. A program that keeps one context for many tests gets a file
+// for each of them:
+//
+//	if err := tracing.StartChunk(ctx, saltimbanque.TraceTitle("pay by card")); err != nil {
+//		return err
+//	}
+//	err := payByCard(ctx, page)
+//	return errors.Join(err, tracing.StopChunk(ctx, "card.zip"))
+//
+// It takes no option but TraceTitle: Start has said what is recorded.
+func (t *Tracing) StartChunk(ctx context.Context, opts ...TraceOption) error {
+	const op = "start a chunk of the trace"
+	c := t.context
+	var cfg traceConfig
+	for _, o := range opts {
+		o.applyTrace(&cfg)
+	}
+	ctx, cancel := withDefaultTimeout(ctx, c.cfg.actionTimeout)
+	defer cancel()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case t.now == nil:
+		return c.fail(op, "", t.missing())
+	case cfg.noFilm || cfg.sources || cfg.snapshots != nil:
+		return c.fail(op, "", fmt.Errorf("%w: StartChunk takes TraceTitle only: give the others to Start", ErrInvalid))
+	}
+	if err := errors.Join(t.now.startPart(cfg.title), ctx.Err()); err != nil {
+		return c.fail(op, "", err)
+	}
+	return nil
+}
+
+// StopChunk writes what was recorded since Start or StartChunk, as Stop does. The recording
+// goes on, but nothing is kept until StartChunk. The requests are those since Start, because
+// the documents need their style sheets and pictures. An empty path writes nothing.
+func (t *Tracing) StopChunk(ctx context.Context, path string) error {
+	const op = "stop a chunk of the trace"
+	c := t.context
+	ctx, cancel := withDefaultTimeout(ctx, c.cfg.actionTimeout)
+	defer cancel()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.now == nil {
+		return c.fail(op, path, t.missing())
+	}
+	if err := t.now.stopPart(ctx, path); err != nil {
+		return c.fail(op, path, err)
+	}
+	return nil
+}
+
+// Group puts the actions until end under one name in the viewer. A group can have others in
+// it. Without a recording it does nothing.
+//
+//	end := page.Context().Tracing().Group("sign in")
+//	defer end()
+func (t *Tracing) Group(name string) (end func()) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.now == nil {
+		return func() {}
+	}
+	return t.now.group(name)
+}
+
+// close writes a recording that has a file for the end of its context.
+func (t *Tracing) close() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r := t.now
+	if r == nil || r.atClose == "" {
+		return nil
+	}
+	t.now = nil
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultActionTimeout)
+	defer cancel()
+	return errors.Join(r.end(ctx, r.atClose), r.drop())
 }
 
 // drop ends a recording that nobody has stopped: this one, or any when it is nil.
@@ -136,139 +250,4 @@ func (t *Tracing) drop(only *traceRecording) error {
 	}
 	t.now = nil
 	return r.drop()
-}
-
-// traceRecording is the time from Start to Stop.
-type traceRecording struct {
-	context *BrowserContext
-	file    *trace.Recording
-	watched func()            // ends the actions
-	traffic func() []*Request // ends the requests
-	queue   callbackQueue     // writes the requests, away from the dispatcher
-
-	mu    sync.Mutex
-	pages map[*Page]string
-}
-
-func (c *BrowserContext) newTrace(cfg traceConfig) (*traceRecording, error) {
-	dir, err := os.MkdirTemp(c.browser.proc.downloads, "trace-")
-	if err != nil {
-		return nil, err
-	}
-	file, err := trace.New(dir, trace.Start{
-		Browser: string(c.browser.name), Title: cfg.title, TestID: c.cfg.testIDAttribute,
-		BaseURL: c.cfg.baseURL, UserAgent: c.cfg.userAgent, Width: c.cfg.width, Height: c.cfg.height,
-	})
-	if err != nil {
-		return nil, err
-	}
-	r := &traceRecording{context: c, file: file, pages: map[*Page]string{}}
-	r.traffic = c.record(func(q *Request) { r.queue.mustRun(func() { r.request(q) }) })
-	r.watched = c.observe(&observer{before: r.before, aimed: r.aimed, after: r.after})
-	return r, nil
-}
-
-// save writes everything until now.
-func (r *traceRecording) save(ctx context.Context, path string) error {
-	r.watched()
-	for _, q := range r.traffic() {
-		r.request(q)
-	}
-	written := make(chan struct{})
-	r.queue.mustRun(func() { close(written) })
-	select {
-	case <-written:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	r.file.Close()
-	secrets := &r.context.secrets
-	clean := secrets.Text
-	if len(secrets.Secrets()) == 0 {
-		clean = nil
-	}
-	return writeFile(path, func(to io.Writer) error { return r.file.WriteZip(ctx, to, clean) })
-}
-
-// drop deletes what was recorded.
-func (r *traceRecording) drop() error {
-	r.watched()
-	r.traffic()
-	return r.file.Remove()
-}
-
-func (r *traceRecording) before(_ context.Context, a *action) {
-	e := trace.Before{Call: traceCall(a), Time: r.file.At(a.start), Title: a.op, Class: "BrowserContext", Method: traceMethod(a.op), Group: traceGroup(a.op)}
-	if a.target != "" {
-		e.Title += " " + a.target
-	}
-	switch {
-	case a.locator != nil || a.frame != nil:
-		e.Class = "Frame"
-	case a.page != nil:
-		e.Class = "Page"
-	}
-	if a.page != nil {
-		e.Page = r.page(a.page)
-	}
-	if a.parent != nil {
-		e.Parent = traceCall(a.parent)
-	}
-	r.file.Before(e)
-}
-
-func (r *traceRecording) aimed(_ context.Context, a *action, at point) {
-	r.file.Input(trace.Input{Call: traceCall(a), Point: trace.Point{X: at.X, Y: at.Y}})
-}
-
-func (r *traceRecording) after(_ context.Context, a *action) {
-	e := trace.After{Call: traceCall(a), Time: r.file.At(a.end)}
-	if a.err != nil {
-		e.Error = &trace.Error{Name: "Error", Message: a.err.Error()}
-	}
-	r.file.After(e)
-}
-
-func (r *traceRecording) request(q *Request) {
-	e := q.harEntry()
-	e.MonotonicTime = r.file.At(q.start)
-	if q.page != nil {
-		e.PageRef = r.page(q.page)
-	}
-	r.file.Request(e)
-}
-
-// page returns the name of a page in the recording, and tells of it the first time.
-func (r *traceRecording) page(p *Page) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	name := r.pages[p]
-	if name == "" {
-		name = "page@" + strconv.Itoa(len(r.pages)+1)
-		r.pages[p] = name
-		r.file.Page(name, r.file.At(time.Now()))
-	}
-	return name
-}
-
-func traceCall(a *action) string { return "call@" + strconv.FormatInt(a.number, 10) }
-
-// traceMethod writes "wait for URL" as "waitForURL".
-func traceMethod(op string) string {
-	words := strings.Fields(op)
-	for i, w := range words[1:] {
-		words[i+1] = strings.ToUpper(w[:1]) + w[1:]
-	}
-	return strings.Join(words, "")
-}
-
-// traceGroup finds what the viewer hides at first.
-func traceGroup(op string) string {
-	switch {
-	case strings.HasPrefix(op, "read "), op == "count", op == "find frame":
-		return "getter"
-	case slices.Contains([]string{"add init script", "expose", "storage state"}, op):
-		return "configuration"
-	}
-	return ""
 }

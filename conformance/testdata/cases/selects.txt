@@ -1,0 +1,118 @@
+=== SEL-12 P0 Select by index
+# playwright tests/page/page-select-option.spec.ts:65 SO-007 (Apache-2.0)
+goto /input/select.html
+pick select [{"index": 2}] returns=["brown"]
+want ["brown"] result.onInput
+want ["brown"] result.onChange
+
+=== SEL-13 P0 Several parts of a choice must all fit
+# playwright tests/page/page-select-option.spec.ts:72 SO-008, SO-009 (Apache-2.0)
+goto /input/select.html
+pick select [{"value": "green", "label": "Green"}] returns=["green"]
+want ["green"] result.onInput
+want ["green"] result.onChange
+eval () => { document.querySelector('select').value = undefined; }
+fails timeout pick select [{"value": "green", "label": "Brown"}] timeout=700ms
+want "" document.querySelector('select').value
+
+=== SEL-14 P0 Several options
+# playwright tests/page/page-select-option.spec.ts:107 SO-012, SO-013 (Apache-2.0)
+goto /input/select.html
+eval makeMultiple()
+pick select [{"option": "blue"}, {"option": "green"}, {"option": "red"}] returns=["blue","green","red"]
+want ["blue", "green", "red"] result.onInput
+want ["blue", "green", "red"] result.onChange
+goto /input/select.html
+eval makeMultiple()
+pick select [{"value": "blue"}, {"label": "Green"}, {"index": 4}] returns=["blue","gray","green"]
+want ["blue", "gray", "green"] result.onInput
+want ["blue", "gray", "green"] result.onChange
+
+=== SEL-15 P0 A text is the value or the label
+# playwright tests/page/page-select-option.spec.ts:37 SO-003, SO-005 (Apache-2.0)
+goto /input/select.html
+pick select [{"option": "Blue"}] returns=["blue"]
+pick select [{"option": "green"}] returns=["green"]
+content <<
+  <select><option value=1>one</option><option value=x>  two
+  words </option></select>
+>>
+pick select [{"option": "two words"}] returns=["x"]
+
+=== SEL-16 P1 The select leads to another page
+# playwright tests/page/page-select-option.spec.ts:97 SO-011 (Apache-2.0)
+goto /input/select.html
+eval () => document.querySelector('select').addEventListener('input', () => location.href = '/empty.html')
+pick select [{"option": "blue"}]
+soon true location.href.endsWith('/empty.html')
+
+=== SEL-17 P0 Without a choice nothing is selected
+# playwright tests/page/page-select-option.spec.ts:137 SO-016, SO-019, SO-022, SO-023 (Apache-2.0)
+goto /input/select.html
+pick select [] returns=[]
+eval makeMultiple()
+pick select [{"option": "blue"}, {"option": "black"}, {"option": "magenta"}]
+pick select [] returns=[]
+want true [...document.querySelector('select').options].every(o => !o.selected)
+goto /input/select.html
+pick select [{"option": "blue"}]
+pick select []
+want true [...document.querySelector('select').options].every(o => !o.selected)
+
+=== SEL-18 P1 A page without window.Event, and events that bubble
+# playwright tests/page/page-select-option.spec.ts:235 SO-025, SO-014 (Apache-2.0)
+goto /input/select.html
+eval () => { window.Event = null; }
+pick select [{"option": "blue"}]
+want ["blue"] result.onInput
+want ["blue"] result.onChange
+want [["blue"], ["blue"]] [result.onBubblingInput, result.onBubblingChange]
+
+=== SEL-19 P1 Wait for an index, and for the second of two options
+# playwright tests/page/page-select-option.spec.ts:260 SO-027, SO-028 (Apache-2.0)
+goto /input/select.html
+start pick select [{"index": 16}] returns=["scarlet"]
+pending
+eval () => { const o = document.createElement('option'); o.value = 'scarlet'; o.textContent = 'Scarlet'; document.querySelector('select').appendChild(o); }
+finish
+goto /input/select.html
+eval makeMultiple()
+start pick select [{"option": "green"}, {"option": "scarlet"}] returns=["green","scarlet"]
+pending
+eval () => { const o = document.createElement('option'); o.value = 'scarlet'; o.textContent = 'Scarlet'; document.querySelector('select').appendChild(o); }
+finish
+
+=== SEL-20 P1 The input event leaves a shadow root
+# playwright tests/page/page-select-option.spec.ts:296 SO-029 (Apache-2.0)
+content <div id=host></div>
+eval () => { const root = host.attachShadow({ mode: 'open' }); root.innerHTML = '<select><option value=black>Black</option><option value=blue>Blue</option></select>'; window.seen = []; for (const type of ['input', 'change']) { root.querySelector('select').addEventListener(type, e => seen.push([type, e.composed])); document.addEventListener(type, () => seen.push(type + ' outside')); } }
+pick select [{"option": "blue"}] returns=["blue"]
+want [["input", true], "input outside", ["change", false]] seen
+
+=== SEL-21 P1 Wait for a group, and for a dialog that closes
+# playwright tests/page/page-select-option.spec.ts:386 SO-032, SO-034 (Apache-2.0)
+content <select><option>one</option><optgroup label=g disabled><option>two</option></optgroup></select>
+start pick select [{"option": "two"}] returns=["two"]
+pending
+eval () => { document.querySelector('optgroup').disabled = false; }
+finish
+content <div id=d inert><select><option>one</option><option>two</option></select></div>
+start pick select [{"option": "two"}] returns=["two"]
+pending
+eval () => { d.inert = false; }
+finish
+
+=== SEL-22 P1 Two choices for a list that takes one
+# saltimbanque, against SO-010 and SO-018: Playwright takes the first that fits
+goto /input/select.html
+playwright pick select [{"option": "blue"}, {"option": "green"}] returns=["blue"]
+saltimbanque fails invalid text="takes one option, not 2" pick select [{"option": "blue"}, {"option": "green"}]
+
+=== SEL-23 P1 SetChecked
+# playwright tests/page/page-check.spec.ts:110 CH-013 (Apache-2.0)
+content <input id=c type=checkbox>
+set-checked #c true
+want true c.checked
+set-checked #c true
+set-checked #c false
+want false c.checked

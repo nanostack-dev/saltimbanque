@@ -44,6 +44,24 @@ func lockDir(dir, final string) (io.Closer, error) {
 	return io.NopCloser(nil), os.Rename(dir, final)
 }
 
+// holdDir locks the directory of LaunchPersistent for this browser, or fails with errInUse:
+// Windows opens a file only once when nobody shares it.
+func holdDir(dir string) (io.Closer, error) {
+	name, err := syscall.UTF16PtrFromString(filepath.Join(dir, lockName))
+	if err != nil {
+		return nil, err
+	}
+	h, err := syscall.CreateFile(name, syscall.GENERIC_WRITE, 0, nil, syscall.OPEN_ALWAYS, syscall.FILE_ATTRIBUTE_NORMAL, 0)
+	const sharingViolation = syscall.Errno(32)
+	switch {
+	case errors.Is(err, sharingViolation):
+		return nil, errInUse
+	case err != nil:
+		return nil, err
+	}
+	return os.NewFile(uintptr(h), lockName), nil
+}
+
 // isOrphan reports whether the process that made the profile is gone.
 func isOrphan(dir string) bool {
 	raw, err := os.ReadFile(filepath.Join(dir, lockName))

@@ -1,0 +1,229 @@
+=== LCM-01 P0 The same elements in others
+# playwright tests/page/locator-query.spec.ts:243 LO-177 (Apache-2.0)
+content <<
+  <table>
+    <tr><td>a1</td><td>a2</td><td>a3</td></tr>
+    <tr><td>b1</td><td>b2</td><td>b3</td></tr>
+    <tr><td>c1</td><td>c2</td><td>c3</td></tr>
+  </table>
+  <span>outside</span>
+>>
+each getByRole("cell").within(getByRole("row")) ["a1","a2","a3","b1","b2","b3","c1","c2","c3"] e => e.textContent
+each getByRole("cell").nth(1).within(getByRole("row")) ["a2","b2","c2"] e => e.textContent
+each getByRole("cell").last().within(getByRole("row")) ["a3","b3","c3"] e => e.textContent
+each getByRole("cell").nth(1).within(getByRole("row").nth(2)) ["c2"] e => e.textContent
+count locator("span").within(getByRole("row")) 0
+each getByRole("cell").nth(1).within(getByRole("row")).nth(1) ["b2"] e => e.textContent
+
+=== LCM-02 P1 A locator in another, with and and or
+# playwright tests/page/locator-query.spec.ts:228 LO-176 (Apache-2.0)
+content <<
+  <div>one <span>two</span> <button>three</button> </div>
+  <span>four</span>
+  <button>five</button>
+>>
+each locator("button").within(locator("div")) ["three"] e => e.textContent
+each locator("button").or(locator("span")).within(locator("div")) ["two","three"] e => e.textContent
+each locator("button").and(getByRole("button")).within(locator("div")) ["three"] e => e.textContent
+click locator("button").within(locator("div"))
+
+=== LCM-03 P1 Within an iframe
+# playwright tests/page/locator-query.spec.ts:272 LO-179 (Apache-2.0)
+content <<
+  <button>outside</button>
+  <iframe id=f srcdoc="<section id=target><button>inside</button></section><button>beside</button>"></iframe>
+>>
+each getByRole("button").within(frameLocator("#f")) ["inside","beside"] e => e.textContent
+each getByRole("button").within(frameLocator("#f").locator("section")) ["inside"] e => e.textContent
+each frameLocator("#f").getByRole("button").within(frameLocator("#f").locator("section")) ["inside"] e => e.textContent
+each getByRole("button").first().within(locator("iframe").contentFrame()) ["inside"] e => e.textContent
+click getByRole("button").within(frameLocator("#f").locator("section"))
+
+=== LCM-04 P1 An iframe inside an element
+# saltimbanque: no upstream case. The iframe of the locator is looked for in the outer element.
+content <<
+  <div id=a><iframe srcdoc="<button>first</button>"></iframe></div>
+  <div id=b><iframe srcdoc="<button>second</button>"></iframe></div>
+>>
+saltimbanque each frameLocator("iframe").getByRole("button").within(locator("#b")) ["second"] e => e.textContent
+saltimbanque fails invalid text="another frame" click frameLocator("#x").locator("button").within(frameLocator("#y").locator("div"))
+playwright fails any text="Frame locators are not allowed" click frameLocator("iframe").getByRole("button").within(locator("#b"))
+
+=== LCM-05 P1 A name changes nothing
+# playwright tests/page/locator-convenience.spec.ts:203 LO-073, LO-074, LO-078 (Apache-2.0)
+content <section><button onclick="window.clicks = (window.clicks || 0) + 1">Pay</button><button>Other</button></section>
+click getByRole("button", {name: "Pay"}).describe("the \"first\" one >> nth=1")
+click locator("section").describe("all").getByRole("button").describe("buttons").first()
+want 2 window.clicks
+saltimbanque fails ambiguous text="buttons for all" click getByRole("button").describe("buttons for all")
+playwright fails ambiguous click getByRole("button").describe("buttons for all")
+fails timeout click locator("#none").describe("lost") timeout=300ms
+
+=== LCM-10 P1 The locator that people should use
+# playwright tests/library/selector-generator.spec.ts:46 GN-028, GN-029, GN-031, GN-032, GN-033, GN-035, GN-042, GN-049, GN-051, GN-055, GN-065, GN-082 (Apache-2.0)
+content <<
+  <button><span>text</span></button>
+  <div role=button id=b><span>Issues 23</span></div>
+  <p>Text  some
+
+
+   more 	 text   </p>
+  <input placeholder="Foo b ar"/>
+  <input type=button value="Click me">
+  <em>23 Bugs</em>
+  <select><option>foo</option></select>
+  <select mark=1><option>bar</option></select>
+  <div data-testid=total><i>12.00</i></div>
+  <div id=my_id style="width:9px;height:9px"></div>
+  <u title="Close this" style="display:inline-block;width:9px;height:9px"></u>
+>>
+normalized locator("button") getByRole("button", {name: "text"})
+normalized locator("#b") getByRole("button", {name: "Issues"})
+normalized locator("p") getByText("Text some more text")
+normalized locator("input").first() getByRole("textbox", {name: "Foo b ar"})
+normalized locator("input").last() getByRole("button", {name: "Click me"})
+normalized locator("em") getByText("Bugs")
+normalized locator("[mark]") getByRole("combobox").nth(1)
+normalized locator("[data-testid]") getByTestId("total")
+normalized locator("#my_id") locator("#my_id")
+normalized locator("u") getByTitle("Close this")
+saltimbanque fails ambiguous normalized locator("select") locator("select")
+playwright normalized locator("select") getByRole("combobox").first()
+
+=== LCM-11 P1 The better locator in an iframe
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:137 AR-052, AR-083 (Apache-2.0)
+goto /frames/nested-frames.html
+wait-load load
+normalized frameLocator("frame,iframe").first().frameLocator("iframe").last().locator("div") locator("iframe[name=\"2frames\"]").contentFrame().locator("iframe[name=\"dos\"]").contentFrame().getByText("Hi, I'm frame")
+
+=== LCM-12 P2 No better locator without an element
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:150 AR-052 (Apache-2.0)
+content <p>text</p>
+saltimbanque fails notfound,timeout normalized locator("button") locator("button") timeout=300ms
+playwright fails any text="No element matching" normalized locator("button") locator("button")
+
+=== LCM-20 P1 A box around the element
+# playwright tests/page/locator-highlight.spec.ts:22 LO-114, LO-193, LO-195 (Apache-2.0)
+options viewport=300x300
+content <body style="margin:0"><button style="position:absolute;left:50px;top:50px;width:100px;height:100px;border:0;background:white"></button>
+highlight one button "background: rgb(255, 0, 0)"
+soon-picture pixel=100,100,#ff0000 pixel=20,20,#ffffff
+eval document.querySelector('button').style.left = '150px'
+soon-picture pixel=200,100,#ff0000 pixel=100,60,#ffffff
+click button timeout=3s
+unhighlight one
+soon-picture pixel=200,100,#ffffff
+
+=== LCM-21 P1 The boxes come back in a new document
+# playwright tests/library/locator-highlight.spec.ts:114 LO-196, LO-197 (Apache-2.0)
+options viewport=300x300
+content <body style="margin:0"><button style="position:absolute;left:0;top:0;width:100px;height:100px;border:0"></button><p style="position:absolute;margin:0;left:200px;top:0;width:100px;height:100px"></p>
+highlight one button "background: rgb(255, 0, 0)"
+highlight two p "background: rgb(0, 0, 255)"
+soon-picture pixel=50,50,#ff0000 pixel=250,50,#0000ff
+goto /empty.html
+content <body style="margin:0"><button style="position:absolute;left:0;top:150px;width:100px;height:100px;border:0"></button>
+soon-picture pixel=50,200,#ff0000
+hide-highlights
+soon-picture pixel=250,50,#ffffff
+
+=== LCM-22 P1 A box in an iframe
+# playwright tests/library/locator-highlight.spec.ts:189 LO-199 (Apache-2.0)
+options viewport=300x300
+content <<
+  <body style="margin:0"><style>button { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border: 0; background: white }</style>
+  <button></button>
+  <iframe style="position:absolute;border:0;left:100px;top:0" srcdoc="<style>button { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border: 0; background: white }</style><button></button>"></iframe>
+>>
+highlight outer locator("button") "background: rgb(255, 0, 0)"
+highlight inner frameLocator("iframe").locator("button") "background: rgb(0, 0, 255)"
+soon-picture pixel=25,25,#ff0000 pixel=125,25,#0000ff
+unhighlight outer
+soon-picture pixel=25,25,#ffffff pixel=125,25,#0000ff
+unhighlight inner
+soon-picture pixel=125,25,#ffffff
+
+=== LCM-30 P0 Only visible elements
+# playwright tests/library/browsercontext-basic.spec.ts:86 BC-084 (Apache-2.0)
+options onlyvisible
+content <<
+  <section hidden><button data-testid="save">Save</button></section>
+  <section style="display: contents">
+    <button data-testid="save" onclick="this.textContent = 'Saved'">Save<span hidden>marker</span></button>
+  </section>
+  <iframe srcdoc="<button hidden>Save</button><button>Save</button>"></iframe>
+>>
+count getByTestId("save") 1
+count getByTestId("save").filter({visible: true}).first() 1
+count locator("section").first().getByTestId("save") 1
+count locator("body").filter({has: getByTestId("save").first().getByText("marker")}) 1
+each "button >> nth=0" ["Savemarker"] e => e.textContent
+each getByTestId("save").last() ["Savemarker"] e => e.textContent
+count locator("section").getByTestId("save") 1
+count getByTestId("save").within(locator("section")) 1
+count getByTestId("save").filter({has: getByText("marker")}) 1
+count getByTestId("save").and(locator("button")).or(locator("missing")) 1
+count getByTestId("save").describe("save button") 1
+click getByTestId("save")
+each getByTestId("save") ["Saved"] e => e.textContent
+count frameLocator("iframe").getByText("Save") 1
+count frameLocator("iframe").first().getByText("Save").first() 1
+count getByText("Save").within(locator("iframe").contentFrame()) 1
+count locator("section[hidden]") 0
+count getByTestId("save").filter({visible: false}) 1
+count getByTestId("save").filter({visible: false}).first() 1
+count getByTestId("save").filter({visible: false}).describe("hidden save").first() 1
+
+=== LCM-40 P1 A selector engine
+# playwright tests/library/selectors-register.spec.ts:29 SE-160, SE-162 (Apache-2.0)
+options engine='tag={ queryAll: (root, body) => Array.from(root.querySelectorAll(body)) }' engine='tag2={ queryAll: (root, body) => Array.from(root.querySelectorAll(body)) }'
+content <div><span></span></div><div></div>
+each "tag=DIV" ["DIV","DIV"] e => e.nodeName
+each "tag=SPAN" ["SPAN"] e => e.nodeName
+each "tag2=DIV >> tag=SPAN" ["SPAN"] e => e.nodeName
+each "tag=DIV >> nth=1" ["DIV"] e => e.nodeName
+fails any text="Unknown engine \"tAG\" while parsing selector tAG=DIV" count "tAG=DIV" 1
+content <p>next</p>
+count "tag=p" 1
+
+=== LCM-41 P1 A selector engine in the world of the page
+# playwright tests/library/selectors-register.spec.ts:92 SE-163 (Apache-2.0)
+options pageengine='main={ queryAll: () => window.__answer ? [window.__answer, document.body, document.documentElement] : [] }' engine='isolated={ queryAll: () => window.__answer ? [window.__answer] : [] }'
+content <div><span><section></section></span></div>
+eval window.__answer = document.querySelector('span'), 0
+each "main=ignored" ["SPAN","BODY","HTML"] e => e.nodeName
+each "css=div >> main=ignored >> nth=0" ["SPAN"] e => e.nodeName
+count "isolated=ignored" 0
+count "css=div >> isolated=ignored" 0
+each "main=ignored >> css=section" ["SECTION"] e => e.nodeName
+
+=== LCM-42 P1 What a selector engine does later changes nothing
+# playwright tests/page/selectors-register.spec.ts:22 SE-154, SE-155, SE-156, SE-157, SE-158 (Apache-2.0)
+options engine='later={ queryAll(root, body) { const all = Array.from(root.querySelectorAll(body)); for (const e of all) Promise.resolve().then(() => e.textContent = "modified"); return all; } }'
+content <div>Hello</div>
+text "later=div" "Hello"
+want "modified" document.querySelector('div').textContent
+
+=== LCM-43 P2 A selector engine for each element
+# playwright tests/library/selectors-register.spec.ts:156 SE-166 (Apache-2.0)
+options engine='value={ queryAll: (root, body) => root && root.value && root.value.includes(body) ? [root] : [] }'
+content <input id=input1 value=value1><input id=input2 value=value2>
+each "input >> value=value2" ["input2"] e => e.id
+
+=== LCM-44 P2 A selector engine that returns no elements
+# playwright tests/library/selectors-register.spec.ts:171 SE-167 (Apache-2.0)
+options engine='fake={ queryAll: () => [[document.body]] }' pageengine='fakepage={ queryAll: () => [[document.body]] }'
+content <p>text</p>
+fails any text="[object Array]" click "fake=value2"
+fails any text="[object Array]" click "fakepage=value2"
+
+=== LCM-45 P1 A box with an engine of the page's world
+# playwright tests/library/locator-highlight.spec.ts:152 LO-198 (Apache-2.0)
+options viewport=300x300 pageengine='shown={ queryAll: (root, body) => window.__on ? Array.from(root.querySelectorAll(body)) : [] }'
+content <body style="margin:0"><button style="position:absolute;left:0;top:0;width:100px;height:100px;border:0;background:white"></button>
+highlight one "shown=button" "background: rgb(255, 0, 0)"
+soon-picture pixel=50,50,#ffffff
+eval window.__on = true
+soon-picture pixel=50,50,#ff0000
+unhighlight one
+soon-picture pixel=50,50,#ffffff

@@ -26,6 +26,19 @@ type Config struct {
 	// Screenshot says for which tests a picture of the page is kept, KeepOnFailure by
 	// default. The variable SALTIMBANQUE_SCREENSHOT wins over it.
 	Screenshot Keep
+
+	// Trace says for which tests a trace is kept, which shows each step of the test in
+	// Playwright's viewer. KeepNever is the default, because it makes every test slower: turn it
+	// on where nobody can run the test again, as in CI. The variable SALTIMBANQUE_TRACE wins
+	// over it.
+	Trace        Keep
+	TraceOptions []saltimbanque.TraceOption
+
+	// Video says for which tests the videos of all pages are kept. KeepNever is the default. The
+	// variable SALTIMBANQUE_VIDEO wins over it. A test whose context knows a secret has no video
+	// without saltimbanque.VideoWithSecrets among the options.
+	Video        Keep
+	VideoOptions []saltimbanque.VideoOption
 }
 
 // Keep says for which tests a file is kept. It goes to the artifacts of the test: run
@@ -38,18 +51,15 @@ const (
 	KeepAlways    Keep = "on"
 )
 
-// keepScreenshot returns the choice of the variable, or else of Config.
-func keepScreenshot() (Keep, error) {
-	const variable = "SALTIMBANQUE_SCREENSHOT"
+// keeps returns the choice of a variable, or else that of Config, or else the default.
+func keeps(variable, field string, chosen, byDefault Keep) (Keep, error) {
 	where, keep := variable, Keep(os.Getenv(variable))
 	if keep == "" {
-		shared.mu.Lock()
-		where, keep = "Config.Screenshot", shared.config.Screenshot
-		shared.mu.Unlock()
+		where, keep = "Config."+field, chosen
 	}
 	switch keep {
 	case "":
-		return KeepOnFailure, nil
+		return byDefault, nil
 	case KeepNever, KeepOnFailure, KeepAlways:
 		return keep, nil
 	}
@@ -128,14 +138,19 @@ type program struct {
 }
 
 func (*program) Helper()                    {}
+func (p *program) Name() string             { return p.name }
 func (p *program) Failed() bool             { return p.failed.Load() }
 func (p *program) Cleanup(fn func())        { p.cleanup = append(p.cleanup, fn) }
 func (p *program) Context() context.Context { return p.ctx }
 func (p *program) Log(args ...any)          { fmt.Fprintf(os.Stderr, "%s: %s\n", p.name, fmt.Sprint(args...)) }
 
-func (p *program) Fatal(args ...any) {
+func (p *program) Error(args ...any) {
 	p.Log(args...)
 	p.failed.Store(true)
+}
+
+func (p *program) Fatal(args ...any) {
+	p.Error(args...)
 	runtime.Goexit()
 }
 

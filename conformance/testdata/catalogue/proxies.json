@@ -1,0 +1,152 @@
+[
+ {
+  "id": "PRX-01",
+  "priority": "P0",
+  "title": "A browser goes through a proxy",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-002, PR-003"
+ },
+ {
+  "id": "PRX-02",
+  "priority": "P0",
+  "title": "A context goes through a proxy",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-018, PR-021, PR-026, PR-027"
+ },
+ {
+  "id": "PRX-03",
+  "priority": "P1",
+  "title": "A proxy without a protocol in its address",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-004, tests/library/browsercontext-proxy.spec.ts PR-029, PR-025"
+ },
+ {
+  "id": "PRX-04",
+  "priority": "P0",
+  "title": "This machine is reached through the proxy too",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-005, tests/library/browsercontext-proxy.spec.ts PR-024"
+ },
+ {
+  "id": "PRX-05",
+  "priority": "P0",
+  "title": "Hosts that go past the proxy",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-006, PR-010, PR-011, tests/library/browsercontext-proxy.spec.ts PR-035"
+ },
+ {
+  "id": "PRX-06",
+  "priority": "P0",
+  "title": "Encrypted addresses go through a tunnel",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-028"
+ },
+ {
+  "id": "PRX-07",
+  "priority": "P0",
+  "title": "A proxy that wants a login",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-007, PR-009, tests/library/browsercontext-proxy.spec.ts PR-032"
+ },
+ {
+  "id": "PRX-08",
+  "priority": "P1",
+  "title": "A tunnel through a proxy that wants a login",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-008"
+ },
+ {
+  "id": "PRX-09",
+  "priority": "P1",
+  "title": "A login with an empty password",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-033"
+ },
+ {
+  "id": "PRX-10",
+  "priority": "P0",
+  "title": "A socks5 proxy",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-012, PR-013, tests/library/browsercontext-proxy.spec.ts PR-036, PR-037"
+ },
+ {
+  "id": "PRX-11",
+  "priority": "P0",
+  "title": "WebSockets go through a proxy",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-016, PR-017"
+ },
+ {
+  "id": "PRX-12",
+  "priority": "P1",
+  "title": "Cookies of this machine through a proxy",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-022"
+ },
+ {
+  "id": "PRX-13",
+  "priority": "P1",
+  "title": "The cookie of a host with one word",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-023"
+ },
+ {
+  "id": "PRX-14",
+  "priority": "P0",
+  "title": "The client of a page uses the proxy of the page",
+  "upstream": "playwright tests/library/fetch-proxy.spec.ts PR-041, PR-043, tests/library/browsercontext-proxy.spec.ts PR-034"
+ },
+ {
+  "id": "PRX-15",
+  "priority": "P0",
+  "title": "The client of a page uses the proxy of the browser",
+  "upstream": "playwright tests/library/fetch-proxy.spec.ts PR-041"
+ },
+ {
+  "id": "PRX-16",
+  "priority": "P0",
+  "title": "A client without a browser uses a proxy",
+  "upstream": "playwright tests/library/fetch-proxy.spec.ts PR-042, PR-045"
+ },
+ {
+  "id": "PRX-17",
+  "priority": "P0",
+  "title": "A client goes past the proxy, at each step of a redirect",
+  "upstream": "playwright tests/library/fetch-proxy.spec.ts PR-044, PR-047"
+ },
+ {
+  "id": "PRX-18",
+  "priority": "P1",
+  "title": "A proxy without a port",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-014, tests/library/browsercontext-proxy.spec.ts PR-038"
+ },
+ {
+  "id": "PRX-90",
+  "priority": "P1",
+  "title": "A proxy that cannot be read",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-001, tests/library/browsercontext-proxy.spec.ts PR-020"
+ },
+ {
+  "id": "PRX-91",
+  "priority": "P2",
+  "title": "A proxy with an emulated user agent",
+  "upstream": "playwright tests/library/proxy.spec.ts PR-015"
+ },
+ {
+  "id": "PRX-92",
+  "priority": "P2",
+  "title": "The launch proxy per-context of older versions",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-019"
+ },
+ {
+  "id": "PRX-93",
+  "priority": "P1",
+  "title": "A login for socks5 and socks4",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-030, PR-031"
+ },
+ {
+  "id": "PRX-94",
+  "priority": "P0",
+  "title": "Two contexts with two logins for one proxy",
+  "upstream": "playwright tests/library/browsercontext-proxy.spec.ts PR-039"
+ },
+ {
+  "id": "PRX-95",
+  "priority": "P1",
+  "title": "The forms of Bypass",
+  "upstream": "playwright tests/library/proxy-pattern.spec.ts PR-040"
+ },
+ {
+  "id": "PRX-96",
+  "priority": "P1",
+  "title": "A proxy that speaks TLS",
+  "upstream": "playwright tests/library/fetch-proxy.spec.ts PR-046"
+ }
+]

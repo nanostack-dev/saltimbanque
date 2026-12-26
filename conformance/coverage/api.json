@@ -1,0 +1,18 @@
+{
+  "not_ported": {
+    "API-90": "TestAPICookiesOfOtherHosts has them, with a dialer in place of the resolver.",
+    "API-91": "The standard library of Go does not read brotli, so the client does not ask for it. When a server sends it all the same, the error says so: TestAPIErrors.",
+    "API-92": "An APIResponse needs no dispose: its content goes with the last reference to it.",
+    "API-93": "JSONBody, RawBody, FormBody and MultipartBody say what a body is, and the errors of Go have types.",
+    "API-94": "A client without a browser is called saltimbanque. A base address that cannot be read is an error.",
+    "API-95": "TestAPIKeepsTheSpellingOfHeaders, TestAPIServerThatDoesNotRead and TestAPIAddressesOfThisMachine have them.",
+    "API-96": "Each connection has a TLS session of its own, and crypto/x509 reads the names.",
+    "API-97": "TestAPIStateInAFile has it.",
+    "API-98": "A context of Go without a deadline gets the limit of Timeouts. There is no 0 for no limit.",
+    "API-99": "saltimbanque starts its own browser."
+  },
+  "partial": {},
+  "differences": {
+    "API-23": "Some servers send deflate without the header of zlib. Browsers read it and so does saltimbanque; Playwright fails."
+  }
+}

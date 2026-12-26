@@ -1,0 +1,128 @@
+[
+ {
+  "id": "WRK-01",
+  "priority": "P0",
+  "title": "A worker, its script and its end",
+  "upstream": "playwright tests/page/workers.spec.ts:26 WO-001, WO-012"
+ },
+ {
+  "id": "WRK-02",
+  "priority": "P0",
+  "title": "What a worker does until it is terminated",
+  "upstream": "playwright tests/page/workers.spec.ts:41 WO-002, WO-008"
+ },
+ {
+  "id": "WRK-03",
+  "priority": "P0",
+  "title": "The page closes while a worker computes",
+  "upstream": "playwright tests/page/workers.spec.ts:55 WO-003"
+ },
+ {
+  "id": "WRK-04",
+  "priority": "P0",
+  "title": "Messages of a worker",
+  "upstream": "playwright tests/page/workers.spec.ts:72 WO-004, WO-006, WO-019"
+ },
+ {
+  "id": "WRK-05",
+  "priority": "P0",
+  "title": "The arguments of a message",
+  "upstream": "playwright tests/page/workers.spec.ts:117 WO-007, playwright tests/page/page-event-console.spec.ts:22 CM-001, CM-009"
+ },
+ {
+  "id": "WRK-06",
+  "priority": "P0",
+  "title": "Messages for functions of a worker alone",
+  "upstream": "playwright tests/page/workers.spec.ts:142 WO-009, WO-010"
+ },
+ {
+  "id": "WRK-07",
+  "priority": "P0",
+  "title": "An error in a worker",
+  "upstream": "playwright tests/page/workers.spec.ts:187 WO-011"
+ },
+ {
+  "id": "WRK-08",
+  "priority": "P0",
+  "title": "Another site ends the workers",
+  "upstream": "playwright tests/page/workers.spec.ts:215 WO-013"
+ },
+ {
+  "id": "WRK-09",
+  "priority": "P0",
+  "title": "A request of a worker belongs to its iframe",
+  "upstream": "playwright tests/page/workers.spec.ts:229 WO-014, WO-015, WO-016"
+ },
+ {
+  "id": "WRK-10",
+  "priority": "P0",
+  "title": "The script of a worker is a request",
+  "upstream": "playwright tests/page/workers.spec.ts:283 WO-017, WO-023"
+ },
+ {
+  "id": "WRK-11",
+  "priority": "P0",
+  "title": "A worker in a worker",
+  "upstream": "playwright tests/page/workers.spec.ts:343 WO-020"
+ },
+ {
+  "id": "WRK-12",
+  "priority": "P0",
+  "title": "Settings of the context in a worker",
+  "upstream": "playwright tests/page/workers.spec.ts:370 WO-021, WO-022"
+ },
+ {
+  "id": "WRK-13",
+  "priority": "P0",
+  "title": "A shared worker starts again",
+  "upstream": "playwright tests/library/shared-worker.spec.ts:19 WO-026"
+ },
+ {
+  "id": "WRK-14",
+  "priority": "P0",
+  "title": "Shared and other workers whose script moved",
+  "upstream": "playwright tests/page/workers.spec.ts:450 WO-032"
+ },
+ {
+  "id": "SVW-01",
+  "priority": "P0",
+  "title": "A service worker, and its end with the context",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:23 CR-001, CR-005, CR-008"
+ },
+ {
+  "id": "SVW-02",
+  "priority": "P0",
+  "title": "A new version of a service worker",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:41 CR-003"
+ },
+ {
+  "id": "SVW-03",
+  "priority": "P0",
+  "title": "A shared worker is no service worker",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:134 CR-006"
+ },
+ {
+  "id": "SVW-04",
+  "priority": "P0",
+  "title": "Who sends a request",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:179 CR-010, CR-017"
+ },
+ {
+  "id": "SVW-05",
+  "priority": "P0",
+  "title": "Offline in a service worker",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:581 CR-020"
+ },
+ {
+  "id": "SVW-06",
+  "priority": "P0",
+  "title": "Messages of a service worker",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:672 CR-025, CR-048"
+ },
+ {
+  "id": "SVW-07",
+  "priority": "P0",
+  "title": "The first line of a service worker",
+  "upstream": "playwright tests/library/chromium/chromium.spec.ts:729 CR-026"
+ }
+]

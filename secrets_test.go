@@ -56,9 +56,38 @@ func TestAddSecrets(t *testing.T) {
 	equal(t, "what the program asks for", m.Text, secret)
 }
 
+// What comes close to a locator can be an element with a part of a secret.
+func TestSecretOverSeveralElements(t *testing.T) {
+	p := openPage(t)
+	content(t, p, `<label for=i>horse</label><input id=i value=a><p>cor<wbr>rect <b>horse</b> battery</p><p>a <i>horses</i>`)
+	p.Context().AddSecrets("correct horse battery")
+	short, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	err := p.GetByText("horse!").Click(short)
+	errorHas(t, err, `"***"`, `"horses"`)
+	if strings.Contains(err.Error(), `getByText("horse")`) {
+		t.Error(err)
+	}
+}
+
+// So can the element that is in the way.
+func TestCoverWithAPartOfASecret(t *testing.T) {
+	p := openPage(t)
+	content(t, p, `<button>Pay</button><p style="position:fixed; inset:0; margin:0">correct <b style="position:absolute; inset:0">horse</b> battery</p>`)
+	click := func() error {
+		short, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		defer cancel()
+		return p.GetByRole("button").Click(short)
+	}
+	errorHas(t, click(), `<b>horse</b>`)
+	p.Context().AddSecrets("correct horse battery")
+	errorHas(t, click(), `<b>***</b>`)
+}
+
 // A page can name its elements at any length. The error is short, and a secret that the
 // cut goes through is not in it.
 func TestLongNamesOfElements(t *testing.T) {
+	t.Parallel()
 	const secret = "sk_live_9f8e7d6c5b4a"
 	p := openPage(t)
 	p.Context().AddSecrets(secret)

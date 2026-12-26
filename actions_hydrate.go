@@ -176,15 +176,14 @@ func (s *spot) scriptsNeed(ctx context.Context, listeners []string, press *injec
 
 // items returns the elements of an array.
 func (h *handle) items(ctx context.Context) ([]*handle, error) {
-	p := h.frame().page
-	properties, err := p.driver.Properties(ctx, h.object)
+	properties, err := h.ctx.js.Properties(ctx, h.object)
 	if err != nil {
-		return nil, p.driverError(err)
+		return nil, h.frame().page.driverError(err)
 	}
 	var list []*handle
 	for _, item := range properties {
-		if strings.Trim(item.Name, "0123456789") == "" {
-			list = append(list, &handle{ctx: h.ctx, object: item.Value})
+		if strings.Trim(item.Name, "0123456789") == "" && item.Value.Object != nil {
+			list = append(list, &handle{ctx: h.ctx, object: *item.Value.Object})
 		}
 	}
 	return list, nil
@@ -216,5 +215,6 @@ func (l *Locator) handles(ctx context.Context) ([]*handle, error) {
 }
 
 // noFrame reports whether an instant attempt failed only because an iframe on the
-// way is not there, or has no document: then nothing matches.
+// way is not there, or has no document: then nothing matches. A page that computes is another
+// matter: who asks it waits.
 func noFrame(err error) bool { return errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotReady) }

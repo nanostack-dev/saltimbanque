@@ -102,7 +102,7 @@ func TestChromium(t *testing.T) {
 }
 
 func webSite(report chan<- []byte) http.Handler {
-	mux := http.NewServeMux()
+	mux, heard := http.NewServeMux(), make(chan struct{}, 1)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write(visitPage)
@@ -128,11 +128,20 @@ func webSite(report chan<- []byte) http.Handler {
 		size, _ := io.Copy(io.Discard, r.Body)
 		fmt.Fprint(w, size)
 	})
-	mux.HandleFunc("GET /stream", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /stream", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "first")
 		w.(http.Flusher).Flush()
-		time.Sleep(200 * time.Millisecond)
+		select {
+		case <-heard:
+		case <-r.Context().Done():
+		}
 		io.WriteString(w, "second")
+	})
+	mux.HandleFunc("GET /heard", func(http.ResponseWriter, *http.Request) {
+		select {
+		case heard <- struct{}{}:
+		default:
+		}
 	})
 	mux.HandleFunc("GET /ws", echoSocket)
 	mux.HandleFunc("POST /report", func(_ http.ResponseWriter, r *http.Request) {

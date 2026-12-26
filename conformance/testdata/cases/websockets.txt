@@ -1,0 +1,467 @@
+=== WSK-01 P0 A connection tells of its messages, in both directions, and of its end
+# playwright tests/library/web-socket.spec.ts WS-001, WS-002, WS-003, WS-004, WS-005, WS-008 (Apache-2.0)
+sockets
+goto /sockets.html
+eval open('/ws')
+soon-events ["open /ws", "received incoming"]
+eval ws.send('outgoing')
+soon-events ["open /ws", "received incoming", "sent outgoing", "received outgoing"]
+eval ws.close()
+soon-events ["open /ws", "received incoming", "sent outgoing", "received outgoing", "close true"]
+
+=== WSK-02 P0 Bytes and long messages arrive as they are
+# playwright tests/library/web-socket.spec.ts WS-006 (Apache-2.0)
+sockets
+goto /sockets.html
+eval open('/ws?quiet')
+soon ["open"] log
+eval ws.send(new TextEncoder().encode('bytes'))
+soon-events ["open /ws?quiet", "sent binary bytes", "received binary bytes"]
+forget
+eval ws.send('long 300000')
+soon-events ["sent long 300000", "received 300000 characters"]
+
+=== WSK-03 P0 A handshake that fails says why
+# playwright tests/library/web-socket.spec.ts WS-007 (Apache-2.0)
+route /ws status=400
+sockets
+goto /sockets.html
+eval open('/ws')
+soon-events ["open /ws", "error Error during WebSocket handshake: Unexpected response code: 400", "close true"]
+
+=== WSK-04 P1 A message that nobody will send ends with the connection
+# playwright tests/library/web-socket.spec.ts WS-009, WS-010 (Apache-2.0)
+sockets
+goto /sockets.html
+eval open('/ws')
+soon-events ["open /ws", "received incoming"]
+start fails any text="Socket closed|the WebSocket is closed" next-frame sent any
+eval ws.close()
+finish
+eval open('/ws')
+soon ["open", "incoming"] log
+start fails any text="has been closed|the page was closed" next-frame sent any
+close page
+finish
+
+=== WSK-05 P1 The connections of a worker are heard too
+# playwright tests/library/web-socket.spec.ts WS-011 (Apache-2.0)
+sockets
+goto /sockets.html
+eval <<
+  void (window.worker = new Worker(URL.createObjectURL(new Blob([`
+    const ws = new WebSocket('ws://{HOST}/ws');
+    ws.onmessage = e => { ws.close(); };
+  `]))))
+>>
+soon-events ["open /ws", "received incoming", "close true"]
+
+=== WSK-06 P1 The headers of the context go with the handshake
+# playwright tests/library/web-socket.spec.ts WS-013, WS-014 (Apache-2.0)
+options headers={"x-shop":"yes"}
+goto /sockets.html
+eval open('/ws?quiet')
+soon ["open"] log
+eval ws.send('header x-shop')
+soon ["open", "yes"] log
+want "yes" <<
+  new Promise(f => {
+    new Worker(URL.createObjectURL(new Blob([`
+      const ws = new WebSocket('ws://{HOST}/ws?quiet');
+      ws.onopen = () => ws.send('header x-shop');
+      ws.onmessage = e => postMessage(e.data);
+    `]))).onmessage = e => f(e.data);
+  })
+>>
+
+=== WSK-07 P1 A navigation ends the connections of the page before
+# saltimbanque, measured on Playwright 1.66.1
+sockets
+goto /sockets.html
+eval open('/ws')
+soon-events ["open /ws", "received incoming"]
+forget
+goto /empty.html
+saltimbanque soon-events ["close true"]
+
+=== WSK-08 P1 An iframe has connections too, and takes them with it
+# saltimbanque, measured on Playwright 1.66.1
+# When a computer is busy, the browser loses one that is opened in the load event of the iframe.
+sockets
+goto /empty.html
+eval <<
+  new Promise(f => {
+    const e = document.createElement('iframe');
+    e.src = '/sockets.html';
+    e.onload = () => f();
+    document.body.append(e);
+  })
+>>
+eval frames[0].open('/ws')
+soon-events ["open /ws", "received incoming"]
+eval document.querySelector('iframe').remove()
+soon-events ["open /ws", "received incoming", "close true"]
+
+=== WSK-20 P0 Without a route for it, a connection is what it was
+# playwright tests/library/route-web-socket.spec.ts WS-015 to WS-022 for no-match (Apache-2.0)
+mock-socket page regex:/zzz/ name="x" note never
+repeat type=blob,arraybuffer/buffer <<
+goto /sockets.html
+eval open('/ws?wait={type.0}', ['chat.v2', 'chat.v1'], '{type.0}')
+want [0, [], ""] [ws.readyState, log, ws.protocol]
+eval fetch('/ws/go/{type.0}')
+soon ["open", "incoming"] log
+want [1, "chat.v2", "ws://{HOST}/ws?wait={type.0}"] [ws.readyState, ws.protocol, ws.url]
+eval ws.send('hi')
+eval ws.send(new Blob(['one']))
+soon-events []
+soon 4 log.length
+eval ws.send('close 1008 oops')
+soon ["open", "incoming", "hi", "{type.0} one", "close 1008 oops true"] log.map(l => l.replace('buffer', 'arraybuffer'))
+want 3 ws.readyState
+>>
+events []
+
+=== WSK-21 P0 A route that passes everything on changes nothing
+# playwright tests/library/route-web-socket.spec.ts WS-015 to WS-022 for pass-through (Apache-2.0)
+mock-socket page regex:/.*/ name="x" <<
+  connect
+  messages page {"*": "server"}
+  messages server {"*": "page"}
+>>
+goto /sockets.html
+eval open('/ws?wait=a', ['chat.v2', 'chat.v1'])
+want [0, []] [ws.readyState, log]
+eval fetch('/ws/go/a')
+soon ["open", "incoming"] log
+want [1, "chat.v2"] [ws.readyState, ws.protocol]
+eval ws.send('hi')
+soon ["open", "incoming", "hi"] log
+eval ws.send(new Blob(['one']))
+soon ["open", "incoming", "hi", "blob one"] log
+eval ws.binaryType = 'arraybuffer'
+eval ws.send(new TextEncoder().encode('two').buffer)
+soon ["open", "incoming", "hi", "blob one", "buffer two"] log
+eval ws.send('close 1008 oops')
+soon ["open", "incoming", "hi", "blob one", "buffer two", "close 1008 oops true"] log
+want 3 ws.readyState
+
+=== WSK-22 P0 A page closes a connection with a code, with and without a route
+# playwright tests/library/route-web-socket.spec.ts WS-020 (Apache-2.0)
+repeat how=no,all <<
+goto /sockets.html
+mock-socket page regex:/{how}zzz|{how}|ws/ name="x" connect
+eval open('/ws?quiet')
+soon ["open"] log
+want 2 (ws.close(3002, 'oops'), ws.readyState)
+soon ["open", "close 3002 oops true"] log
+want 3 ws.readyState
+soon "3002 oops" fetch('/ws/closed').then(r => r.text())
+>>
+
+=== WSK-23 P0 A server that is lost is an error and a close
+# playwright tests/library/route-web-socket.spec.ts WS-018, WS-019 (Apache-2.0)
+route /lost destroy
+repeat pattern=zzz,.* <<
+new-page
+mock-socket page regex:/{pattern}/ name="x" connect
+goto /sockets.html
+eval open('/lost')
+soon ["error", "close 1006  false"] log
+want 3 ws.readyState
+eval open('/ws?quiet')
+soon ["open"] log
+eval ws.send('garbage')
+soon ["open", "error", "close 1006  false"] log
+>>
+
+=== WSK-24 P1 An address without a scheme is one of the page
+# playwright tests/library/route-web-socket.spec.ts WS-022 (Apache-2.0)
+mock-socket page regex:/zzz/ name="x" note never
+goto /sockets.html
+want "ws://{HOST}/a/b" new WebSocket('/a/b').url
+want "ws://{HOST}/a" new WebSocket('{PREFIX}/a').url
+
+=== WSK-30 P0 A route closes both ends
+# playwright tests/library/route-web-socket.spec.ts WS-023 (Apache-2.0)
+mock-socket page regex:/.*/ name="x" connect
+goto /sockets.html
+eval open('/ws?quiet')
+soon ["open"] log
+socket x send page hello
+soon ["open", "hello"] log
+socket x close page 3009 oops
+soon ["open", "hello", "close 3009 oops true"] log
+soon "3009 oops" fetch('/ws/closed').then(r => r.text())
+
+=== WSK-31 P1 A route hears that the server refuses
+# playwright tests/library/route-web-socket.spec.ts WS-024 (Apache-2.0)
+route /ws status=403
+mock-socket page regex:/.*/ name="x" <<
+  note asked
+  connect
+  closed server page
+>>
+goto /sockets.html
+eval open('/ws')
+soon 3 ws.readyState
+events ["asked", "server closed 1006"]
+
+=== WSK-32 P1 Two connections at once
+# playwright tests/library/route-web-socket.spec.ts WS-025 (Apache-2.0)
+mock-socket page regex:/.*/ name="x" <<
+  note asked
+  connect
+  messages page {"*": "server"}
+  messages server {"*": "page"}
+>>
+goto /sockets.html
+want ["hi-a", "hi-b"] <<
+  Promise.all(['a', 'b'].map(tag => new Promise(f => {
+    const ws = new WebSocket('/ws?quiet');
+    ws.onopen = () => ws.send('hi-' + tag);
+    ws.onmessage = e => { f(e.data); ws.close(); };
+  })))
+>>
+events ["asked", "asked"]
+
+=== WSK-33 P0 The address decides about the route
+# playwright tests/library/route-web-socket.spec.ts WS-026 (Apache-2.0)
+mock-socket page regex:/.*\/ws$/ name="x" connect
+mock-socket page **/mock-ws name="y" messages page {"*": "page mock-response"}
+goto /sockets.html
+eval <<
+  (async () => {
+    window.found = [];
+    window.one = new WebSocket('/ws');
+    window.two = new WebSocket('/some/thing/mock-ws');
+    one.onmessage = e => found.push('one:' + e.data);
+    two.onmessage = e => found.push('two:' + e.data);
+    await Promise.all([one, two].map(ws => new Promise(f => ws.onopen = f)));
+  })()
+>>
+soon ["one:incoming"] found
+eval one.send('request')
+soon ["one:incoming", "one:request"] found
+eval two.send('request')
+soon ["one:incoming", "one:request", "two:mock-response"] found
+
+=== WSK-34 P0 A route changes, answers and drops messages in both directions
+# playwright tests/library/route-web-socket.spec.ts WS-027 (Apache-2.0)
+mock-socket page regex:/.*/ name="x" <<
+  connect
+  messages page {"to-respond": "page response", "to-block": "", "to-modify": "server modified", "*": "server"}
+  messages server {"incoming": "note", "bad": "", "fake": "page changed", "*": "page"}
+  send server fake
+>>
+goto /sockets.html
+eval open('/ws')
+soon ["open", "changed"] log
+soon-events ["server incoming"]
+eval ['to-respond', 'to-modify', 'to-block', 'bad', 'pass'].forEach(m => ws.send(m))
+soon ["changed", "modified", "open", "pass", "response"] [...log].sort()
+socket x send page another
+soon "another" log.at(-1)
+eval ws.close(3009, 'problem')
+soon "3009 problem" fetch('/ws/closed').then(r => r.text())
+
+=== WSK-35 P0 A route without a server is the server
+# playwright tests/library/route-web-socket.spec.ts WS-028 (Apache-2.0)
+mock-socket page **/nowhere name="x" messages page {"to-respond": "page response", "*": "note"}
+goto /sockets.html
+eval open('/nowhere', 'chat.v1')
+soon ["open"] log
+want "chat.v1" ws.protocol
+eval ['to-respond', 'to-block', 'to-respond'].forEach(m => ws.send(m))
+soon ["open", "response", "response"] log
+events ["page to-block"]
+socket x send page another
+socket x send page binary:bytes
+socket x close page 3008 oops
+soon ["open", "response", "response", "another", "blob bytes", "close 3008 oops true"] [...log].sort((a, b) => a.startsWith('close') - b.startsWith('close'))
+want 3 ws.readyState
+
+=== WSK-36 P1 Documents that are there already get the route
+# playwright tests/library/route-web-socket.spec.ts WS-029 (Apache-2.0)
+goto /empty.html
+eval <<
+  new Promise(f => {
+    const e = document.createElement('iframe');
+    e.src = '/sockets.html';
+    e.onload = () => f();
+    document.body.append(e);
+  })
+>>
+mock-socket page regex:/.*/ name="x" messages page {"*": "page mock"}
+want ["mock", "mock"] <<
+  Promise.all([window, frames[0]].map(w => new Promise(f => {
+    const ws = new w.WebSocket('/ws');
+    ws.onopen = () => ws.send('hi');
+    ws.onmessage = e => f(e.data);
+  })))
+>>
+
+=== WSK-37 P0 A route ends when its document goes
+# playwright tests/library/route-web-socket.spec.ts WS-030, WS-031 (Apache-2.0)
+mock-socket page regex:/.*/ name="x" <<
+  connect
+  closed page
+>>
+goto /sockets.html
+eval open('/ws')
+soon ["open", "incoming"] log
+goto /empty.html
+saltimbanque soon-events ["page closed 1001"]
+playwright soon-events ["page closed gone"]
+forget
+eval <<
+  new Promise(f => {
+    const e = document.createElement('iframe');
+    e.src = '/sockets.html';
+    e.onload = () => f();
+    document.body.append(e);
+  })
+>>
+eval frames[0].open('/ws')
+soon ["open", "incoming"] frames[0].log
+eval document.querySelector('iframe').remove()
+saltimbanque soon-events ["page closed 1001"]
+playwright soon-events ["page closed gone"]
+
+=== WSK-38 P0 The newest route counts, and those of the page come before those of the context
+# playwright tests/library/route-web-socket.spec.ts WS-032 (Apache-2.0)
+mock-socket page regex:/ws1/ name="a" messages page {"*": "page page-1"}
+mock-socket page regex:/ws1/ name="b" messages page {"*": "page page-2"}
+mock-socket context regex:/.*/ name="c" <<
+  messages page {"*": "page context-1"}
+  messages page {"*": "page context-2"}
+>>
+goto /sockets.html
+want ["page-2", "context-2"] <<
+  Promise.all(['/ws1', '/ws2'].map(u => new Promise(f => {
+    const ws = new WebSocket(u);
+    ws.onopen = () => ws.send('request');
+    ws.onmessage = e => f(e.data);
+  })))
+>>
+
+=== WSK-39 P1 A route may speak after its page is gone
+# playwright tests/library/route-web-socket.spec.ts WS-033 (Apache-2.0)
+mock-socket page regex:/.*/ name="x" connect
+goto /sockets.html
+eval open('/ws')
+soon ["open", "incoming"] log
+close page
+socket x send page hello
+socket x send server hello
+socket x close page 1000 bye
+
+=== WSK-40 P1 A route that does nothing is a server that says nothing
+# playwright tests/library/route-web-socket.spec.ts WS-034 (Apache-2.0)
+mock-socket page regex:/.*/ name="x" note asked
+goto /sockets.html
+eval open('/ws')
+soon ["open"] log
+eval ws.send('hi')
+eval ws.send('hi2')
+want ["open"] log
+events ["asked"]
+
+=== WSK-41 P1 An address without a path, and one of the base address
+# playwright tests/library/route-web-socket.spec.ts WS-036, WS-037, WS-038 (Apache-2.0)
+options base=HTTP://{HOST}
+mock-socket page ws://{HOST} name="x" messages page {"*": "page root"}
+mock-socket page /ws name="y" messages page {"*": "page base"}
+goto /sockets.html
+want ["root", "base"] <<
+  Promise.all(['ws://{HOST}', '/ws'].map(u => new Promise(f => {
+    const ws = new WebSocket(u);
+    ws.onopen = () => ws.send('query');
+    ws.onmessage = e => f(e.data);
+  })))
+>>
+
+=== WSK-42 P1 A route knows the address and the protocols
+# playwright tests/library/route-web-socket.spec.ts WS-039, WS-040 (Apache-2.0)
+mock-socket page **/ws-none name="a" is page {"path": "/ws-none", "protocols": []}
+mock-socket page **/ws-one name="b" is page {"path": "/ws-one", "protocols": ["chat.v1"]}
+mock-socket page **/ws name="c" <<
+  is page {"path": "/ws", "protocols": ["chat.v2", "chat.v1"]}
+  connect
+  is server {"path": "/ws", "protocols": ["chat.v2", "chat.v1"]}
+  note all
+>>
+goto /sockets.html
+eval new WebSocket('/ws-none')
+eval new WebSocket('/ws-one', 'chat.v1')
+eval open('/ws', ['chat.v2', 'chat.v1'])
+soon-events ["all"]
+
+=== WSK-43 P1 The constants, the handlers and the errors of WebSocket stay
+# saltimbanque, measured on Playwright 1.66.1
+mock-socket page regex:/.*/ name="x" note asked
+goto /sockets.html
+want [0, 1, 2, 3, 0, 3, true, "WebSocket"] <<
+  (() => {
+    const ws = new WebSocket('/ws');
+    return [WebSocket.CONNECTING, WebSocket.OPEN, WebSocket.CLOSING, WebSocket.CLOSED, ws.CONNECTING, ws.CLOSED,
+      ws instanceof WebSocket && ws instanceof EventTarget, WebSocket.name];
+  })()
+>>
+saltimbanque want "[object WebSocket]" String(new WebSocket('/ws'))
+want ["first", "second"] <<
+  new Promise(f => {
+    const ws = new WebSocket('/ws'), heard = [];
+    ws.onopen = () => heard.push('replaced');
+    ws.onopen = () => heard.push('first');
+    ws.addEventListener('open', () => { heard.push('second'); f(heard); });
+  })
+>>
+saltimbanque want ["SyntaxError", "SyntaxError", "SyntaxError", "InvalidStateError", "InvalidAccessError", "SyntaxError"] <<
+  (() => {
+    const name = fn => { try { fn(); return 'none'; } catch (e) { return e instanceof DOMException && e.name; } };
+    const ws = new WebSocket('/ws');
+    return [name(() => new WebSocket('ftp://a/')), name(() => new WebSocket('/ws#a')), name(() => new WebSocket('/ws', ['a', 'a'])),
+      name(() => ws.send('early')), name(() => ws.close(999)), name(() => ws.close(1000, 'x'.repeat(124)))];
+  })()
+>>
+
+=== WSK-44 P1 A Blob does not let what comes after it go first
+# saltimbanque, measured on Playwright 1.66.1
+mock-socket page regex:/.*/ name="x" <<
+  connect
+  messages page {"*": "server"}
+>>
+goto /sockets.html
+eval open('/ws?quiet')
+soon ["open"] log
+eval <<
+  (() => {
+    ws.send(new Blob(['one']));
+    ws.send('two');
+    ws.send(new TextEncoder().encode('three'));
+    ws.close(3001, 'last');
+  })()
+>>
+soon "3001 last" fetch('/ws/closed').then(r => r.text())
+
+=== WSK-45 P1 Long messages pass through a route
+# saltimbanque, measured on Playwright 1.66.1
+mock-socket page regex:/.*/ name="x" <<
+  connect
+  messages page {"*": "server"}
+  messages server {"*": "page"}
+>>
+goto /sockets.html
+eval open('/ws?quiet')
+soon ["open"] log
+eval ws.send('é'.repeat(1100000))
+soon ["open", 1100000] log
+eval ws.send('long 1100000')
+soon ["open", 1100000, 1100000] log
+eval void (window.big = new Uint8Array(1100000).fill(65))
+eval ws.send(big)
+soon 4 log.length
+want [5, 1100005] <<
+  [log[3].split(' ')[0].length + 1, log[3].length]
+>>

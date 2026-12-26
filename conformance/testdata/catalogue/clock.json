@@ -1,0 +1,92 @@
+[
+ {
+  "id": "CLK-01",
+  "priority": "P0",
+  "title": "RunFor runs the timers that are due",
+  "upstream": "playwright tests/library/page-clock.spec.ts:43 CK-001, CK-002, CK-003, CK-004, CK-005, CK-006, CK-009, CK-010, CK-011"
+ },
+ {
+  "id": "CLK-02",
+  "priority": "P0",
+  "title": "A timer that throws",
+  "upstream": "playwright tests/library/page-clock.spec.ts:98 CK-007"
+ },
+ {
+  "id": "CLK-03",
+  "priority": "P0",
+  "title": "Date goes on while timers run",
+  "upstream": "playwright tests/library/page-clock.spec.ts:107 CK-008, CK-013, CK-017, CK-025"
+ },
+ {
+  "id": "CLK-04",
+  "priority": "P0",
+  "title": "FastForward runs each timer once",
+  "upstream": "playwright tests/library/page-clock.spec.ts:186 CK-014, CK-015, CK-016"
+ },
+ {
+  "id": "CLK-05",
+  "priority": "P0",
+  "title": "Everything that tells the time",
+  "upstream": "playwright tests/library/page-clock.spec.ts:240 CK-019, CK-020, CK-021, CK-022, CK-023, CK-024, CK-026"
+ },
+ {
+  "id": "CLK-06",
+  "priority": "P0",
+  "title": "Popups have the same time",
+  "upstream": "playwright tests/library/page-clock.spec.ts:326 CK-027, CK-028, CK-029, CK-030"
+ },
+ {
+  "id": "CLK-07",
+  "priority": "P0",
+  "title": "A time that is fixed",
+  "upstream": "playwright tests/library/page-clock.spec.ts:392 CK-031, CK-032, CK-033, CK-034"
+ },
+ {
+  "id": "CLK-08",
+  "priority": "P0",
+  "title": "The clock runs on",
+  "upstream": "playwright tests/library/page-clock.spec.ts:428 CK-035, CK-036, CK-037, CK-047, CK-048"
+ },
+ {
+  "id": "CLK-09",
+  "priority": "P0",
+  "title": "Pause, move and resume",
+  "upstream": "playwright tests/library/page-clock.spec.ts:461 CK-038, CK-040, CK-041"
+ },
+ {
+  "id": "CLK-10",
+  "priority": "P0",
+  "title": "A timer that starts in a timer waits for its turn",
+  "upstream": "playwright tests/library/page-clock.spec.ts:502 CK-042, CK-043, CK-044"
+ },
+ {
+  "id": "CLK-11",
+  "priority": "P0",
+  "title": "The next page stays paused",
+  "upstream": "playwright tests/library/page-clock.spec.ts:550 CK-045, CK-046, CK-220"
+ },
+ {
+  "id": "CLK-12",
+  "priority": "P0",
+  "title": "Temporal and Intl",
+  "upstream": "playwright tests/library/page-clock.spec.ts:627 CK-049, CK-050, CK-051, CK-052"
+ },
+ {
+  "id": "CLK-13",
+  "priority": "P0",
+  "title": "AbortSignal.timeout",
+  "upstream": "playwright tests/library/page-clock.spec.ts:696 CK-053"
+ },
+ {
+  "id": "CLK-14",
+  "priority": "P0",
+  "title": "The clock goes on while a script runs",
+  "upstream": "playwright tests/library/page-clock.spec.ts:743 CK-054"
+ },
+ {
+  "id": "CLK-15",
+  "priority": "P1",
+  "title": "Iframes and other tabs that are open",
+  "upstream": "playwright tests/library/page-clock.spec.ts:326 CK-027, with an iframe"
+ }
+]

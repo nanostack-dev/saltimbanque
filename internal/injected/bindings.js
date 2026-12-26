@@ -36,6 +36,8 @@ function (key, name, hidden, longest) {
           delete globalThis[name];
         delete functions[name];
       },
+      // post is for a script that does not wait for an answer.
+      post: send,
       // call is for our own scripts, whose functions the page does not see.
       call: (name, ...args) => functions[name](...args),
       answer(number, error, value) {

@@ -1,0 +1,362 @@
+=== PRM-01 P0 Permissions for an origin and for all
+# playwright tests/library/permissions.spec.ts:27 PE-001, PE-002, PE-004, PE-005, PE-006, PE-007, PE-008, PE-009, PE-011 (Apache-2.0)
+goto /empty.html
+want "prompt" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+grant "" {PREFIX}/empty.html
+want "denied" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+grant geolocation {PREFIX}/empty.html
+want "granted" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+goto {CROSS}/empty.html
+want "prompt" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+goto /empty.html
+grant notifications {PREFIX}
+want ["granted", "granted"] Promise.all(['geolocation', 'notifications'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+revoke
+want "prompt" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+grant geolocation
+grant notifications
+want ["granted", "granted"] Promise.all(['geolocation', 'notifications'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+revoke
+grant notifications
+want ["denied", "granted"] Promise.all(['geolocation', 'notifications'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+
+=== PRM-02 P0 Permissions that do not exist
+# playwright tests/library/permissions.spec.ts:51 PE-003 (Apache-2.0)
+goto /empty.html
+fails any text="permission: foo|permission \"foo\"" grant foo {PREFIX}
+fails any text="permission: foo|permission \"foo\"" open permissions=foo
+want "prompt" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+
+=== PRM-03 P0 Permissions of the options, and each context has its own
+# playwright tests/library/permissions.spec.ts:106 PE-010, PE-013 (Apache-2.0)
+goto /empty.html
+want "prompt" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+open permissions=geolocation,notifications
+goto /empty.html
+want ["granted", "granted"] Promise.all(['geolocation', 'notifications'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+open
+goto /empty.html
+want "prompt" navigator.permissions.query({ name: 'geolocation' }).then(r => r.state)
+
+=== PRM-04 P0 A page hears of a permission
+# playwright tests/library/permissions.spec.ts:122 PE-012 (Apache-2.0)
+goto /empty.html
+eval <<
+  async () => {
+    const status = await navigator.permissions.query({ name: 'geolocation' });
+    window.told = [status.state];
+    status.onchange = () => told.push(status.state);
+  }
+>>
+grant "" {PREFIX}
+soon ["prompt", "denied"] told
+grant geolocation {PREFIX}
+soon ["prompt", "denied", "granted"] told
+revoke
+soon ["prompt", "denied", "granted", "prompt"] told
+
+=== PRM-05 P0 The clipboard
+# playwright tests/library/permissions.spec.ts:203 PE-014 (Apache-2.0)
+options own
+goto /empty.html
+want "prompt" navigator.permissions.query({ name: 'clipboard-read' }).then(r => r.state)
+want true navigator.clipboard.readText().then(() => false, e => String(e).includes('denied'))
+grant clipboard-read
+grant clipboard-write
+want "granted" navigator.permissions.query({ name: 'clipboard-read' }).then(r => r.state)
+want "test content" navigator.clipboard.writeText('test content').then(() => navigator.clipboard.readText())
+
+=== PRM-06 P1 Storage access, fonts and the lock of the screen
+# playwright tests/library/permissions.spec.ts:268 PE-016, PE-017, PE-019 (Apache-2.0)
+options permissions=storage-access,local-fonts,screen-wake-lock
+route /set-cookie.html "Set-Cookie: name=value; Path=/; SameSite=Strict; Secure"
+route /my-frame.html body='<iframe src="{CROSS}/empty.html"></iframe>'
+goto {CROSS}/set-cookie.html
+goto /my-frame.html
+in 1 want "granted" navigator.permissions.query({ name: 'storage-access' }).then(r => r.state)
+in 1 want [true, true] document.requestStorageAccess().then(() => true, () => false).then(async ok => [ok, await document.hasStorageAccess()])
+want "screen" navigator.wakeLock.request('screen').then(lock => lock.type)
+# A Mac can need more than ten seconds to list its fonts. A refusal is an empty list, and comes at once: when one has come, the call before it was not refused.
+eval () => { window.fonts = queryLocalFonts().then(fonts => fonts.length > 0); }
+want "granted" navigator.permissions.query({ name: 'local-fonts' }).then(r => r.state)
+revoke
+grant notifications
+want "denied" navigator.permissions.query({ name: 'local-fonts' }).then(r => r.state)
+want 0 queryLocalFonts().then(fonts => fonts.length)
+want true Promise.race([fonts, new Promise(done => setTimeout(done, 0, true))])
+
+=== EXT-301 P1 What all origins have stays when one origin gets more
+# saltimbanque, no upstream test. In Playwright the list of the origin takes the place of the other.
+grant geolocation
+grant notifications {PREFIX}
+goto /empty.html
+saltimbanque want ["granted", "granted"] Promise.all(['geolocation', 'notifications'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+goto {CROSS}/empty.html
+want ["granted", "denied"] Promise.all(['geolocation', 'notifications'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+grant clipboard-read
+goto /empty.html
+saltimbanque want ["granted", "granted", "granted"] Promise.all(['geolocation', 'notifications', 'clipboard-read'].map(name => navigator.permissions.query({ name }).then(r => r.state)))
+
+=== PRM-08 P0 The position of the device
+# playwright tests/library/geolocation.spec.ts:19 GE-001, GE-002, GE-003, GE-007 (Apache-2.0)
+options position=10,20
+goto /empty.html
+want [10, 20] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r, { timeout: 5000 }))
+eval () => { document.body.innerHTML = '<iframe allow="geolocation" src="{CROSS}/title.html"></iframe>'; }
+in 1 soon ["/title.html", "complete"] [location.pathname, document.readyState]
+in 1 want [10, 20] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r, { timeout: 5000 }))
+position 20,30
+in 1 want [20, 30] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r, { timeout: 5000 }))
+want [20, 30] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r, { timeout: 5000 }))
+fails any text="-180" position 10,200
+fails any text="-90" position 100,20
+want [20, 30] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r, { timeout: 5000 }))
+open position=40,50
+goto /empty.html
+want [40, 50] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r, { timeout: 5000 }))
+
+=== PRM-09 P0 A device that moves
+# playwright tests/library/geolocation.spec.ts:155 GE-008, GE-009 (Apache-2.0)
+position 0,0
+goto /empty.html
+eval () => { window.seen = []; navigator.geolocation.watchPosition(p => seen.push([p.coords.latitude, p.coords.longitude]), e => seen.push(e.code)); }
+soon [[0, 0]] seen.filter(Array.isArray)
+position 0,10
+soon [[0, 0], [0, 10]] seen.filter(Array.isArray)
+position 20,30
+soon [[0, 0], [0, 10], [20, 30]] seen.filter(Array.isArray)
+position none
+soon 2 seen.at(-1)
+position 10,10
+# On Linux, Chromium denies about one in seven popups that ask while they load, also with Playwright.
+popup eval () => { window.open('/title.html') }
+soon ["/title.html", "complete"] [location.pathname, document.readyState]
+want [10, 10] new Promise((f, r) => navigator.geolocation.getCurrentPosition(p => f([p.coords.latitude, p.coords.longitude]), r))
+
+=== PRM-10 P0 Offline
+# playwright tests/library/browsercontext-basic.spec.ts:317 BC-023, BC-025, BC-026, BC-027 (Apache-2.0)
+options offline
+fails any goto /empty.html
+soon false navigator.onLine
+offline false
+goto /empty.html status=200
+want true navigator.onLine
+eval () => { window.told = []; addEventListener('offline', () => told.push('offline')); addEventListener('online', () => told.push('online')); }
+offline true
+soon ["offline"] told
+want "TypeError" fetch('/empty.html').then(() => '', e => e.name)
+offline false
+soon ["offline", "online"] told
+offline true
+goto about:blank
+want false navigator.onLine
+goto data:text/html,<title>offline</title>
+want false navigator.onLine
+offline false
+want true navigator.onLine
+
+=== PRM-11 P0 Offline for iframes, popups, workers and requests that outlive the page
+# playwright tests/library/browsercontext-basic.spec.ts:341 BC-024 (Apache-2.0)
+route /data body=data
+route /shared.js "Content-Type: text/javascript" body="onconnect = e => { const port = e.ports[0]; port.onmessage = () => fetch('/data', { cache: 'no-store' }).then(r => r.text(), () => 'error').then(t => port.postMessage([navigator.onLine, t])); }"
+goto /empty.html
+eval <<
+  async () => {
+    document.body.innerHTML = '<iframe src="{CROSS}/title.html"></iframe>';
+    const ask = kind => new Promise(f => { kind.onmessage = e => f(e.data); kind.postMessage(''); });
+    window.worker = new Worker(URL.createObjectURL(new Blob(['onmessage = () => fetch("{PREFIX}/data", { cache: "no-store" }).then(r => r.text(), () => "error").then(t => postMessage([navigator.onLine, t]))'])));
+    window.shared = new SharedWorker('/shared.js').port;
+    window.look = async () => [await ask(worker), await ask(shared), await fetch('/data', { cache: 'no-store', keepalive: true }).then(r => r.text(), () => 'error')];
+  }
+>>
+want [[true, "data"], [true, "data"], "data"] look()
+in 1 want "ok" fetch('/title.html', { cache: 'no-store' }).then(() => 'ok', () => 'error')
+offline true
+in 1 want ["error", false] fetch('/title.html', { cache: 'no-store' }).then(() => 'ok', () => 'error').then(t => [t, navigator.onLine])
+saltimbanque want [[false, "error"], [false, "error"], "error"] look()
+want "error" fetch('/data', { cache: 'no-store', keepalive: true }).then(r => r.text(), () => 'error')
+popup eval () => { window.open('about:blank') }
+want false navigator.onLine
+tab 0
+offline false
+want [[true, "data"], [true, "data"], "data"] look()
+
+=== PRM-12 P0 A service worker serves pages without a network
+# playwright tests/library/browsercontext-service-worker-policy.spec.ts:36 WO-027, WO-028 (Apache-2.0)
+route /target.html "Cache-Control: no-store" body=online
+route /offline.html body=<h1>offline</h1>
+route /sw.js "Content-Type: text/javascript" <<
+  self.addEventListener('install', event => event.waitUntil((async () => {
+    const cache = await caches.open('offline');
+    await cache.add('/offline.html');
+    await self.skipWaiting();
+  })()));
+  const mode = location.search.slice(1);
+  const answers = {
+    literal: () => new Response('<h1>offline</h1>', { headers: { 'Content-Type': 'text/html' } }),
+    cache: () => caches.match('/offline.html'),
+    network: event => fetch(event.request).catch(() => caches.match('/offline.html')),
+    preload: async event => {
+      try {
+        return await event.preloadResponse || await fetch(event.request);
+      } catch {
+        return caches.match('/offline.html');
+      }
+    },
+  };
+  self.addEventListener('activate', event => event.waitUntil((async () => {
+    if (mode === 'preload')
+      await self.registration.navigationPreload.enable();
+    await self.clients.claim();
+  })()));
+  self.addEventListener('fetch', event => {
+    if (event.request.mode === 'navigate')
+      event.respondWith(answers[mode](event));
+  });
+>>
+repeat mode=literal/0/1,cache/1/2,network/2/3,preload/3/4 <<
+  open
+  goto /empty.html
+  eval async () => { await navigator.serviceWorker.register('/sw.js?{mode.0}'); await navigator.serviceWorker.ready; }
+  soon true !!navigator.serviceWorker.controller
+  offline true
+  goto /target.html status=200
+  text h1 offline
+  want false navigator.onLine
+  new-page
+  goto /target.html status=200
+  text h1 offline
+  requests /target.html {mode.1}
+  offline false
+  want "online" fetch('/target.html?{mode.0}', { cache: 'no-store' }).then(r => r.text())
+  requests /target.html {mode.2}
+>>
+
+=== PRM-13 P0 No service workers
+# playwright tests/library/browsercontext-service-worker-policy.spec.ts:137 WO-029, WO-030, WO-031 (Apache-2.0)
+options noworkers
+goto /serviceworkers/empty/sw.html
+saltimbanque console ["the option BlockServiceWorkers blocks service workers"]
+want true registrationPromise.then(r => r === undefined)
+want 0 navigator.serviceWorker.getRegistrations().then(l => l.length)
+goto about:blank
+goto /empty.html
+content <iframe sandbox="allow-scripts" srcdoc="<p>Preview</p>"></iframe>
+expect frameLocator("iframe").locator("p") text Preview
+page-errors []
+
+=== PRM-14 P0 Without the content security policy
+# playwright tests/library/browsercontext-csp.spec.ts:20 CS-001, CS-002, CS-003, CS-004, CS-005 (Apache-2.0)
+route /strict "Content-Security-Policy: default-src 'self'" body="<script>window.__inlineScriptValue = 42;</script>"
+goto /csp.html
+want true window.__inlineScriptValue === undefined
+goto /strict
+want true window.__inlineScriptValue === undefined
+open csp
+repeat address={PREFIX}/csp.html,{PREFIX}/strict,{CROSS}/csp.html <<
+  goto {address}
+  want 42 window.__inlineScriptValue
+  eval () => { const s = document.createElement('script'); s.textContent = 'window.__injected = 42'; document.head.append(s); }
+  want 42 window.__injected
+>>
+goto /empty.html
+eval () => { document.body.innerHTML = '<iframe src="{PREFIX}/csp.html"></iframe><iframe src="{CROSS}/csp.html"></iframe>'; }
+in 1 soon 42 window.__inlineScriptValue
+in 2 soon 42 window.__inlineScriptValue
+content <a id="a" href="javascript:window.__clicked = true">click</a>
+click #a
+soon true window.__clicked
+
+=== PRM-15 P0 Pages without JavaScript
+# playwright tests/library/browsercontext-basic.spec.ts:228 BC-018, BC-019, BC-020, BC-021, BC-022 (Apache-2.0)
+options noscript
+route /script body="<script>var something = 'forbidden'</script>"
+goto /script
+fails any text="something is not defined" eval something
+goto /empty.html
+want 1 1
+want 2 (async () => 2)()
+content <h1>Hello</h1><noscript>no scripts</noscript>
+expect h1 text Hello
+expect noscript visible
+content <<
+  <details><summary>Continue</summary>Details</details>
+  <div id="cover" style="position: fixed; inset: 0;"></div>
+>>
+start click summary
+sleep 700ms
+want false document.querySelector('details').open
+eval document.querySelector('#cover').remove()
+finish
+want true document.querySelector('details').open
+open
+goto /script
+want "forbidden" something
+
+=== PRM-16 P0 Actions and checks on pages without JavaScript
+# playwright tests/library/browsercontext-basic.spec.ts:266 BC-022 (Apache-2.0), with the other actions
+options noscript
+goto /empty.html
+content <<
+  <style>@keyframes come { from { transform: translateX(300px) } to { transform: none } } .late { animation: come 400ms }</style>
+  <form action="/title.html"><input id=name><input id=box type=checkbox><select id=list><option>a<option>b</select>
+  <div id=rich contenteditable>old</div><button class=late>Send</button></form>
+  <iframe srcdoc="<button disabled>inner</button><input>"></iframe>
+>>
+fill #name Ada
+type #name " L"
+press #name End
+value #name "Ada L"
+check #box
+checked #box true
+select #list label=b
+value #list "b"
+fill #rich new
+text #rich "new"
+hover button
+expect button not hidden
+fill frameLocator("iframe").locator("input") inside
+value frameLocator("iframe").locator("input") "inside"
+start click frameLocator("iframe").locator("button")
+sleep 300ms
+in 1 eval document.querySelector('button').disabled = false
+finish
+start expect #new visible
+sleep 300ms
+eval () => { document.body.insertAdjacentHTML('beforeend', '<p id=new>new</p>') }
+finish
+fails timeout click #missing timeout=300ms
+fails any expect #missing visible timeout=300ms
+screenshot on=#box
+screenshot full mask=#name
+click button
+wait-url **/title.html*
+expect body attached
+
+=== PRM-17 P0 Drag on a page without JavaScript
+# playwright tests/page/page-drag.spec.ts:30 (Apache-2.0), with what the browser does by itself
+options noscript
+content <body style="margin:20px"><a id=from href="http://a.test/">word</a><br><textarea id=to></textarea>
+saltimbanque drag #from #to
+saltimbanque value #to "http://a.test/"
+
+=== PRM-18 P0 A button that copies needs clipboard-write, and that reads nothing
+# saltimbanque, measured on Playwright 1.66.1. The clipboard is that of the browser, so it needs its own.
+options own
+goto /empty.html
+content <<
+<button onclick="navigator.clipboard.writeText('hello').then(() => out.textContent = 'copied', e => out.textContent = 'refused')">Copy</button>
+<b onclick="navigator.clipboard.readText().then(text => out.textContent = 'read ' + text, e => out.textContent = 'refused to read')">Paste</b><p id=out></p><input>
+>>
+click button
+expect #out text refused
+grant clipboard-write
+click button
+expect #out text copied
+click b
+expect #out text "refused to read"
+press input ControlOrMeta+V
+expect input value hello
+grant clipboard-read
+click b
+expect #out text "read hello"

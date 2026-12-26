@@ -1,14 +1,17 @@
 package testserver
 
 import (
+	"bytes"
+	"compress/flate"
+	"compress/gzip"
+	"compress/zlib"
 	"context"
-	"crypto/sha1"
-	"encoding/base64"
-	"errors"
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,12 +22,16 @@ var contentTypes = map[string]string{
 	".html":  "text/html; charset=utf-8",
 	".css":   "text/css; charset=utf-8",
 	".js":    "text/javascript; charset=utf-8",
+	".json":  "application/json; charset=utf-8",
 	".txt":   "text/plain; charset=utf-8",
 	".png":   "image/png",
 	".woff2": "font/woff2",
 }
 
 func (s *Server) handle(w http.ResponseWriter, req *http.Request) {
+	if s.throughProxy(w, req) {
+		return
+	}
 	route := s.record(req)
 	// Chromium asks for it on its own; a 404 would show up in the console.
 	if route == nil && req.URL.Path == "/favicon.ico" {
@@ -35,12 +42,38 @@ func (s *Server) handle(w http.ResponseWriter, req *http.Request) {
 	case route != nil:
 		s.answer(w, req, route)
 	case req.URL.Path == "/ws":
-		s.echoWebSocket(w, req)
+		s.webSocket(w, req)
+	case req.URL.Path == "/ws/closed":
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		_, _ = io.WriteString(w, s.lastClose)
 	case req.URL.Path == "/sse":
 		s.eventStream(w, req)
+	case strings.HasPrefix(req.URL.Path, "/echo"):
+		echo(w, req)
 	default:
 		serveAsset(w, req.URL.Path)
 	}
+}
+
+// echo answers with the request as it came in: {"method", "url", "headers", "body"}. The names
+// of the headers are in small letters. Pages of other sites may read it.
+func echo(w http.ResponseWriter, req *http.Request) {
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		return // the client has gone
+	}
+	headers := map[string]string{"host": req.Host}
+	for name, values := range req.Header {
+		headers[strings.ToLower(name)] = strings.Join(values, ", ")
+	}
+	if origin := req.Header.Get("Origin"); origin != "" {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"method": req.Method, "url": req.RequestURI, "headers": headers, "body": string(body)})
 }
 
 func serveAsset(w http.ResponseWriter, pathname string) {
@@ -65,7 +98,8 @@ func setDefault(h http.Header, key, value string) {
 }
 
 func (s *Server) answer(w http.ResponseWriter, req *http.Request, r *override) {
-	if r.Destroy {
+	breaks := r.asked.Add(1) <= int64(r.Breaks)
+	if r.Destroy || breaks && !r.Cut {
 		destroy(w)
 		return
 	}
@@ -88,7 +122,7 @@ func (s *Server) answer(w http.ResponseWriter, req *http.Request, r *override) {
 		}
 	}
 	for k, v := range r.Header {
-		w.Header().Set(k, v)
+		w.Header()[http.CanonicalHeaderKey(k)] = strings.Split(v, "\n")
 	}
 	status := r.Status
 	if r.Redirect != "" {
@@ -106,15 +140,50 @@ func (s *Server) answer(w http.ResponseWriter, req *http.Request, r *override) {
 	if status == 0 {
 		status = http.StatusOK
 	}
+	body := r.Body
+	if r.Encoding != "" {
+		w.Header().Set("Content-Encoding", strings.TrimPrefix(r.Encoding, "raw-"))
+		body = compressed(body, r.Encoding, r.Damaged)
+	}
+	if breaks {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		body = body[:len(body)/2]
+	}
 	w.WriteHeader(status)
-	if r.Body != "" {
-		_, _ = io.WriteString(w, r.Body)
+	if body != "" {
+		_, _ = io.WriteString(w, body)
+	}
+	if breaks {
+		_ = http.NewResponseController(w).Flush()
+		panic(http.ErrAbortHandler)
 	}
 	if r.Endless {
 		_ = http.NewResponseController(w).Flush()
 		s.wait(req.Context(), nil, nil)
 		panic(http.ErrAbortHandler) // never end the body cleanly
 	}
+}
+
+func compressed(text, encoding string, damaged bool) string {
+	var b bytes.Buffer
+	var to io.WriteCloser
+	switch strings.ToLower(encoding) {
+	case "gzip", "x-gzip":
+		to = gzip.NewWriter(&b)
+	case "deflate":
+		to = zlib.NewWriter(&b)
+	default:
+		to, _ = flate.NewWriter(&b, flate.DefaultCompression) // the level is a known one
+	}
+	_, _ = io.WriteString(to, text)
+	_ = to.Close()
+	data := b.Bytes()
+	if damaged {
+		for i := range data {
+			data[i] ^= 0x55
+		}
+	}
+	return string(data)
 }
 
 // wait blocks until one of the channels is ready, or returns false when the
@@ -144,81 +213,4 @@ func (s *Server) eventStream(w http.ResponseWriter, req *http.Request) {
 	_, _ = io.WriteString(w, "data: hello\n\n")
 	_ = http.NewResponseController(w).Flush()
 	s.wait(req.Context(), nil, nil)
-}
-
-// webSocketGUID is the constant of RFC 6455, section 1.3.
-const webSocketGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-
-// echoWebSocket greets with "incoming" and returns every frame of up to 125
-// bytes, which is all the tests send.
-func (s *Server) echoWebSocket(w http.ResponseWriter, req *http.Request) {
-	key := req.Header.Get("Sec-WebSocket-Key")
-	if !strings.EqualFold(req.Header.Get("Upgrade"), "websocket") || key == "" {
-		http.Error(w, "expected a WebSocket handshake", http.StatusBadRequest)
-		return
-	}
-	conn, rw, err := http.NewResponseController(w).Hijack()
-	if err != nil {
-		return
-	}
-	defer func() { _ = conn.Close() }()
-	// Server.Close does not know hijacked connections.
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		select {
-		case <-s.closed:
-			_ = conn.Close()
-		case <-done:
-		}
-	}()
-	sum := sha1.Sum([]byte(key + webSocketGUID))
-	_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-		"Sec-WebSocket-Accept: " + base64.StdEncoding.EncodeToString(sum[:]) + "\r\n\r\n")
-	if err := writeFrame(rw, opText, []byte("incoming")); err != nil || rw.Flush() != nil {
-		return
-	}
-	for {
-		op, payload, err := readFrame(rw)
-		if err != nil {
-			return
-		}
-		if writeFrame(rw, op, payload) != nil || rw.Flush() != nil || op == opClose {
-			return
-		}
-	}
-}
-
-const (
-	opText  = 1
-	opClose = 8
-)
-
-var errFrameTooLong = errors.New("frame is longer than 125 bytes")
-
-func readFrame(r io.Reader) (op byte, payload []byte, err error) {
-	var head [6]byte // two header bytes and the mask that every client frame has
-	if _, err := io.ReadFull(r, head[:]); err != nil {
-		return 0, nil, err
-	}
-	size := int(head[1] & 0x7f)
-	if size > 125 {
-		return 0, nil, errFrameTooLong
-	}
-	payload = make([]byte, size)
-	if _, err := io.ReadFull(r, payload); err != nil {
-		return 0, nil, err
-	}
-	for i := range payload {
-		payload[i] ^= head[2+i%4]
-	}
-	return head[0] & 0x0f, payload, nil
-}
-
-func writeFrame(w io.Writer, op byte, payload []byte) error {
-	if len(payload) > 125 {
-		return errFrameTooLong
-	}
-	_, err := w.Write(append([]byte{0x80 | op, byte(len(payload))}, payload...))
-	return err
 }

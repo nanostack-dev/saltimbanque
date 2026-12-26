@@ -1,0 +1,6 @@
+{
+  "partial": {
+    "STO-04": "ST-009, ST-010 and ST-022 are about files that are not there or hold no JSON: TestStateFile. ST-011, half of a surrogate pair, is no text in Go.",
+    "STO-08": "ST-020 and ST-021 are about passkeys."
+  }
+}

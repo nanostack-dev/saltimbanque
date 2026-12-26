@@ -29,8 +29,13 @@ func init() {
 			r.mu.Unlock()
 			l.Stop()
 		},
-		"new-page": func(r *runner, _ *args) {
-			page, err := r.context.NewPage(r.ctx)
+		// new-page [background]
+		"new-page": func(r *runner, a *args) {
+			var opts []saltimbanque.PageOption
+			if a.options().only("background").has("background") {
+				opts = append(opts, saltimbanque.Background())
+			}
+			page, err := r.context.NewPage(r.ctx, opts...)
 			check(err)
 			r.page = page
 			r.tabs = append(r.tabs, page)

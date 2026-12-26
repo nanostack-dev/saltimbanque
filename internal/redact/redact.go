@@ -31,26 +31,29 @@ type Set struct {
 	plain    []string
 	known    map[string]bool // the texts of plain
 	patterns []*pattern
+	squeezed []*pattern // without white space, see Across
 }
 
 // Add registers a secret. Each line of a long secret, such as a key file, counts on
-// its own too, and so does what a secret stands for that is encoded for an address.
-func (s *Set) Add(secret string) {
-	s.add(secret)
+// its own too, and so does what a secret stands for that is encoded for an address. It
+// reports false for one that is known.
+func (s *Set) Add(secret string) (added bool) {
+	added = s.add(secret)
 	if text, err := url.QueryUnescape(secret); err == nil && strings.Contains(secret, "%") && len(text) >= shortestDecoded {
-		s.add(text)
+		added = s.add(text) || added
 	}
+	return added
 }
 
-func (s *Set) add(secret string) {
+func (s *Set) add(secret string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.known[secret] {
-		return
+		return false
 	}
 	plain, encoded := parts(secret)
 	if len(plain) == 0 {
-		return
+		return false
 	}
 	if s.known == nil {
 		s.known = map[string]bool{}
@@ -59,6 +62,7 @@ func (s *Set) add(secret string) {
 	s.plain = append(s.plain, secret)
 	for _, text := range plain {
 		s.patterns = append(s.patterns, newPattern(text, false))
+		s.squeezed = append(s.squeezed, newPattern(dense(text), false))
 	}
 	for _, text := range encoded {
 		s.patterns = append(s.patterns, newPattern(text, true))
@@ -66,6 +70,7 @@ func (s *Set) add(secret string) {
 	if name := fileName(plain[0]); name != plain[0] && strings.Trim(name, "_") != "" {
 		s.patterns = append(s.patterns, newPattern(name, false))
 	}
+	return true
 }
 
 // fileName returns what Chromium makes of a secret in the name of a download.
@@ -176,6 +181,10 @@ func (s *Set) find(ctx context.Context, text string, cut bool) ([]bool, error) {
 	s.mu.Lock()
 	patterns := slices.Clone(s.patterns)
 	s.mu.Unlock()
+	return find(ctx, patterns, text, cut)
+}
+
+func find(ctx context.Context, patterns []*pattern, text string, cut bool) ([]bool, error) {
 	if len(patterns) == 0 || text == "" {
 		return nil, nil
 	}

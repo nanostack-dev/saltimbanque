@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 )
 
 // Page is a tab or a popup. Several goroutines may use one page: it has one mouse, one
@@ -27,10 +26,8 @@ func (f *Frame) navigate(ctx context.Context, op, target string, opts []GotoOpti
 		if err != nil {
 			return err
 		}
-		for name := range p.config().headers {
-			if cfg.referer != "" && strings.EqualFold(name, "Referer") {
-				return fmt.Errorf("%w: the option Headers of the context has a Referer already", ErrInvalid)
-			}
+		if cfg.referer != "" && p.sendsReferer() {
+			return fmt.Errorf("%w: SetHeaders or the option Headers has a Referer already", ErrInvalid)
 		}
 		if cfg.keepBody {
 			release, err := p.keepBodies(ctx)
@@ -41,9 +38,12 @@ func (f *Frame) navigate(ctx context.Context, op, target string, opts []GotoOpti
 		}
 		p.awaitCopies(ctx)
 		res, err = run(ctx, cfg)
-		if refused := f.refusal(target, res); refused != nil {
+		switch refused := f.refusal(target, res); {
+		case errors.Is(refused, ErrBlocked):
 			res = nil
 			return p.fail(op, target, ErrBlocked, refused.Error(), refused)
+		case refused != nil && err != nil: // by the proxy, of which the browser knows nothing
+			return p.fail(op, target, ErrNavigation, refused.Error(), refused)
 		}
 		if err != nil {
 			if p.isClosing() && errorKind(err) == nil {
@@ -135,6 +135,9 @@ func (p *Page) Popup(ctx context.Context, action func(context.Context) error) (*
 // is. Calls of Popup and Download on one page must not overlap: one could get what
 // belongs to another.
 func (p *Page) Download(ctx context.Context, action func(context.Context) error) (*Download, error) {
+	if err := p.context.takesFiles(); err != nil {
+		return nil, p.do(ctx, "download", "", func(context.Context) error { return err })
+	}
 	allow := func(n int) {
 		p.browser.mu.Lock()
 		defer p.browser.mu.Unlock()
@@ -167,7 +170,10 @@ func (p *Page) WaitForResponse(ctx context.Context, match any, action func(conte
 func (p *Page) Screenshot(ctx context.Context, opts ...ScreenshotOption) ([]byte, error) {
 	var image []byte
 	err := p.do(ctx, "screenshot", "", func(ctx context.Context) (err error) {
-		image, err = p.screenshotPage(ctx, newScreenshotConfig(opts))
+		cfg, err := newScreenshotConfig(opts)
+		if err == nil {
+			image, err = p.screenshotPage(ctx, cfg)
+		}
 		return err
 	})
 	return image, err
@@ -178,6 +184,9 @@ func (p *Page) Keyboard() *Keyboard { return &Keyboard{p} }
 
 // Mouse moves and clicks at page coordinates.
 func (p *Page) Mouse() *Mouse { return &Mouse{p} }
+
+// Touchscreen touches page coordinates.
+func (p *Page) Touchscreen() *Touchscreen { return &Touchscreen{p} }
 
 // Context returns the context of the page.
 func (p *Page) Context() *BrowserContext { return p.context }
@@ -204,84 +213,4 @@ func (p *Page) isClosing() bool {
 	p.browser.mu.Lock()
 	defer p.browser.mu.Unlock()
 	return p.closing || p.context.closing || p.browser.closing
-}
-
-// Close closes the page without running beforeunload handlers.
-func (p *Page) Close() error {
-	const op = "close page"
-	return p.perform(context.Background(), op, "", func(context.Context) error {
-		err := p.close()
-		if p.context.ownedByPage && p.opener == nil {
-			err = errors.Join(err, p.context.Close())
-		}
-		if err != nil {
-			return p.fail(op, "", nil, "", err)
-		}
-		return nil
-	})
-}
-
-// Keyboard sends trusted key events to what has the focus. It waits for a navigation that
-// they start, as a click does.
-//
-//saltimbanquetest:wrap
-type Keyboard struct{ page *Page }
-
-// Press presses a key or a chord, such as "Enter" or "Control+A".
-func (k *Keyboard) Press(ctx context.Context, key string) error {
-	return k.send(ctx, "press", key, func(ctx context.Context) error { return k.page.pressKeys(ctx, key) })
-}
-
-// Type sends each character as key events.
-func (k *Keyboard) Type(ctx context.Context, text string) error {
-	return k.send(ctx, "type", "", func(ctx context.Context) error { return k.page.typeText(ctx, text) })
-}
-
-func (k *Keyboard) send(ctx context.Context, op, target string, keys func(context.Context) error) error {
-	p := k.page
-	return p.inputAction(ctx, op, target, func(ctx context.Context) error {
-		b := p.beginBarrier()
-		defer b.end()
-		if err := keys(ctx); err != nil {
-			return err
-		}
-		err := b.wait(ctx)
-		switch {
-		case errors.Is(err, errPageClosed): // the keys have closed it
-			return nil
-		case b.navigated() && errors.Is(err, context.DeadlineExceeded):
-			return p.fail(op, target, ErrNavigation, reasonOf(err), err)
-		}
-		return ignoreLost(err)
-	})
-}
-
-// Mouse sends trusted mouse events.
-//
-//saltimbanquetest:wrap
-type Mouse struct{ page *Page }
-
-// Move moves the pointer. With the button down it drags.
-func (m *Mouse) Move(ctx context.Context, x, y float64) error {
-	return m.page.inputAction(ctx, "mouse move", "", func(ctx context.Context) error { return m.page.moveMouse(ctx, nil, point{x, y}) })
-}
-
-// Down presses the left button.
-func (m *Mouse) Down(ctx context.Context) error {
-	return m.page.inputAction(ctx, "mouse down", "", func(ctx context.Context) error { return m.page.pressMouse(ctx, "left", 1) })
-}
-
-// Up releases the left button.
-func (m *Mouse) Up(ctx context.Context) error {
-	return m.page.inputAction(ctx, "mouse up", "", func(ctx context.Context) error { return m.page.releaseMouse(ctx, "left", 1) })
-}
-
-// Click moves to a point and clicks there.
-func (m *Mouse) Click(ctx context.Context, x, y float64) error {
-	return m.page.inputAction(ctx, "mouse click", "", func(ctx context.Context) error { return m.page.clickAt(ctx, nil, point{x, y}, "left", 1) })
-}
-
-// Wheel scrolls by a number of pixels at the position of the pointer.
-func (m *Mouse) Wheel(ctx context.Context, dx, dy float64) error {
-	return m.page.inputAction(ctx, "mouse wheel", "", func(ctx context.Context) error { return m.page.wheel(ctx, dx, dy) })
 }

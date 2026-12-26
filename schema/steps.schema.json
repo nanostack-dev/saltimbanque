@@ -46,6 +46,118 @@
         }
       ]
     },
+    "credentials": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "description": "Scheme and host of the site. The default is that of base_url, or else of the first goto.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "password": {
+          "description": "Password, always the name of an input: a file is no place for a password.",
+          "pattern": "^\\{\\{[^{}]+\\}\\}$",
+          "type": "string"
+        },
+        "username": {
+          "description": "Name of the user.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ],
+      "type": "object"
+    },
+    "mock": {
+      "additionalProperties": false,
+      "properties": {
+        "abort": {
+          "description": "The request fails, as it does without a network.",
+          "type": "boolean"
+        },
+        "body": {
+          "description": "Content of the answer, as text.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "content_type": {
+          "description": "Type of the answer. The default is application/json for json, text/plain for body.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "delay": {
+          "description": "How long the request waits, such as 2s. Without an answer it then goes to the server.",
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ms|s|m))+$",
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "description": "Headers of the answer.",
+          "minProperties": 1,
+          "type": "object"
+        },
+        "json": {
+          "description": "Content of the answer, as JSON."
+        },
+        "method": {
+          "description": "Method of the requests. The default is every method.",
+          "enum": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+          ]
+        },
+        "status": {
+          "description": "Status of the answer. The default is 200.",
+          "maximum": 599,
+          "minimum": 200,
+          "type": "integer"
+        },
+        "times": {
+          "description": "How many requests it answers. The default is all.",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "url": {
+          "description": "Address of the requests: a pattern such as **/api/cart, or /api/cart for base_url.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
     "pattern": {
       "oneOf": [
         {
@@ -73,11 +185,72 @@
         }
       ]
     },
+    "response": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "description": "Method of the request. The default is every method.",
+          "enum": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+          ]
+        },
+        "status": {
+          "description": "Status of the answer. The default is every status.",
+          "maximum": 599,
+          "minimum": 100,
+          "type": "integer"
+        },
+        "url": {
+          "description": "Address of the request: a pattern such as **/api/cart, or /api/cart for base_url.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
     "step": {
       "oneOf": [
         {
           "additionalProperties": false,
           "properties": {
+            "dialog": {
+              "description": "The step opens a dialog: accept it, dismiss it, or accept a prompt with a text. After dismiss, the page also stays when it asks whether to leave it.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "accept",
+                    "dismiss"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accept": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accept"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
             "goto": {
               "description": "Open an address and wait for the load event.",
               "type": [
@@ -98,6 +271,14 @@
               "description": "Name of the page to use, given earlier by opens.",
               "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
               "type": "string"
+            },
+            "responds": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/response"
+                }
+              ],
+              "description": "The step causes this answer of the server, and waits for it."
             },
             "timeout_ms": {
               "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
@@ -143,7 +324,7 @@
               "type": "integer"
             },
             "dialog": {
-              "description": "The click opens a dialog: accept it, dismiss it, or accept a prompt with a text.",
+              "description": "The step opens a dialog: accept it, dismiss it, or accept a prompt with a text. After dismiss, the page also stays when it asks whether to leave it.",
               "oneOf": [
                 {
                   "enum": [
@@ -243,6 +424,14 @@
               ],
               "type": "object"
             },
+            "responds": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/response"
+                }
+              ],
+              "description": "The step causes this answer of the server, and waits for it."
+            },
             "timeout_ms": {
               "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
               "maximum": 86400000,
@@ -337,6 +526,32 @@
         {
           "additionalProperties": false,
           "properties": {
+            "dialog": {
+              "description": "The step opens a dialog: accept it, dismiss it, or accept a prompt with a text. After dismiss, the page also stays when it asks whether to leave it.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "accept",
+                    "dismiss"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accept": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accept"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
             "frame": {
               "description": "The iframe that holds the element, or a list from the outside in.",
               "oneOf": [
@@ -381,6 +596,14 @@
                 "number",
                 "boolean"
               ]
+            },
+            "responds": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/response"
+                }
+              ],
+              "description": "The step causes this answer of the server, and waits for it."
             },
             "timeout_ms": {
               "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
@@ -743,7 +966,7 @@
                   "$ref": "#/definitions/target"
                 }
               ],
-              "description": "Choose files in a file field."
+              "description": "Choose files in a file field, or with the button that asks for them."
             },
             "within": {
               "allOf": [
@@ -759,6 +982,138 @@
             "files"
           ],
           "title": "upload",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "to"
+              ]
+            },
+            {
+              "required": [
+                "by"
+              ]
+            }
+          ],
+          "properties": {
+            "by": {
+              "additionalProperties": false,
+              "description": "How far to drag, in pixels to the right and down. Negative numbers go to the left and up.",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "type": "object"
+            },
+            "dialog": {
+              "description": "The step opens a dialog: accept it, dismiss it, or accept a prompt with a text. After dismiss, the page also stays when it asks whether to leave it.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "accept",
+                    "dismiss"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accept": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accept"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "drag": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Drag an element, with to or by."
+            },
+            "frame": {
+              "description": "The iframe that holds the element, or a list from the outside in.",
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/target"
+                },
+                {
+                  "items": {
+                    "$ref": "#/definitions/target"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "responds": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/response"
+                }
+              ],
+              "description": "The step causes this answer of the server, and waits for it."
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "to": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Element to drop on."
+            },
+            "within": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/target"
+                }
+              ],
+              "description": "Search only inside this element."
+            }
+          },
+          "required": [
+            "drag"
+          ],
+          "title": "drag",
           "type": "object"
         },
         {
@@ -795,6 +1150,11 @@
               ]
             },
             {
+              "required": [
+                "aria"
+              ]
+            },
+            {
               "not": {
                 "anyOf": [
                   {
@@ -826,12 +1186,25 @@
                     "required": [
                       "count"
                     ]
+                  },
+                  {
+                    "required": [
+                      "aria"
+                    ]
                   }
                 ]
               }
             }
           ],
           "properties": {
+            "aria": {
+              "description": "What must be there for a screen reader: a list of roles, names and texts, as YAML in a block after |.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
             "contains": {
               "description": "A part of the text of the element.",
               "type": [
@@ -952,9 +1325,22 @@
               "required": [
                 "title"
               ]
+            },
+            {
+              "required": [
+                "aria"
+              ]
             }
           ],
           "properties": {
+            "aria": {
+              "description": "What must be there for a screen reader: a list of roles, names and texts, as YAML in a block after |.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
             "expect": {
               "const": "page",
               "description": "Wait until an element, or the page, is as described."
@@ -1120,6 +1506,132 @@
             "screenshot"
           ],
           "title": "screenshot",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clock": {
+              "additionalProperties": false,
+              "description": "Change the time that pages see.",
+              "oneOf": [
+                {
+                  "required": [
+                    "fast_forward"
+                  ]
+                },
+                {
+                  "required": [
+                    "run_for"
+                  ]
+                },
+                {
+                  "required": [
+                    "pause_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "resume"
+                  ]
+                },
+                {
+                  "required": [
+                    "fixed_time"
+                  ]
+                },
+                {
+                  "required": [
+                    "system_time"
+                  ]
+                }
+              ],
+              "properties": {
+                "fast_forward": {
+                  "description": "Jump ahead, such as 30m. Each timer that is due runs once.",
+                  "pattern": "^([0-9]+(\\.[0-9]*)?(ms|s|m|h))+$",
+                  "type": "string"
+                },
+                "fixed_time": {
+                  "description": "Date stands still at this time, while timers run.",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+                  "type": "string"
+                },
+                "pause_at": {
+                  "description": "Jump ahead to this time and stop there.",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+                  "type": "string"
+                },
+                "resume": {
+                  "description": "Let the time run again after pause_at.",
+                  "enum": [
+                    true
+                  ]
+                },
+                "run_for": {
+                  "description": "Let the time pass, such as 10s. Every timer runs as often as it is due.",
+                  "pattern": "^([0-9]+(\\.[0-9]*)?(ms|s|m|h))+$",
+                  "type": "string"
+                },
+                "system_time": {
+                  "description": "Set the date without running a timer.",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "clock"
+          ],
+          "title": "clock",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mock": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/mock"
+                }
+              ],
+              "description": "Answer requests in place of the server, from this step on."
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "mock"
+          ],
+          "title": "mock",
           "type": "object"
         }
       ]
@@ -1375,6 +1887,56 @@
         "webkit"
       ]
     },
+    "clock": {
+      "description": "Time that pages see at the first step, such as 2026-12-24T09:00:00Z. It runs on from there.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "color_scheme": {
+      "description": "What prefers-color-scheme says, light without it.",
+      "enum": [
+        "light",
+        "dark",
+        "no-preference"
+      ]
+    },
+    "device": {
+      "description": "Phone, tablet or desktop, such as Pixel 7 or iPhone 15 landscape.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "geolocation": {
+      "additionalProperties": false,
+      "description": "Where the device is, in degrees. It grants the permission to read it.",
+      "properties": {
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "type": "object"
+    },
+    "http_credentials": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/credentials"
+        }
+      ],
+      "description": "Login for a site that asks for one before it shows a page."
+    },
     "inputs": {
       "description": "Names that the script may use as {{name}}.",
       "items": {
@@ -1390,6 +1952,15 @@
       "pattern": "^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(-[A-Za-z0-9](-[A-Za-z0-9]{2,8})+)*$",
       "type": "string"
     },
+    "mocks": {
+      "description": "Answers for requests, in place of the server. The last one that fits counts.",
+      "items": {
+        "$ref": "#/definitions/mock"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": "array"
+    },
     "name": {
       "description": "Name of the script, for reports.",
       "type": [
@@ -1397,6 +1968,82 @@
         "number",
         "boolean"
       ]
+    },
+    "overlays": {
+      "description": "What can come over the page at any time, such as a cookie banner, and what to click then.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "click": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/target"
+              }
+            ],
+            "description": "Element that closes it."
+          },
+          "frame": {
+            "description": "The iframe that holds both, or a list from the outside in.",
+            "oneOf": [
+              {
+                "$ref": "#/definitions/target"
+              },
+              {
+                "items": {
+                  "$ref": "#/definitions/target"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              }
+            ]
+          },
+          "when": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/target"
+              }
+            ],
+            "description": "Element that shows that the overlay is there."
+          }
+        },
+        "required": [
+          "when",
+          "click"
+        ],
+        "type": "object"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "type": "array"
+    },
+    "permissions": {
+      "description": "What pages may do without asking, such as notifications. A button that copies needs clipboard-write.",
+      "items": {
+        "enum": [
+          "accelerometer",
+          "ambient-light-sensor",
+          "background-sync",
+          "camera",
+          "clipboard-read",
+          "clipboard-write",
+          "geolocation",
+          "gyroscope",
+          "local-fonts",
+          "local-network-access",
+          "magnetometer",
+          "microphone",
+          "midi",
+          "midi-sysex",
+          "notifications",
+          "payment-handler",
+          "screen-wake-lock",
+          "storage-access"
+        ]
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": "array"
     },
     "steps": {
       "description": "The steps, in order. The first failure ends the run.",
