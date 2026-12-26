@@ -18,9 +18,9 @@ import (
 	"github.com/nanostack-dev/saltimbanque/internal/websocket"
 )
 
-func connectChromiumTo(t *testing.T, endpoint string, o ChromiumConnect) (*Browser, *BrowserContext) {
+func connectChromiumTo(t *testing.T, endpoint string, o ChromiumConnect, opts ...ConnectOption) (*Browser, *BrowserContext) {
 	t.Helper()
-	b, err := ConnectChromium(testContext(t), endpoint, o)
+	b, err := ConnectChromium(testContext(t), endpoint, o, opts...)
 	do(t, err)
 	t.Cleanup(func() { do(t, b.Close()) })
 	equal(t, "contexts", len(b.Contexts()), 1)
@@ -119,9 +119,16 @@ func TestConnectChromiumPagesThatDoNotAnswer(t *testing.T) {
 
 func TestConnectChromiumDownloads(t *testing.T) {
 	at, srv, ctx := testserver.Debugged(t), startServer(t), testContext(t)
+	// The second download was missed once on GitHub, and never in 500 tries elsewhere.
+	var log syncBuffer
+	t.Cleanup(func() {
+		if text := log.String(); t.Failed() {
+			t.Logf("the end of the protocol log:\n%s", text[max(0, len(text)-20_000):])
+		}
+	})
 	srv.Handle("/file", testserver.Route{Header: map[string]string{"Content-Disposition": "attachment; filename=a.txt"}, Body: "hello"})
 	open := func(o ChromiumConnect) *Page {
-		_, c := connectChromiumTo(t, at, o)
+		_, c := connectChromiumTo(t, at, o, Logger(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
 		p, err := c.NewPage(ctx)
 		do(t, err)
 		content(t, p, "<a href='"+srv.Prefix+"/file'>get</a><input type=file>")

@@ -31,6 +31,7 @@ Go library, CLI and YAML step format that drive Chromium for end-to-end tests. I
 go run ./cmd/saltimbanque install            # the pinned Chromium; or set SALTIMBANQUE_CHROMIUM
 go run ./cmd/saltimbanque install --headed   # the one for windows and extensions; tests that need it are skipped without it, and those of windows run on Linux under xvfb-run
 go test -race -p 2 -timeout 30m ./...        # 10 minutes and more: run the tests of your change first
+# "exit status 66" at the start of a browser on a Mac is the race detector, which failed in the new process: run it again
 go test ./conformance -run 'TestConformance/cases/HIT-05'
 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run ./...
 go generate ./saltimbanquetest               # after a change to an exported name or comment
