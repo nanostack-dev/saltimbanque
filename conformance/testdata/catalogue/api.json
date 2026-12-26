@@ -1,0 +1,410 @@
+[
+ {
+  "id": "API-01",
+  "priority": "P0",
+  "title": "A client without a browser sends each method",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-001"
+ },
+ {
+  "id": "API-02",
+  "priority": "P0",
+  "title": "The client of a page",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-088, FE-089, tests/library/browsercontext-fetch-happy-eyeballs.spec.ts FE-185, FE-186"
+ },
+ {
+  "id": "API-03",
+  "priority": "P1",
+  "title": "What a client sends without options",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-130, FE-131, FE-132"
+ },
+ {
+  "id": "API-04",
+  "priority": "P0",
+  "title": "The user agent of a client",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-003, FE-028"
+ },
+ {
+  "id": "API-05",
+  "priority": "P1",
+  "title": "Headers of a client, and of one request",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-005, tests/library/browsercontext-fetch.spec.ts FE-133, FE-134, FE-135"
+ },
+ {
+  "id": "API-06",
+  "priority": "P0",
+  "title": "A login stays with its origin",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-006"
+ },
+ {
+  "id": "API-07",
+  "priority": "P0",
+  "title": "A certificate that nobody trusts",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-018, FE-019, tests/library/browsercontext-fetch.spec.ts FE-103, FE-138, tests/library/browsercontext-fetch-happy-eyeballs.spec.ts FE-187"
+ },
+ {
+  "id": "API-08",
+  "priority": "P1",
+  "title": "A page that takes any certificate has a client that does",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-139"
+ },
+ {
+  "id": "API-09",
+  "priority": "P1",
+  "title": "Where an answer comes from",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-020, FE-021, FE-023"
+ },
+ {
+  "id": "API-10",
+  "priority": "P0",
+  "title": "An address starts from the base",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-025, tests/library/browsercontext-fetch.spec.ts FE-140"
+ },
+ {
+  "id": "API-11",
+  "priority": "P1",
+  "title": "An answer without a content",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-029, FE-037, tests/library/browsercontext-fetch-algorithms.spec.ts FE-183, FE-184"
+ },
+ {
+  "id": "API-12",
+  "priority": "P0",
+  "title": "A client that is closed",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-047, tests/library/browsercontext-fetch.spec.ts FE-176"
+ },
+ {
+  "id": "API-13",
+  "priority": "P0",
+  "title": "A request that runs when the context closes",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-168, tests/library/global-fetch.spec.ts FE-030, FE-031"
+ },
+ {
+  "id": "API-14",
+  "priority": "P0",
+  "title": "A form that is sent on",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-032, tests/library/browsercontext-fetch.spec.ts FE-105"
+ },
+ {
+  "id": "API-15",
+  "priority": "P0",
+  "title": "Which method a redirect leads to",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-105"
+ },
+ {
+  "id": "API-16",
+  "priority": "P0",
+  "title": "A bad status is an answer",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-038, FE-053, tests/library/browsercontext-fetch.spec.ts FE-102, tests/page/expect-boolean.spec.ts EX-070"
+ },
+ {
+  "id": "API-17",
+  "priority": "P1",
+  "title": "A client that fails with a bad status",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-052"
+ },
+ {
+  "id": "API-18",
+  "priority": "P0",
+  "title": "How many redirects a request follows",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-039, FE-040, FE-041"
+ },
+ {
+  "id": "API-19",
+  "priority": "P1",
+  "title": "The limit of redirects of a client",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-042, FE-043, FE-044"
+ },
+ {
+  "id": "API-20",
+  "priority": "P0",
+  "title": "A connection that breaks",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-048, tests/library/browsercontext-fetch.spec.ts FE-092, FE-093, FE-094, FE-095, FE-177"
+ },
+ {
+  "id": "API-21",
+  "priority": "P1",
+  "title": "A connection that breaks within the answer",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-178, FE-179"
+ },
+ {
+  "id": "API-22",
+  "priority": "P0",
+  "title": "An answer that takes too long",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-004, tests/library/browsercontext-fetch.spec.ts FE-148, FE-150, tests/page/page-request-intercept.spec.ts RO-143"
+ },
+ {
+  "id": "API-23",
+  "priority": "P0",
+  "title": "Compressed answers",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-141, FE-142, FE-146, tests/library/browsercontext-fetch-algorithms.spec.ts FE-180, FE-181, FE-182"
+ },
+ {
+  "id": "API-24",
+  "priority": "P1",
+  "title": "A compressed answer that is damaged",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-143, FE-147"
+ },
+ {
+  "id": "API-25",
+  "priority": "P0",
+  "title": "Cookies go to the server and come back",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-096, FE-107, FE-108, FE-109, FE-110, FE-104, tests/library/global-fetch-cookie.spec.ts FE-060"
+ },
+ {
+  "id": "API-26",
+  "priority": "P0",
+  "title": "A client has cookies of its own",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-054, FE-055, FE-057, FE-061, FE-062"
+ },
+ {
+  "id": "API-27",
+  "priority": "P1",
+  "title": "Cookies that are refused",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-056"
+ },
+ {
+  "id": "API-28",
+  "priority": "P1",
+  "title": "Cookies without a name",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-063, FE-064, FE-065"
+ },
+ {
+  "id": "API-29",
+  "priority": "P1",
+  "title": "The path of a cookie",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-058, FE-059, FE-066"
+ },
+ {
+  "id": "API-30",
+  "priority": "P0",
+  "title": "Cookies that end",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-074, FE-075, FE-076, FE-078, FE-079, FE-082, tests/library/browsercontext-fetch.spec.ts FE-114, FE-115"
+ },
+ {
+  "id": "API-31",
+  "priority": "P1",
+  "title": "Max-Age wins over Expires",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-077"
+ },
+ {
+  "id": "API-32",
+  "priority": "P1",
+  "title": "The value of a cookie",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-080, FE-081, tests/library/browsercontext-fetch.spec.ts FE-112, FE-172"
+ },
+ {
+  "id": "API-33",
+  "priority": "P1",
+  "title": "The attributes of a cookie",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-166, FE-170, FE-171, FE-173, FE-097, tests/library/global-fetch-cookie.spec.ts FE-068, FE-071"
+ },
+ {
+  "id": "API-34",
+  "priority": "P0",
+  "title": "Cookies of each step of a redirect",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-116, FE-113"
+ },
+ {
+  "id": "API-35",
+  "priority": "P1",
+  "title": "Headers with several values",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-117, FE-111"
+ },
+ {
+  "id": "API-36",
+  "priority": "P0",
+  "title": "The state of a client",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-083, FE-084, FE-085, FE-087, tests/library/browsercontext-fetch.spec.ts FE-165"
+ },
+ {
+  "id": "API-37",
+  "priority": "P1",
+  "title": "The state of the client of a page",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-165"
+ },
+ {
+  "id": "API-38",
+  "priority": "P0",
+  "title": "Parameters go behind those of the address",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-098, FE-099, FE-100, FE-101, FE-167"
+ },
+ {
+  "id": "API-39",
+  "priority": "P1",
+  "title": "A redirect to an address in another writing",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-106"
+ },
+ {
+  "id": "API-40",
+  "priority": "P0",
+  "title": "Each method can have a body",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-124, FE-125, FE-127, FE-128, FE-129"
+ },
+ {
+  "id": "API-41",
+  "priority": "P0",
+  "title": "JSON as a body",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-157, FE-154, tests/library/global-fetch.spec.ts FE-035"
+ },
+ {
+  "id": "API-42",
+  "priority": "P1",
+  "title": "A content type of the program wins",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-163, FE-154"
+ },
+ {
+  "id": "API-43",
+  "priority": "P0",
+  "title": "A form",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-155, FE-156"
+ },
+ {
+  "id": "API-44",
+  "priority": "P0",
+  "title": "A form with files",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-158, FE-160, FE-161, FE-162"
+ },
+ {
+  "id": "API-45",
+  "priority": "P1",
+  "title": "Names of a form with quotes and new lines",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-159"
+ },
+ {
+  "id": "API-46",
+  "priority": "P1",
+  "title": "Requests that cannot be sent",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-136, FE-137"
+ },
+ {
+  "id": "API-47",
+  "priority": "P1",
+  "title": "The host after a redirect",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-174"
+ },
+ {
+  "id": "API-48",
+  "priority": "P1",
+  "title": "The moments of a request",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-090, FE-091"
+ },
+ {
+  "id": "API-49",
+  "priority": "P0",
+  "title": "A route asks the server and answers with that",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-110, tests/page/page-request-intercept.spec.ts RO-138, RO-142, RO-139"
+ },
+ {
+  "id": "API-50",
+  "priority": "P0",
+  "title": "A route changes the answer of the server",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-134, RO-135, RO-136, tests/page/page-request-fulfill.spec.ts RO-109"
+ },
+ {
+  "id": "API-51",
+  "priority": "P0",
+  "title": "A route answers with what another address says",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-107, RO-108, tests/page/page-request-intercept.spec.ts RO-137"
+ },
+ {
+  "id": "API-52",
+  "priority": "P1",
+  "title": "A route passes several cookies on",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-112, RO-111"
+ },
+ {
+  "id": "API-53",
+  "priority": "P0",
+  "title": "A route answers with what the server has compressed",
+  "upstream": "playwright tests/page/page-request-fulfill.spec.ts RO-117"
+ },
+ {
+  "id": "API-54",
+  "priority": "P1",
+  "title": "A route asks for too long",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-143"
+ },
+ {
+  "id": "API-55",
+  "priority": "P1",
+  "title": "A route sees a redirect",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-144"
+ },
+ {
+  "id": "API-56",
+  "priority": "P0",
+  "title": "A route asks for something else",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-145, RO-146"
+ },
+ {
+  "id": "API-57",
+  "priority": "P0",
+  "title": "A request that a route sends again is the same",
+  "upstream": "playwright tests/page/page-request-intercept.spec.ts RO-138, RO-140, tests/library/browsercontext-fetch.spec.ts FE-154"
+ },
+ {
+  "id": "API-58",
+  "priority": "P1",
+  "title": "Routes that go away while they ask the server",
+  "upstream": "playwright tests/library/unroute-behavior.spec.ts RO-200, RO-201"
+ },
+ {
+  "id": "API-90",
+  "priority": "P1",
+  "title": "Cookies of hosts that only a resolver of the test knows",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-067, FE-069, FE-070, FE-072, FE-073"
+ },
+ {
+  "id": "API-91",
+  "priority": "P2",
+  "title": "Answers in brotli",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-144, FE-145, FE-151"
+ },
+ {
+  "id": "API-92",
+  "priority": "P2",
+  "title": "An answer whose content is given back",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-002, tests/library/browsercontext-fetch.spec.ts FE-152, FE-153, FE-175"
+ },
+ {
+  "id": "API-93",
+  "priority": "P2",
+  "title": "What JavaScript values become on their way",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-033, FE-034, FE-036, FE-046, FE-049, FE-050, tests/library/browsercontext-fetch.spec.ts FE-164"
+ },
+ {
+  "id": "API-94",
+  "priority": "P2",
+  "title": "The name of the program in the user agent, and a base address that is none",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-026, FE-027"
+ },
+ {
+  "id": "API-95",
+  "priority": "P1",
+  "title": "The spelling of headers, a server that does not read, and an address of IPv6",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-045, FE-051, tests/library/browsercontext-fetch-happy-eyeballs.spec.ts FE-188"
+ },
+ {
+  "id": "API-96",
+  "priority": "P2",
+  "title": "A TLS session that goes on, and a certificate with several names",
+  "upstream": "playwright tests/library/global-fetch.spec.ts FE-022, FE-024"
+ },
+ {
+  "id": "API-97",
+  "priority": "P1",
+  "title": "The state of a client in a file",
+  "upstream": "playwright tests/library/global-fetch-cookie.spec.ts FE-086"
+ },
+ {
+  "id": "API-98",
+  "priority": "P2",
+  "title": "A timeout of 0",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-149"
+ },
+ {
+  "id": "API-99",
+  "priority": "P2",
+  "title": "The client of a browser that somebody else has started",
+  "upstream": "playwright tests/library/browsercontext-fetch.spec.ts FE-169"
+ }
+]

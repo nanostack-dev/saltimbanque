@@ -1,0 +1,5 @@
+{
+  "not_ported": {
+    "SLO-30": "There are no element handles with actions: a Locator does the same."
+  }
+}

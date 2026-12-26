@@ -23,10 +23,13 @@ func Schema() []byte {
 		"title": "saltimbanque steps", "description": "A browser script for saltimbanque.",
 		"type": "object", "additionalProperties": false, "required": []string{"steps"}, "properties": top,
 		"definitions": object{
-			"step":       object{"oneOf": stepShapes()},
-			"target":     targetShape(),
-			"pattern":    textShape("matches"),
-			"comparison": textShape("matches", "contains"),
+			"step":        object{"oneOf": stepShapes()},
+			"target":      targetShape(),
+			"pattern":     textShape("matches"),
+			"comparison":  textShape("matches", "contains"),
+			"mock":        mapShape(mockKeys, "url"),
+			"response":    mapShape(responseKeys, "url"),
+			"credentials": mapShape(credentialKeys, "username", "password"),
 		},
 	}
 	var b bytes.Buffer
@@ -116,6 +119,10 @@ func targetShape() object {
 			},
 		},
 	}
+}
+
+func mapShape[T any](fields []field[T], required ...string) object {
+	return object{"type": "object", "additionalProperties": false, "required": required, "properties": properties(fields)}
 }
 
 func textShape(operators ...string) object {

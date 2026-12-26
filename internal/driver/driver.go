@@ -29,6 +29,8 @@ var (
 	ErrCrashed    = errors.New("the renderer process ended")
 	ErrTooLarge   = errors.New("the content is larger than what the browser keeps")
 	ErrForgotten  = errors.New("the browser has forgotten the content")
+	ErrDetached   = errors.New("the session has ended")
+	ErrShared     = errors.New("the frame has no process of its own")
 )
 
 // ScriptError is an exception of the page. The script ran, so do not run it again.
@@ -69,12 +71,14 @@ type (
 	RequestID    string
 	DialogID     string
 	DownloadID   string
+	WorkerID     string
 )
 
 // Kind is a kind of browser. drivers.go has one line for each.
 type Kind interface {
-	// Find returns the installed program. With headed, it can show a window.
-	Find(headed bool) (path string, err error)
+	// Find returns the installed program. With headed, it can show a window. channel names one
+	// of several that can be installed; empty is the best one.
+	Find(headed bool, channel string) (path string, err error)
 
 	// Command returns the arguments that start it. It reads commands from descriptor 3 and
 	// writes messages to descriptor 4. An error tells which option is wrong, so that none is
@@ -91,19 +95,36 @@ type Connection struct {
 	Messages io.Reader // of the browser
 	Commands io.WriteCloser
 	Headed   bool
+	Profile  bool         // what is in it counts: DefaultContext comes next, and no event before
 	Script   string       // runs in the utility world of each document, before the page
 	Tell     string       // name of a function that only Script finds. It sends its one argument, a text, as BindingCalled
 	Logger   *slog.Logger // gets the messages, without what can be secret; may be nil
 	Sink     Sink
+	Files    Files // where SetDownloads puts them
+
+	// Shared means that the browser belongs to somebody else. Close ends only what was made
+	// through this connection.
+	Shared bool
+}
+
+// Files is a file system that the browser writes to.
+type Files interface {
+	List(dir string) (names []string, err error)
+	Remove(path string) error
 }
 
 // Browser is a running browser.
 type Browser interface {
-	Version() string // without a name
+	Version() string   // without a name
+	UserAgent() string // of its pages, unless Settings has another
 
 	// NewContext makes a context whose settings hold for each page of it before its first
 	// request, popups included. It refuses downloads.
 	NewContext(ctx context.Context, s Settings) (Context, error)
+
+	// DefaultContext makes the context of the profile, with Connection.Profile. known gets it
+	// before any event of it. It ends with the browser.
+	DefaultContext(ctx context.Context, s Settings, known func(Context)) error
 
 	// Close asks the browser to end. BrowserGone follows.
 	Close()
@@ -123,29 +144,91 @@ type LaunchOptions struct {
 // picture must fit into one message of the browser.
 const MaxPixels = 25_000_000
 
-// Settings hold for each page of a context, before its first request. An empty field leaves
-// what the browser does by itself.
+// Settings are the whole wanted state of a page, before its first request. An empty field
+// leaves what the browser does by itself.
 type Settings struct {
-	Width, Height     int // of a page; a popup can ask for another size
-	UserAgent         string
-	Locale, Timezone  string
-	ColorScheme       string // light or dark
-	Headers           map[string]string
-	IgnoreHTTPSErrors bool
+	Size, Screen Size    // in CSS pixels; without Size a page has that of its window
+	Scale        float64 // pixels of the screen for one of CSS
+
+	// Mobile reads the meta tag viewport, and hides scroll bars. Touch sends touch events.
+	Mobile, Touch bool
+
+	UserAgent        string
+	Locale, Timezone string
+	Media            Media
+	Headers          map[string]string
+
+	// Position is that of the device. Without it, the browser asks the machine.
+	Position *Position
+
+	Offline bool
+
+	// These count only when the context is made. Without JavaScript, the scripts of pages do
+	// not run, and a World calls functions as before, but its timers never fire.
+	IgnoreHTTPSErrors, BypassCSP, NoJavaScript bool
+
+	// Untouched leaves Media and downloads as they are, in a context that somebody else uses.
+	Untouched bool
+
+	Proxy string // our local proxy, if the context has one of its own: nothing may go around it
+}
+
+// Permissions are the names of the web that Grant can know. A browser may know fewer.
+var Permissions = []string{
+	"accelerometer", "ambient-light-sensor", "background-sync", "camera", "clipboard-read", "clipboard-write",
+	"geolocation", "gyroscope", "local-fonts", "local-network-access", "magnetometer", "microphone", "midi",
+	"midi-sysex", "notifications", "payment-handler", "screen-wake-lock", "storage-access",
+}
+
+// Position is a place on earth, with an accuracy in meters.
+type Position struct {
+	Latitude, Longitude, Accuracy float64
+
+	Unavailable bool // the device does not know it
+}
+
+// Size is the size of a page or of a screen.
+type Size struct{ Width, Height int }
+
+// Media are the features that a style sheet asks for. An empty one is that of the machine.
+type Media struct {
+	Type          string // screen or print
+	ColorScheme   string // light, dark or no-preference
+	ReducedMotion string // reduce or no-preference
+	ForcedColors  string // active or none
+	Contrast      string // more or no-preference
 }
 
 // Watch says what somebody wants to know. A driver drops the rest unread.
 type Watch struct {
 	Console  bool // Console and Exception
 	Requests bool // those that ask for no document
+	Workers  bool // service workers, although nobody wants their messages or requests
 
 	// Bodies is how many bytes of responses each renderer keeps for Content. It holds for
 	// answers that start later, and with 0 the renderers forget what they have.
 	Bodies int64
 
+	// Sockets brings the events of WebSockets that open from then on. Their messages come
+	// only with SocketMessages.
+	Sockets, SocketMessages bool
+
 	// Intercept makes each request wait for its Route.
 	Intercept bool
+
+	// Logins answer the servers that ask for a login, nil for nobody. The first one for an
+	// origin counts, once for each request.
+	Logins *[]Login
+
+	// Choosers sends FileChooserOpened in place of a window of the system.
+	Choosers bool
 }
+
+// SocketID names a WebSocket. It is unique in the browser.
+type SocketID string
+
+// Login is for an origin such as https://shop.test, or for all when Origin is empty.
+type Login struct{ Origin, Username, Password string }
 
 // Timing holds the moments of a request since Start, -1 for one that did not happen or that
 // nobody knows.
@@ -183,8 +266,9 @@ type Content interface {
 	Read(done func([]byte, error))
 }
 
-// Route decides about a request that waits. Only the first call counts. done, which can be
-// nil, gets the error of the browser: nil too when the page has given up the request.
+// Route decides about a request that waits. Only the first call counts, unless the browser
+// refuses it. done, which can be nil, gets the error of the browser: nil too when the page has
+// given up the request.
 type Route interface {
 	Continue(c Changes, done func(error))
 	Fulfill(r Reply, done func(error))
@@ -194,7 +278,8 @@ type Route interface {
 	Abort(reason string, done func(error)) error
 }
 
-// Changes replace parts of a request; an empty field changes nothing. They hold for its
+// Changes replace parts of a request; an empty field changes nothing. Headers that belong to
+// the browser, such as Cookie, Host and Origin, keep their value. The others hold for its
 // redirects too.
 type Changes struct {
 	URL, Method string
@@ -207,6 +292,9 @@ type Reply struct {
 	Status  int
 	Headers []Header
 	Body    []byte
+
+	// Routed gives the request that a redirect causes a Route too.
+	Routed bool
 }
 
 type Header struct{ Name, Value string }
@@ -215,26 +303,39 @@ type Header struct{ Name, Value string }
 type Context interface {
 	ID() ContextID
 
-	// NewPage opens a page. PageOpened came before it returns, and PageReady follows. With
-	// hidden, each request of the page gets an empty document and reaches no server. When ctx
+	// NewPage opens a page. PageOpened came before it returns, and PageReady follows. When ctx
 	// ends first, the page is closed again.
-	NewPage(ctx context.Context, hidden bool) (PageID, error)
+	NewPage(ctx context.Context, p NewPage) (PageID, error)
 
 	// Close closes the context with its pages. A PageClosed for each of them can come later.
 	Close(ctx context.Context) error
+
+	// Apply replaces the settings for the pages that open later, and for the service workers
+	// that run and that start. done, which can be nil, runs when those that run have them.
+	Apply(s Settings, done func())
 
 	Cookies(ctx context.Context) ([]Cookie, error)
 	SetCookies(ctx context.Context, list []Cookie) error
 	ClearCookies(ctx context.Context) error
 
+	// Grant replaces the permissions that pages of an origin have, or those of all origins
+	// without one of their own if it is empty. Pages get no other permission then. The names
+	// are those of the web. A name that the browser does not know is a SettingError at once,
+	// and done does not run.
+	Grant(origin string, names []string, done func(error)) error
+
+	// ResetPermissions takes back what Grant did.
+	ResetPermissions(done func(error))
+
 	// SetDownloads lets the browser write downloads to a directory. An empty one refuses
-	// them all. At DownloadProgress with Done, the name of the file is the id. The driver
-	// removes every other file: of a download that was cancelled, or that nobody was told of.
+	// them all, or leaves them to the user of a Shared browser. At DownloadProgress with Done,
+	// the name of the file is the id. The driver removes every other file: of a download that
+	// was cancelled, or that nobody was told of.
 	SetDownloads(dir string, done func())
 
-	// SetWatch asks for the requests of service workers, which belong to no page, and for
-	// their bodies. The other fields of w do not count. done runs when the browser hears
-	// the workers that run now, so that what a later command causes is not missed.
+	// SetWatch asks for the requests of service workers, which belong to no page, for their
+	// bodies and their routes. The other fields of w do not count. done runs when the browser
+	// hears the workers that run now, so that what a later command causes is not missed.
 	SetWatch(w Watch, done func())
 
 	// SetScripts replaces the scripts of all pages, also of those that open later. done,
@@ -258,12 +359,23 @@ type Cookie struct {
 	CrossSiteAncestor bool
 }
 
+// NewPage says how to open a page.
+type NewPage struct {
+	Hidden     bool // its requests get an empty document and reach no server
+	Background bool // it does not come to the front of the window
+}
+
 // Page is what a tab can do.
 type Page interface {
 	Navigator
 	Nodes
 	Input
 	Camera
+
+	// Apply replaces the settings, also in the iframes and workers. done, which can be nil,
+	// runs when all processes have them, with what the browser refused. It does not wait for a
+	// worker, which can be busy for ever.
+	Apply(s Settings, done func(error))
 
 	// SetWatch changes what the page tells. done, which can be nil, runs when it holds in all
 	// processes of the page. A worker can be busy for ever, so done does not wait for one.
@@ -272,8 +384,18 @@ type Page interface {
 	// SetScripts replaces the scripts of this page, which it has beside those of its context.
 	SetScripts(list []InitScript, done func())
 
+	// CollectGarbage frees what no script can reach, in all processes of the page.
+	CollectGarbage(ctx context.Context) error
+
+	// Activate brings the page to the front of its window.
+	Activate(ctx context.Context) error
+
 	// Close returns when PageClosed was delivered. The page cannot refuse.
 	Close(ctx context.Context) error
+
+	// AskToClose runs the beforeunload handlers of the page, and closes it unless they, or the
+	// answer to their dialog, want to stay. It does not wait for that.
+	AskToClose(ctx context.Context) error
 
 	// Discard closes the page and does not wait. A page that is discarded while its
 	// PageOpened is delivered was never prepared.
@@ -320,23 +442,28 @@ type World interface {
 	// a click, goes through Call, and the input is sent after its answer.
 	Post(c Call)
 
+	// Properties returns the properties that a loop over an object finds, without those that
+	// it inherits and those that a function computes.
+	Properties(ctx context.Context, o Object) ([]Property, error)
+
 	// Release forgets objects.
 	Release(objects ...Object)
 }
 
-// Call is a script. With World.Call the page takes it for an act of the user.
+// Call is a script. With World.Call the page takes it for an act of the user, unless Quiet.
 type Call struct {
 	Source   string  // an expression, or the source of a function
 	Function bool    // call it with This and Args
 	This     *Object // nil is the global object
 	Args     []Value
 	Keep     bool // answer with an Object, unless the result is a plain value
+	Quiet    bool // it only looks, for somebody who watches
 }
 
 // Value goes into a script or comes out of it. The zero value is undefined.
 type Value struct {
 	JSON   json.RawMessage
-	Number string // NaN, Infinity or -Infinity, which JSON does not have
+	Number string // what JSON cannot tell: NaN, Infinity, -Infinity, and with JSON -0 and 12n
 	Object *Object
 }
 
@@ -374,9 +501,6 @@ type Nodes interface {
 	// moment longer, for scripts that start late.
 	Listens(ctx context.Context, node Object, events []string) (bool, error)
 
-	// Properties returns the own properties of an object that hold an object.
-	Properties(ctx context.Context, o Object) ([]Property, error)
-
 	// ClosedRoots returns the shadow roots that scripts cannot reach. A world whose
 	// document could not be searched has no entry.
 	ClosedRoots(ctx context.Context, worlds []World) map[World][]Object
@@ -384,7 +508,7 @@ type Nodes interface {
 
 type Property struct {
 	Name  string
-	Value Object
+	Value Value
 }
 
 type Point struct{ X, Y float64 }
@@ -413,7 +537,10 @@ type Input interface {
 	// Dragging reports whether a native drag is under way.
 	Dragging() bool
 
-	// LetGo ends a native drag without a drop and sends the events.
+	// CancelDrag ends a native drag without a drop. It returns when the page knows.
+	CancelDrag(ctx context.Context) error
+
+	// LetGo does the same without waiting, and then sends the events.
 	LetGo(events ...InputEvent)
 }
 
@@ -425,7 +552,7 @@ type InputEvent struct {
 	Buttons        Buttons
 	Button         Buttons // the one that this event presses or releases
 	Clicks         int     // 2 for the second press of a double click
-	DeltaX, DeltaY float64 // of Wheel
+	DeltaX, DeltaY float64 // of Wheel and TouchSwipe
 	Key            Key     // of KeyDown and KeyUp
 	Text           string  // of InsertText
 }
@@ -440,6 +567,8 @@ const (
 	KeyDown
 	KeyUp
 	InsertText // as a paste does, without key events
+	TouchTap   // a finger that comes down and goes up again, dispatched alone
+	TouchSwipe // the same with a move between
 )
 
 // Modifiers is a set of keys that are down.
@@ -466,20 +595,154 @@ type Key struct {
 	Name, Code  string
 	Text        string // that it types
 	WindowsCode int
-	Location    int // 1 left, 2 right, 3 number pad
+	Location    int  // 1 left, 2 right, 3 number pad
+	Repeat      bool // it was down before
 }
 
 // Camera takes pictures.
 type Camera interface {
 	Screenshot(ctx context.Context, s Shot) ([]byte, error)
+
+	// SetFilm sends a FilmFrame when the page looks different, and one at the start. nil ends
+	// it.
+	SetFilm(f *Film)
+}
+
+// Film says how the pictures of SetFilm are. They keep the shape of the page inside Size.
+type Film struct {
+	Size    Size
+	Quality int // of the JPEG, 1 to 100
+}
+
+// Printer is a Page whose browser makes PDF files.
+type Printer interface {
+	PDF(ctx context.Context, o PDF, to io.Writer) error
+}
+
+// PDF says how to print. All lengths are in inches.
+type PDF struct {
+	Paper                    PaperSize
+	Top, Right, Bottom, Left float64 // margins
+	Scale                    float64
+	Landscape                bool
+	Background               bool
+	PreferCSS                bool // the size that the document asks for
+	Tagged, Outline          bool
+	Ranges                   string // such as 1-5,8; empty for all pages
+	HeaderFooter             bool
+	Header, Footer           string // HTML
+}
+
+type PaperSize struct{ Width, Height float64 }
+
+// Recorder is a Page whose browser makes videos by itself, as fragmented mp4 files.
+type Recorder interface {
+	// Record films the page from now on. Several recordings can run at once. In PageOpened,
+	// it begins before the page runs a script.
+	Record(v Video) Recording
+}
+
+// Video says how to film. The picture keeps the shape of the page inside Size.
+type Video struct {
+	Size Size
+	Rate int // the most pictures in one second
+}
+
+// Recording is a video that the browser is making. It ends with the page, and what Copy did not
+// get by then is lost. A crash of the page does not end it.
+type Recording interface {
+	// Copy writes what is new, which can be nothing. A browser hands a video over in large
+	// parts, one every few seconds.
+	Copy(ctx context.Context, to io.Writer) error
+
+	// Stop ends the video and writes the rest, when it has the last document. Without to, the
+	// rest is thrown away at once.
+	Stop(ctx context.Context, to io.Writer) error
+}
+
+// Watchable is a Page of which several can take pictures at once.
+type Watchable interface {
+	// Watch gives pictures to receive, as SetFilm does, until stop or the end of the page.
+	Watch(ctx context.Context, f Film, receive func(FilmFrame)) (stop func(), err error)
+}
+
+// Remote is a Browser or a Page to which a program can speak in the protocol of the browser.
+type Remote interface {
+	// NewSession opens a session that shares nothing with the others. frame is empty for a
+	// Browser. A frame has a session only with a process of its own, or else it is ErrShared.
+	// receive gets the events, as a Sink does.
+	NewSession(ctx context.Context, frame FrameID, receive func(method string, params json.RawMessage)) (Session, error)
+}
+
+// Session sends commands as they are. It ends with its browser, page or frame.
+type Session interface {
+	Send(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error)
+
+	// Close ends it. When it has ended already, it returns ErrDetached.
+	Close(ctx context.Context) error
+
+	// Done is closed at the end, after the last event.
+	Done() <-chan struct{}
+}
+
+// Coverer is a Page whose browser counts what the page uses of its scripts and styles.
+type Coverer interface {
+	StartCoverage(ctx context.Context, c Coverage) (Counting, error)
+}
+
+// Coverage says what to count.
+type Coverage struct {
+	Scripts, Styles bool
+	Anonymous       bool // scripts without an address
+}
+
+// Counting goes on until Stop.
+type Counting interface {
+	Stop(ctx context.Context) (Counted, error)
+}
+
+// Counted is what the last document of the page has used.
+type Counted struct {
+	Scripts []Script
+	Styles  []Style
+}
+
+// Script is a script that has run. Functions says how often, as V8 writes it.
+type Script struct {
+	URL, ID, Source string
+	Functions       json.RawMessage
+}
+
+// Style is a style sheet with the parts of its text that were used, in order.
+type Style struct {
+	URL, Text string
+	Used      []Range
+}
+
+// Range counts bytes. End is behind the last one.
+type Range struct{ Start, End int }
+
+// Tracer is a Browser that records what its processes do.
+type Tracer interface {
+	// StartTrace follows one page, or all with an empty id. Without categories, it takes those
+	// that tools for performance read.
+	StartTrace(ctx context.Context, page PageID, categories []string, pictures bool) (Trace, error)
+}
+
+// Trace goes on until Stop, which writes it as JSON: an object with the list traceEvents, which has
+// one event after the other.
+type Trace interface {
+	Stop(ctx context.Context, to io.Writer) error
 }
 
 // Shot is a part of the main frame, in CSS pixels from the corner of its viewport.
 type Shot struct {
 	Region       Rect
-	BeyondWindow bool   // the region reaches out of the viewport
-	Format       string // png or jpeg
-	Quality      int    // of jpeg, 1 to 100
+	Zoom         float64 // of the picture; 0 is 1
+	BeyondWindow bool    // the region reaches out of the viewport
+	Format       string  // png, jpeg or webp
+	Quality      int     // of jpeg and webp, 1 to 100; a webp with 100 loses nothing
+	Transparent  bool    // without the white behind a page that has no background
 }
 
 type Rect struct{ X, Y, Width, Height float64 }

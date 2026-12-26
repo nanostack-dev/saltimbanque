@@ -114,7 +114,7 @@ func TestWatchedAim(t *testing.T) {
 	content(t, p, `<body style="margin: 0"><iframe style="border: 0; position: absolute; left: 100px; top: 50px"
 		srcdoc="<button style='position: absolute; left: 10px; top: 20px; width: 40px; height: 30px; padding: 0'>x</button>"></iframe>`)
 	var got []string
-	defer p.Context().observe(&observer{aimed: func(ctx context.Context, a *action, at point) {
+	defer p.Context().observe(&observer{aimed: func(ctx context.Context, a *action, _ *aimed, at point) {
 		got = append(got, fmt.Sprintf("%s %v,%v", a.op, at.X, at.Y))
 		if err := p.Evaluate(ctx, "1", nil); err != nil { // it can use the page
 			t.Error(err)
@@ -129,11 +129,14 @@ func TestWatchedAim(t *testing.T) {
 
 // notActions take a context, but do not act on a page.
 var notActions = map[string]string{
-	"Browser":  "there is no context yet that somebody could watch",
-	"Request":  "it only waits for what is on its way",
-	"Response": "it only waits for what is on its way",
-	"Download": "it only waits for the file",
-	"Tracing":  "a recording does not have itself in it",
+	"Browser":         "there is no context yet that somebody could watch",
+	"ChromiumBrowser": "it acts on the browser, not in a context",
+	"Request":         "it only waits for what is on its way",
+	"Response":        "it only waits for what is on its way",
+	"Download":        "it only waits for the file",
+	"Tracing":         "a recording does not have itself in it",
+	"Video":           "it only waits for the file",
+	"Route":           "it answers a request of the page, beside the actions",
 }
 
 // TestEveryActionIsSeen follows the calls inside the package: each public method that takes

@@ -28,7 +28,8 @@ func init() {
 }
 
 var serverCommands = map[string]func(*runner, *args){
-	// route PATH [status=] [body=] [delay=] [stall] [endless] [destroy] [asset=] ["Header: value"]
+	// route PATH [status=] [body=] [delay=] [stall] [endless] [destroy] [asset=] [auth=USER:PASSWORD]
+	//       ["Header: value"] [breaks=N [cut]] [encoding=gzip|deflate|raw-deflate [damaged]]
 	"route": func(r *runner, a *args) {
 		path := a.next()
 		block := ""
@@ -37,8 +38,12 @@ var serverCommands = map[string]func(*runner, *args){
 		}
 		o := a.options()
 		route := testserver.Route{
-			Body: o.get("body") + block, Asset: o.get("asset"), Delay: o.duration("delay"),
+			Body: o.get("body") + block, Asset: o.get("asset"), Auth: o.get("auth"), Delay: o.duration("delay"),
 			Stall: o.has("stall"), Endless: o.has("endless"), Destroy: o.has("destroy"), Header: map[string]string{},
+			Cut: o.has("cut"), Encoding: o.get("encoding"), Damaged: o.has("damaged"),
+		}
+		if o.has("breaks") {
+			route.Breaks = atoi(o.get("breaks"))
 		}
 		if o.has("status") {
 			route.Status = atoi(o.get("status"))
@@ -406,20 +411,9 @@ var actionCommands = map[string]func(*runner, *args){
 	"upload": func(r *runner, a *args) {
 		l := locate(r.at(), a.next())
 		o := a.options().only("path", "name", "mime", "body", "timeout")
-		var files []saltimbanque.File
-		for _, p := range o {
-			if p.key == "path" {
-				files = append(files, saltimbanque.File{Path: r.assetFile(p.value)})
-			}
-		}
-		if o.has("name") {
-			files = append(files, saltimbanque.File{
-				Name: o.get("name"), MIMEType: o.get("mime"), Body: strings.NewReader(o.get("body")),
-			})
-		}
 		ctx, cancel := r.limited(o)
 		defer cancel()
-		check(l.SetInputFiles(ctx, files...))
+		check(l.SetInputFiles(ctx, r.files(o)...))
 	},
 	"waitfor": func(r *runner, a *args) {
 		l, state := locate(r.at(), a.next()), a.next()
@@ -436,7 +430,7 @@ var states = map[string]expectation{
 	"visible":     (*saltimbanque.Expectation).ToBeVisible,
 	"hidden":      (*saltimbanque.Expectation).ToBeHidden,
 	"attached":    (*saltimbanque.Expectation).ToBeAttached,
-	"in-viewport": (*saltimbanque.Expectation).ToBeInViewport,
+	"in-viewport": func(e *saltimbanque.Expectation, ctx context.Context) error { return e.ToBeInViewport(ctx) },
 	"enabled":     (*saltimbanque.Expectation).ToBeEnabled,
 	"disabled":    (*saltimbanque.Expectation).ToBeDisabled,
 	"editable":    (*saltimbanque.Expectation).ToBeEditable,
@@ -446,11 +440,16 @@ var states = map[string]expectation{
 }
 
 var values = map[string]func(*saltimbanque.Expectation, context.Context, any) error{
-	"text":     (*saltimbanque.Expectation).ToHaveText,
-	"contains": (*saltimbanque.Expectation).ToContainText,
+	"text":     bare((*saltimbanque.Expectation).ToHaveText),
+	"contains": bare((*saltimbanque.Expectation).ToContainText),
 	"value":    (*saltimbanque.Expectation).ToHaveValue,
 	"class":    (*saltimbanque.Expectation).ToHaveClass,
-	"name":     (*saltimbanque.Expectation).ToHaveAccessibleName,
+	"name":     bare((*saltimbanque.Expectation).ToHaveAccessibleName),
+}
+
+// bare is a check without its options, which assert has.
+func bare[O any](run func(*saltimbanque.Expectation, context.Context, any, ...O) error) func(*saltimbanque.Expectation, context.Context, any) error {
+	return func(e *saltimbanque.Expectation, ctx context.Context, want any) error { return run(e, ctx, want) }
 }
 
 // expect LOCATOR [not] MATCHER [VALUE] [timeout=]
@@ -647,4 +646,20 @@ func (r *runner) onDialog(d *saltimbanque.Dialog) error {
 		}
 	}
 	return d.Dismiss()
+}
+
+// files reads path=ASSET, or name= mime= body=.
+func (r *runner) files(o options) []saltimbanque.File {
+	var files []saltimbanque.File
+	for _, p := range o {
+		if p.key == "path" {
+			files = append(files, saltimbanque.File{Path: r.assetFile(p.value)})
+		}
+	}
+	if o.has("name") {
+		files = append(files, saltimbanque.File{
+			Name: o.get("name"), MIMEType: o.get("mime"), Body: strings.NewReader(o.get("body")),
+		})
+	}
+	return files
 }

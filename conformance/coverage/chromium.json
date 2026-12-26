@@ -1,0 +1,7 @@
+{
+  "not_ported": {
+    "CDP-30": "The compiler sees to it: only a page, a frame and a browser have the method.",
+    "PRF-30": "StopTracing writes to an io.Writer, so the program says where.",
+    "COV-30": "The browser forgets the counts of a document that is gone, so Playwright returns no scripts of it, and its style sheets as if nothing had used them. There is no such option: call StopCoverage before the page leaves."
+  }
+}

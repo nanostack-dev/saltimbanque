@@ -35,6 +35,10 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	if _, err := io.WriteString(client, "HTTP/1.1 200 Connection established\r\n\r\n"); err != nil {
 		return
 	}
+	if p.intercepts != nil {
+		p.intercept(r.Context(), client, buffered.Reader, server, r.Host)
+		return
+	}
 	// The client may have sent its first bytes together with the request.
 	relay(endpoint{client, buffered.Reader}, endpoint{server, server}, p.halfLimit)
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/testserver"
 )
 
 const (
@@ -80,6 +81,12 @@ func TestConformance(t *testing.T) {
 	t.Run("cases", func(t *testing.T) {
 		for _, s := range loadScripts(t) {
 			t.Run(name(s.id, s.title), func(t *testing.T) {
+				if hasExtension(s) {
+					testserver.FullBrowser(t) // or the case is skipped
+				}
+				if _, err := exec.LookPath("ffmpeg"); err != nil && needsFFmpeg(s) {
+					t.Skip(err)
+				}
 				t.Parallel()
 				guard(t, func(ctx context.Context) error { return judge(missing[s.id], runScript(ctx, t, s)) })
 			})
@@ -168,19 +175,19 @@ func sharedBrowser(args []string) *saltimbanque.Browser {
 	return entry.browser
 }
 
-func launchBrowser(t *testing.T, args []string) *saltimbanque.Browser {
+func launchBrowser(t *testing.T, args []string, more ...saltimbanque.LaunchOption) *saltimbanque.Browser {
 	t.Helper()
-	b, err := launch(args)
+	b, err := launch(args, more...)
 	if err != nil {
 		check(fmt.Errorf("launch: %w", err))
 	}
 	return b
 }
 
-func launch(args []string) (b *saltimbanque.Browser, err error) {
+func launch(args []string, more ...saltimbanque.LaunchOption) (b *saltimbanque.Browser, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	opts := []saltimbanque.LaunchOption{saltimbanque.Use(saltimbanque.BrowserName(*browserName))}
+	opts := append([]saltimbanque.LaunchOption{saltimbanque.Use(saltimbanque.BrowserName(*browserName))}, more...)
 	if len(args) > 0 {
 		opts = append(opts, saltimbanque.WithChromium(saltimbanque.ChromiumOptions{Args: args}))
 	}

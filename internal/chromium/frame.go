@@ -53,6 +53,7 @@ func (p *Page) detach(f *frame) {
 	}
 	for _, gone := range f.subtree() {
 		delete(p.frames, gone.id)
+		p.endWorkers(gone)
 		for _, w := range gone.worlds {
 			p.end(w)
 		}

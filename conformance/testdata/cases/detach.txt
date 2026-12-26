@@ -1,15 +1,18 @@
 === DET-01 P0 Element removed and re-added 3 times: re-resolve the locator and retry
 # playwright tests/page/page-click.spec.ts:837 CL-061 (Apache-2.0)
+# The animation of the page has no end, and saltimbanque clicks in the middle of such a one
+# after half a second. This one has an end, so nobody clicks before the button stands still.
 goto /input/animating-button.html
-eval addButton()
+eval () => { window.add = () => { addButton(); document.querySelector('button').style.animation = '10s linear move'; } }
+eval add()
 start click button
 want null window.clicked
 eval stopButton(true)
-eval addButton()
+eval add()
 pending
 want null window.clicked
 eval stopButton(true)
-eval addButton()
+eval add()
 pending
 want null window.clicked
 eval stopButton(false)

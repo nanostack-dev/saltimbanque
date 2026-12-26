@@ -8,6 +8,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
@@ -29,7 +30,7 @@ func (l *Locator) SelectOption(ctx context.Context, args ...SelectArg) ([]string
 		return nil, l.invalidOption(op, err)
 	}
 	var values []string
-	err = l.act(ctx, op, func(ctx context.Context, s *spot) error {
+	err = l.change(ctx, op, cfg.force, func(ctx context.Context, s *spot) error {
 		if err := s.hydrate(ctx, pressListeners, nil); err != nil {
 			return err
 		}
@@ -57,16 +58,17 @@ func (l *Locator) SelectOption(ctx context.Context, args ...SelectArg) ([]string
 func wireChoices(choices []Choice) ([]injected.Choice, error) {
 	wanted := []injected.Choice{}
 	for _, c := range choices {
-		switch {
-		case c.Label != "" && (c.Value != nil || c.Index != nil), c.Value != nil && c.Index != nil:
-			return nil, fmt.Errorf("%w: a Choice has one of Label, Value and Index", ErrInvalid)
-		case c.Value != nil:
-			wanted = append(wanted, injected.Choice{Value: c.Value})
-		case c.Index != nil:
-			wanted = append(wanted, injected.Choice{Index: c.Index})
-		default:
-			wanted = append(wanted, injected.Choice{Label: &c.Label})
+		w := injected.Choice{Value: c.Value, Index: c.Index}
+		if c.Option != "" {
+			w.Option = &c.Option
 		}
+		if c.Label != "" {
+			w.Label = &c.Label
+		}
+		if w == (injected.Choice{}) {
+			return nil, fmt.Errorf(`%w: a Choice needs an Option, a Label, a Value or an Index; for an option without a label use Index, and Value("") for one without a value`, ErrInvalid)
+		}
+		wanted = append(wanted, w)
 	}
 	return wanted, nil
 }
@@ -78,6 +80,7 @@ const maxUpload = 50 << 20
 type upload struct {
 	count     int
 	paths     []string
+	lent      []string // the same, as the browser knows them; nil until it has got them
 	directory bool
 	files     []injected.File
 }
@@ -86,11 +89,11 @@ type upload struct {
 // files it empties the input.
 func (l *Locator) SetInputFiles(ctx context.Context, files ...File) error {
 	const op = "upload"
-	u, err := newUpload(files)
+	u, err := l.page.newUpload(files)
 	if err != nil {
 		return l.invalidOption(op, err)
 	}
-	return l.act(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.change(ctx, op, false, func(ctx context.Context, s *spot) error {
 		if err := s.hydrate(ctx, pressListeners, nil); err != nil {
 			return err
 		}
@@ -126,11 +129,11 @@ func (s *spot) setFiles(ctx context.Context, id int64, u *upload) error {
 			return err
 		}
 		defer el.release()
-		if err := s.page.driverError(s.page.driver.SetFiles(ctx, el.object, u.paths)); err != nil {
+		if err := s.page.setPaths(ctx, el, u); err != nil {
 			return err
 		}
 		if u.directory {
-			return s.awaitDirectory(ctx, el)
+			return s.page.awaitDirectory(ctx, el)
 		}
 	}
 	var r injected.Result
@@ -145,11 +148,11 @@ func (s *spot) setFiles(ctx context.Context, id int64, u *upload) error {
 }
 
 // awaitDirectory waits until the browser has listed the files of a directory.
-func (s *spot) awaitDirectory(ctx context.Context, input *handle) error {
+func (p *Page) awaitDirectory(ctx context.Context, input *handle) error {
 	for {
 		var n int
 		if err := input.call(ctx, "function() { return this.files.length }", &n); err != nil {
-			return s.page.afterInput(err)
+			return p.afterInput(err)
 		}
 		if n > 0 {
 			return nil
@@ -160,12 +163,37 @@ func (s *spot) awaitDirectory(ctx context.Context, input *handle) error {
 	}
 }
 
-func newUpload(files []File) (*upload, error) {
+// setPaths gives files of this machine to the input.
+func (p *Page) setPaths(ctx context.Context, input *handle, u *upload) error {
+	files, err := p.browser.reach()
+	if err != nil {
+		return err
+	}
+	if u.lent == nil {
+		var dir string
+		if u.lent, dir, err = files.Lend(ctx, u.paths); err != nil {
+			return err
+		}
+		if dir != "" {
+			p.browser.mu.Lock()
+			p.context.lent = append(p.context.lent, dir) // a page can read them at any time
+			p.browser.mu.Unlock()
+		}
+	}
+	return p.driverError(p.driver.SetFiles(ctx, input.object, u.lent))
+}
+
+func (p *Page) newUpload(files []File) (*upload, error) {
 	u := &upload{count: len(files), files: []injected.File{}}
+	_, far := p.browser.reach()
 	for _, f := range files {
 		switch {
 		case f.Path != "" && f.Body != nil:
 			return nil, fmt.Errorf("%w: a File has a Path or a Body, not both", ErrInvalid)
+		case f.Path != "" && far != nil:
+			if err := u.addCopy(f.Path); err != nil {
+				return nil, err
+			}
 		case f.Path != "":
 			if err := u.addPath(f.Path); err != nil {
 				return nil, err
@@ -199,6 +227,27 @@ func (u *upload) addPath(path string) error {
 	return nil
 }
 
+// addCopy reads a file for a browser that does not see it.
+func (u *upload) addCopy(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("%w: %s is a folder: %w", ErrUnsupported, path, errFarFiles)
+	}
+	if err := u.addContent(File{Name: filepath.Base(path), Body: file}); err != nil {
+		return err
+	}
+	u.files[len(u.files)-1].LastModifiedMS = info.ModTime().UnixMilli()
+	return nil
+}
+
 func (u *upload) addContent(f File) error {
 	if f.Name == "" {
 		return fmt.Errorf("%w: a File with a Body needs a Name", ErrInvalid)
@@ -219,7 +268,8 @@ func (u *upload) addContent(f File) error {
 	}
 	typ := f.MIMEType
 	if typ == "" {
-		typ = mime.TypeByExtension(filepath.Ext(f.Name))
+		// Without the charset that Go adds: a browser gives the page none.
+		typ, _, _ = strings.Cut(mime.TypeByExtension(filepath.Ext(f.Name)), ";")
 	}
 	if typ == "" {
 		typ = "application/octet-stream"
@@ -228,11 +278,18 @@ func (u *upload) addContent(f File) error {
 	return nil
 }
 
-// DispatchEvent sends an untrusted event. The element may be hidden or covered.
+// DispatchEvent sends an untrusted event. The element may be hidden or covered. init has the
+// fields of the event, and a JSHandle can be one of them, such as a DataTransfer.
 func (l *Locator) DispatchEvent(ctx context.Context, typ string, init map[string]any) error {
-	if init == nil {
-		init = map[string]any{}
+	plain, names, values := map[string]any{}, []string{}, []any{}
+	for name, value := range init {
+		if _, ok := asHandle(value); ok {
+			names, values = append(names, name), append(values, value)
+		} else {
+			plain[name] = value
+		}
 	}
+	list := append([]any{typ, plain, names}, values...)
 	return l.act(ctx, "dispatch "+typ, func(ctx context.Context, s *spot) error {
 		el, err := s.reach(ctx)
 		if err != nil {
@@ -247,17 +304,21 @@ func (l *Locator) DispatchEvent(ctx context.Context, typ string, init map[string
 		b := s.page.beginBarrier()
 		defer b.end()
 		runHook(s.page.hooks.beforeInput)
-		if err := node.call(ctx, injected.DispatchFunction(), nil, typ, init); err != nil {
+		if err := node.call(ctx, injected.DispatchFunction(), nil, list...); err != nil {
 			if thrown, ok := errors.AsType[*scriptError](err); ok {
 				return &obstacle{kind: ErrInvalid, final: true, reason: thrown.Message}
 			}
-			// The answer comes also when the event leads to another document. Only an event
-			// that removes its own iframe has none.
-			if retriable(err) && s.frame.await(ctx, func() bool { return s.frame.worlds[utilityWorld] != nil && !s.frame.shows(el.ctx.js) }) == nil {
-				return notKept("another document came before the event")
-			}
-			return s.page.afterInput(err)
+			return s.unanswered(ctx, el, err)
 		}
 		return s.page.afterInput(b.finish(ctx))
 	})
+}
+
+// unanswered handles the error of a script that sends events to an element. The answer comes
+// also when an event leads to another document. Only one that removes its own iframe has none.
+func (s *spot) unanswered(ctx context.Context, el *handle, err error) error {
+	if retriable(err) && s.frame.await(ctx, func() bool { return s.frame.worlds[utilityWorld] != nil && !s.frame.shows(el.ctx.js) }) == nil {
+		return notKept("another document came before the event")
+	}
+	return s.page.afterInput(err)
 }

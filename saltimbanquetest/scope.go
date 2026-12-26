@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"testing"
@@ -27,7 +26,9 @@ const (
 // run without a test, so they have their own.
 type tester interface {
 	Helper()
+	Name() string
 	Log(args ...any)
+	Error(args ...any)
 	Fatal(args ...any)
 	Failed() bool
 	Cleanup(fn func())
@@ -44,6 +45,9 @@ type test struct {
 	stopped  bool                        // one of them failed, so the test must end too
 	over     bool                        // one did not return in time: its failure would come too late
 	pictured map[*saltimbanque.Page]bool // one picture of each is enough
+	written  map[string]bool             // expected files, by their path
+
+	traces map[*saltimbanque.Tracing]*ownTrace // that record for Config.Trace
 }
 
 // tests holds the tests that have a page.
@@ -59,7 +63,7 @@ func testOf(t tester) *test {
 		if tests.open == nil {
 			tests.open = map[tester]*test{}
 		}
-		tests.open[t] = &test{tester: t, pictured: map[*saltimbanque.Page]bool{}}
+		tests.open[t] = &test{tester: t, pictured: map[*saltimbanque.Page]bool{}, traces: map[*saltimbanque.Tracing]*ownTrace{}}
 	}
 	return tests.open[t]
 }
@@ -113,25 +117,31 @@ func (t *test) leave(failed bool) {
 }
 
 // fatal ends the test, or only the goroutine when the test has ended: go test panics
-// when a test fails after its end.
-func (t *test) fatal(text string) {
+// when a test fails after its end. A soft failure lets the test go on.
+func (t *test) fatal(text string, soft bool) {
 	t.Helper()
 	t.mu.Lock()
 	defer t.mu.Unlock() // also when Fatal ends the goroutine
-	if t.over {
+	switch {
+	case t.over:
 		runtime.Goexit()
+	case soft:
+		t.Error(text)
+	default:
+		t.Fatal(text)
 	}
-	t.Fatal(text)
 }
 
 // scope is what the wrappers of one page have in common.
 type scope struct {
 	*test
 	page    *saltimbanque.Page
-	keep    Keep
+	keep    artifacts
 	base    context.Context // of the function that the page called; nil in the test itself
 	limit   time.Duration   // 0 for the default limits
 	message string          // of an expectation
+	soft    bool            // an expectation whose failure does not end the test
+	try     *try            // of Eventually; nil outside of it
 }
 
 // call returns the context for one call. The test ends here when a function that the
@@ -142,7 +152,10 @@ func (s *scope) call() (context.Context, context.CancelFunc) {
 	s.mu.Unlock()
 	if stopped && s.Context().Err() == nil {
 		s.Helper()
-		s.fatal("the test ends here, because a function that the page called has failed: see above")
+		s.fatal("the test ends here, because a function that the page called has failed: see above", false)
+	}
+	if s.try != nil {
+		s.try.goOn()
 	}
 	ctx := s.base
 	if ctx == nil {
@@ -170,14 +183,20 @@ func (s *scope) elsewhere(fn func()) error {
 	if !s.enter() {
 		return errEnded
 	}
-	returned, done := false, make(chan struct{})
+	returned, inTry, done := false, false, make(chan struct{})
 	go func() {
 		defer close(done)
+		defer func() {
+			caught := recover()
+			if _, inTry = caught.(*try); caught != nil && !inTry {
+				panic(caught)
+			}
+		}()
 		fn()
 		returned = true
 	}()
 	<-done
-	s.leave(!returned && s.Failed())
+	s.leave(!returned && !inTry && s.Failed())
 	if !returned {
 		return errEnded
 	}
@@ -210,23 +229,53 @@ func wrapAll[Raw, Wrapped any](list []Raw, wrap func(Raw) Wrapped) []Wrapped {
 	return out
 }
 
+func wrapMap[Raw, Wrapped any](all map[string]Raw, wrap func(Raw) Wrapped) map[string]Wrapped {
+	out := make(map[string]Wrapped, len(all))
+	for name, raw := range all {
+		out[name] = wrap(raw)
+	}
+	return out
+}
+
 func unwrapAll(list []*Locator) []*saltimbanque.Locator {
 	return wrapAll(list, (*Locator).Unwrap)
 }
 
-// check ends the test when err is not nil.
+// check ends the test when err is not nil. A function that learns that its page is closed only
+// ends itself: the test did that.
 func (s *scope) check(err error) {
 	if err != nil {
 		s.Helper()
-		s.fail(err.Error())
+		if s.base != nil && s.base.Err() != nil && errors.Is(err, saltimbanque.ErrClosed) {
+			runtime.Goexit()
+		}
+		s.failWith(err)
 	}
 }
 
 func (s *scope) fail(text string) {
 	s.Helper()
+	s.failWith(errors.New(text))
+}
+
+func (s *scope) failWith(err error) {
+	s.Helper()
 	if s.message != "" {
-		text = s.message + "\n" + text
+		err = fmt.Errorf("%s\n%w", s.message, err)
 	}
+	if s.try != nil {
+		if s.try.note(err, s.soft) {
+			if !s.soft {
+				panic(s.try)
+			}
+			return
+		}
+		outer := *s.try.outer
+		outer.soft = s.soft
+		outer.failWith(err)
+		return
+	}
+	text := err.Error()
 	if url := s.page.URL(); url != "" {
 		text += "\npage: " + url
 	}
@@ -235,10 +284,10 @@ func (s *scope) fail(text string) {
 	s.mu.Unlock()
 	// The page may wait for a function, as it does with an open dialog, and then there is
 	// no picture. The end of the test takes it.
-	if s.keep != KeepNever && !waits {
+	if s.keep.screenshot != KeepNever && !waits {
 		text += "\n" + s.picture()
 	}
-	s.fatal(text)
+	s.fatal(text, s.soft)
 }
 
 // end takes the picture of a test that has none of this page yet, and waits for the
@@ -248,7 +297,7 @@ func (s *scope) end() {
 	s.mu.Lock()
 	has := s.pictured[s.page]
 	s.mu.Unlock()
-	if !has && (s.keep == KeepAlways || s.keep == KeepOnFailure && s.Failed()) {
+	if !has && s.keep.screenshot.wants(s.Failed()) {
 		s.Log(s.picture())
 	}
 	s.finish()
@@ -263,10 +312,15 @@ func (s *scope) picture() string {
 	if err != nil {
 		return fmt.Sprintf("no screenshot: %v", err)
 	}
+	return "screenshot: " + path + s.fate()
+}
+
+// fate says what becomes of a file in the directory of artifacts.
+func (s *scope) fate() string {
 	if _, isTest := s.tester.(testing.TB); isTest && !keepsArtifacts() {
-		return fmt.Sprintf("screenshot: %s (deleted after the test; keep it with go test -artifacts)", path)
+		return " (deleted after the test; keep it with go test -artifacts)"
 	}
-	return "screenshot: " + path
+	return ""
 }
 
 func (s *scope) screenshot() (string, error) {
@@ -276,12 +330,11 @@ func (s *scope) screenshot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(s.ArtifactDir(), "page-*.png")
+	path, err := s.newFile("page-*.png")
 	if err != nil {
 		return "", err
 	}
-	_, err = f.Write(picture)
-	return filepath.Clean(f.Name()), errors.Join(err, f.Close())
+	return path, os.WriteFile(path, picture, 0o600)
 }
 
 func keepsArtifacts() bool {

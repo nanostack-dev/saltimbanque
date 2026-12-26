@@ -17,8 +17,10 @@ type area struct {
 	events   map[string]func(*runner, eventFunctions, say) *listener
 	native   map[string]func(*testing.T) // cases that need Go
 
-	// options are words of the line "options". Those that launch are in Runner.open.
-	options map[string]func(value string) saltimbanque.ContextOption
+	// options are words of the line "options". Those of launches start a browser of its own;
+	// "args" and "own" are in Runner.open.
+	options  map[string]func(value string) saltimbanque.ContextOption
+	launches map[string]func(value string) saltimbanque.LaunchOption
 }
 
 var (
@@ -26,6 +28,7 @@ var (
 	prefixes       = map[string]func(*runner, *args){}
 	eventWords     = map[string]func(*runner, eventFunctions, say) *listener{}
 	contextOptions = map[string]func(value string) saltimbanque.ContextOption{}
+	launchOptions  = map[string]func(value string) saltimbanque.LaunchOption{}
 	nativeCases    = map[string]func(*testing.T){}
 )
 
@@ -34,6 +37,7 @@ func register(a area) {
 	add(prefixes, a.prefixes)
 	add(eventWords, a.events)
 	add(contextOptions, a.options)
+	add(launchOptions, a.launches)
 	add(nativeCases, a.native)
 }
 

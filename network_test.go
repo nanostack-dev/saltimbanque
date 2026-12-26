@@ -151,6 +151,86 @@ func TestContentOfResponses(t *testing.T) {
 	equal(t, "after the page", bodyOf(t, r), "contents of the file")
 }
 
+// heldContent is content that a test gives when it wants to.
+type heldContent struct{ asked chan func([]byte, error) }
+
+func (c heldContent) Read(done func([]byte, error)) { c.asked <- done }
+
+// A function that listens can read a body just before WaitForResponse asks for a copy of it. The
+// copy that comes later does not touch what the function has got.
+func TestCopyOfABodyThatIsRead(t *testing.T) {
+	s := startServer(t)
+	p := openPage(t, History())
+	r := openAt(t, p, s.Prefix+"/title.html")
+	do(t, r.Finished(testContext(t)))
+	c := heldContent{asked: make(chan func([]byte, error), 2)}
+	r.content = c
+	first := make(chan []byte)
+	go func() {
+		body, err := r.Body(testContext(t))
+		if err != nil {
+			t.Error(err)
+		}
+		first <- body
+	}()
+	answer := <-c.asked
+	p.browser.mu.Lock()
+	r.keep()
+	p.browser.mu.Unlock()
+	copied := <-c.asked
+	go answer([]byte("one"), nil)
+	body := <-first
+	copied([]byte("one"), nil)
+	again, err := r.Body(testContext(t))
+	do(t, err)
+	if string(body) != "one" || &body[0] != &again[0] {
+		t.Errorf("the body was replaced: %q, %q", body, again)
+	}
+}
+
+// endingContext calls at when somebody asks why it has ended.
+type endingContext struct {
+	context.Context
+	over chan struct{}
+	at   func()
+}
+
+func (c endingContext) Done() <-chan struct{} { return c.over }
+
+func (c endingContext) Err() error {
+	if !isClosed(c.over) {
+		return nil
+	}
+	c.at()
+	return context.Canceled
+}
+
+// The answer can come while Response gives up. It is not there then, beside the error.
+func TestResponseThatComesAtTheLimit(t *testing.T) {
+	p := openPage(t)
+	r := &Request{context: p.context, page: p}
+	r.asked.Store(&question{url: "http://a.test/"})
+	mu := &p.browser.mu
+	ctx := endingContext{Context: t.Context(), over: make(chan struct{}), at: func() {
+		mu.Lock()
+		defer mu.Unlock()
+		r.response = &Response{request: r}
+	}}
+	go func() {
+		defer close(ctx.over)
+		for waits := false; !waits; time.Sleep(time.Millisecond) {
+			mu.Lock()
+			waits = r.changed != nil
+			mu.Unlock()
+		}
+	}()
+	got, err := r.Response(ctx)
+	failsWith(t, err, context.Canceled, "wait for the response of")
+	if got != nil {
+		t.Error("there is an answer beside the error")
+	}
+}
+
 func TestKeepBodies(t *testing.T) {
 	s := startServer(t)
 	s.Handle("/large", testserver.Route{Body: strings.Repeat("x", 3000)})
@@ -373,7 +453,7 @@ func TestRequestsOfAClosedPage(t *testing.T) {
 	s.Handle("/slow", testserver.Route{Stall: true})
 	b := launchBrowser(t)
 	for name, end := range map[string]func(*Page) error{
-		"page":    (*Page).Close,
+		"page":    func(p *Page) error { return p.Close() },
 		"context": func(p *Page) error { return p.Context().Close() },
 	} {
 		p := pageOf(t, b)

@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 
@@ -35,6 +36,8 @@ type frameState struct {
 	navSeq     int                          // counts commits and aborts
 	failed     map[driver.NavigationID]bool // documents whose Page.navigate failed; their error page may commit late
 	collectors []*navCollector
+
+	ariaNumber int // in the refs of the last snapshot, see proposeNumber
 
 	worlds [2]*execContext
 }
@@ -102,6 +105,7 @@ func (f *Frame) remove() {
 	f.detached = true
 	close(f.gone)
 	f.worlds = [2]*execContext{}
+	f.page.endRouted(func(s *routedSocket) bool { return s.frame == f })
 	delete(f.page.frameIDs, f.id)
 	delete(f.page.requests, f.current.id)
 	if f.pending != nil {
@@ -184,6 +188,7 @@ func (f *Frame) commit(id driver.NavigationID, address, name string) {
 	f.domReady, f.loaded = false, false
 	if f == f.page.main {
 		f.page.memory.turn()
+		f.page.redrawScene()
 	}
 	f.page.context.visited(address)
 	f.emit(navigation{url: address, doc: doc, late: late})
@@ -216,16 +221,28 @@ func (f *Frame) abort(id driver.NavigationID, reason string, canceled bool) {
 	f.emit(navigation{url: f.url, doc: doc, err: reason, canceled: canceled})
 }
 
-// dropped ends a wish that the browser has not granted.
-func (f *Frame) dropped() {
-	if f.pending != nil && f.pending.id == "" && f.pending.request == nil {
-		f.abort("", "the browser did not start it", true)
+// dropped ends a wish that the browser has not granted. The action that has caused it fails when
+// the browser had no reason that the page could know.
+func (f *Frame) dropped(why string) {
+	if f.pending == nil || f.pending.id != "" || f.pending.request != nil {
+		return
+	}
+	f.abort("", cmp.Or(why, "the browser did not start it"), true)
+	if why != "" {
+		for b := range f.page.barriers {
+			b.refused = &obstacle{kind: ErrNavigation, final: true, reason: why}
+		}
 	}
 }
 
 // parsed notes that the document has all its elements, or everything.
 func (f *Frame) parsed(all bool) {
 	p := f.page
+	if f == p.main && !p.hidden && (!f.domReady || all && !f.loaded) {
+		for _, r := range p.context.hars {
+			r.look(p)
+		}
+	}
 	if !f.domReady {
 		f.domReady = true
 		if f == p.main {

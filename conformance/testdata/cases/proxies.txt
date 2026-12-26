@@ -1,0 +1,168 @@
+=== PRX-01 P0 A browser goes through a proxy
+# playwright tests/library/proxy.spec.ts PR-002, PR-003 (Apache-2.0)
+options through={"server": "{PREFIX}"}
+goto http://staging.example.test/title.html status=200 at=http://staging.example.test/title.html
+title "Woof-Woof"
+proxied ["staging.example.test:80"]
+popup eval void window.open('about:blank')
+goto http://other.example.test/title.html
+title "Woof-Woof"
+proxied ["other.example.test:80"]
+
+=== PRX-02 P0 A context goes through a proxy
+# playwright tests/library/browsercontext-proxy.spec.ts PR-018, PR-021, PR-026, PR-027 (Apache-2.0)
+options proxy={"server": "{PREFIX}"}
+goto http://one.test/title.html status=200
+title "Woof-Woof"
+goto http://two.test/title.html
+proxied ["one.test:80", "two.test:80"]
+popup eval void window.open('about:blank')
+goto http://three.test/title.html
+title "Woof-Woof"
+proxied ["three.test:80"]
+
+=== PRX-03 P1 A proxy without a protocol in its address
+# playwright tests/library/proxy.spec.ts PR-004, tests/library/browsercontext-proxy.spec.ts PR-029, PR-025 (Apache-2.0)
+options proxy={"server": "{HOST}"}
+goto http://one.test/title.html
+title "Woof-Woof"
+proxied ["one.test:80"]
+
+=== PRX-04 P0 This machine is reached through the proxy too
+# playwright tests/library/proxy.spec.ts PR-005, tests/library/browsercontext-proxy.spec.ts PR-024 (Apache-2.0)
+options proxy={"server": "{PREFIX}"}
+repeat host=localhost,127.0.0.1,169.254.3.4,[::1] <<
+  goto http://{host}:55555/title.html
+  title "Woof-Woof"
+  proxied ["{host}:55555"]
+>>
+
+=== PRX-05 P0 Hosts that go past the proxy
+# playwright tests/library/proxy.spec.ts PR-006, PR-010, PR-011, tests/library/browsercontext-proxy.spec.ts PR-035 (Apache-2.0)
+options proxy={"server": "{PREFIX}", "bypass": ["1.example.test", ".another.test", "localhost"]}
+goto /title.html
+title "Woof-Woof"
+proxied []
+goto http://0.example.test/title.html
+proxied ["0.example.test:80"]
+fails navigation goto http://1.example.test/title.html
+fails navigation goto http://foo.is.another.test/title.html
+proxied []
+
+=== PRX-06 P0 Encrypted addresses go through a tunnel
+# playwright tests/library/browsercontext-proxy.spec.ts PR-028 (Apache-2.0)
+options insecure proxy={"server": "{PREFIX}"}
+goto https://secure.test/title.html status=200
+title "Woof-Woof"
+proxied ["secure.test:443"]
+
+=== PRX-07 P0 A proxy that wants a login
+# playwright tests/library/proxy.spec.ts PR-007, PR-009, tests/library/browsercontext-proxy.spec.ts PR-032 (Apache-2.0)
+options proxy={"server": "{PREFIX}", "user": "ada", "password": "secret"}
+proxy-login ada:secret
+redirect /page1.html /title.html
+goto http://one.test/page1.html status=200
+title "Woof-Woof"
+route /protected status=401 "WWW-Authenticate: Basic realm=\"site\"" body="no way"
+goto http://one.test/protected status=401
+want "no way" document.body.textContent
+
+=== PRX-08 P1 A tunnel through a proxy that wants a login
+# playwright tests/library/proxy.spec.ts PR-008 (Apache-2.0)
+options insecure through={"server": "{PREFIX}", "user": "ada", "password": "secret"}
+proxy-login ada:secret
+goto https://secure.test/title.html status=200
+title "Woof-Woof"
+
+=== PRX-09 P1 A login with an empty password
+# playwright tests/library/browsercontext-proxy.spec.ts PR-033 (Apache-2.0)
+options proxy={"server": "{PREFIX}", "user": "ada", "password": ""}
+proxy-login ada:
+goto http://one.test/title.html status=200
+
+=== PRX-10 P0 A socks5 proxy
+# playwright tests/library/proxy.spec.ts PR-012, PR-013, tests/library/browsercontext-proxy.spec.ts PR-036, PR-037 (Apache-2.0)
+options proxy={"server": "{SOCKS}"}
+goto http://one.test/title.html status=200
+title "Woof-Woof"
+proxied ["one.test:80"]
+popup eval void window.open('about:blank')
+goto http://two.test/title.html
+title "Woof-Woof"
+proxied ["two.test:80"]
+
+=== PRX-11 P0 WebSockets go through a proxy
+# playwright tests/library/proxy.spec.ts PR-016, PR-017 (Apache-2.0)
+options insecure proxy={"server": "{PREFIX}"}
+goto http://one.test/empty.html
+want ["incoming", "incoming"] <<
+  Promise.all(['ws://chat.test:1337/ws', 'wss://chat.test/ws'].map(url => new Promise((done, failed) => { const s = new WebSocket(url); s.onmessage = e => done(e.data); s.onerror = () => failed(new Error('no')) })))
+>>
+proxied ["chat.test:1337", "chat.test:443", "one.test:80"]
+
+=== PRX-12 P1 Cookies of this machine through a proxy
+# playwright tests/library/browsercontext-proxy.spec.ts PR-022 (Apache-2.0)
+options proxy={"server": "{PREFIX}"}
+route /set "Set-Cookie: plain=1; HttpOnly\nsafe=1; HttpOnly; Secure"
+goto http://sub.localhost/set
+cookies [{"name": "plain", "domain": "sub.localhost"}, {"name": "safe", "domain": "sub.localhost"}]
+goto http://sub.localhost/echo
+want "plain=1; safe=1" JSON.parse(document.body.textContent).headers.cookie
+
+=== PRX-13 P1 The cookie of a host with one word
+# playwright tests/library/browsercontext-proxy.spec.ts PR-023 (Apache-2.0)
+options proxy={"server": "{PREFIX}"}
+route /set "Set-Cookie: name=val; Domain=codes; Path=/;"
+fetch GET http://codes/set
+cookies [{"name": "name", "value": "val"}]
+
+=== PRX-14 P0 The client of a page uses the proxy of the page
+# playwright tests/library/fetch-proxy.spec.ts PR-041, PR-043, tests/library/browsercontext-proxy.spec.ts PR-034 (Apache-2.0)
+options proxy={"server": "{PREFIX}", "user": "ada", "password": "secret"}
+proxy-login ada:secret
+fetch GET http://one.test/simple.json
+answer {"status": 200, "json": {"foo": "bar"}, "url": "http://one.test/simple.json"}
+fetch GET {CROSS}/simple.json
+answer {"status": 200}
+fetch GET https://two.test/simple.json {"insecure": true}
+answer {"status": 200, "json": {"foo": "bar"}}
+
+=== PRX-15 P0 The client of a page uses the proxy of the browser
+# playwright tests/library/fetch-proxy.spec.ts PR-041 (Apache-2.0)
+options through={"server": "{PREFIX}", "user": "ada", "password": "secret"}
+proxy-login ada:secret
+fetch GET http://one.test/simple.json
+answer {"status": 200, "json": {"foo": "bar"}}
+proxied ["one.test:80"]
+
+=== PRX-16 P0 A client without a browser uses a proxy
+# playwright tests/library/fetch-proxy.spec.ts PR-042, PR-045 (Apache-2.0)
+client {"proxy": {"server": "{PREFIX}", "user": "ada", "password": "secret"}}
+proxy-login ada:secret
+fetch GET http://one.test/simple.json
+answer {"status": 200, "json": {"foo": "bar"}}
+proxied ["one.test:80"]
+proxy-login ""
+client {"proxy": {"server": "{SOCKS}"}}
+fetch GET http://two.test/simple.json
+answer {"status": 200, "json": {"foo": "bar"}}
+proxied ["two.test:80"]
+
+=== PRX-17 P0 A client goes past the proxy, at each step of a redirect
+# playwright tests/library/fetch-proxy.spec.ts PR-044, PR-047 (Apache-2.0)
+options proxy={"server": "{PREFIX}", "bypass": ["localhost", ".another.test"]}
+redirect /to-cross {CROSS}/simple.json
+redirect /to-same {PREFIX}/simple.json
+fetch GET /to-cross
+answer {"url": "{CROSS}/simple.json", "status": 200}
+proxied ["127.0.0.1:{PORT}"]
+fetch GET {CROSS}/to-same
+answer {"url": "/simple.json", "status": 200}
+proxied ["127.0.0.1:{PORT}"]
+fails any fetch GET http://foo.another.test/simple.json
+proxied []
+
+=== PRX-18 P1 A proxy without a port
+# playwright tests/library/proxy.spec.ts PR-014, tests/library/browsercontext-proxy.spec.ts PR-038 (Apache-2.0)
+options proxy={"server": "http://localhost"}
+goto about:blank

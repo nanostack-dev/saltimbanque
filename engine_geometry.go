@@ -100,7 +100,7 @@ func (f *Frame) mapping(ctx context.Context) (frameMapping, error) {
 
 func (f *Frame) toMain(ctx context.Context) (affine, error) {
 	if f.parentFrame() == nil {
-		return identity, nil
+		return f.page.screenToMain(ctx)
 	}
 	place, err := f.placement(ctx)
 	if err != nil {
@@ -114,6 +114,17 @@ func (f *Frame) toMain(ctx context.Context) (affine, error) {
 	return outer.after(place), nil
 }
 
+// screenToMain maps the coordinates of events in the main frame. Input counts from the corner
+// of the screen, and that of a phone can be smaller than the page and move over it.
+func (p *Page) screenToMain(ctx context.Context) (affine, error) {
+	if !p.config().page.Mobile {
+		return identity, nil
+	}
+	var corner point
+	err := p.mainFrame().eval(ctx, utilityWorld, "({X: visualViewport.offsetLeft, Y: visualViewport.offsetTop})", &corner)
+	return affine{xx: 1, yy: 1, dx: -corner.X, dy: -corner.Y}, err
+}
+
 // processToMain maps the positions that the protocol reports for elements of this
 // frame to the main viewport.
 func (f *Frame) processToMain(ctx context.Context) (affine, error) {
@@ -123,6 +134,9 @@ func (f *Frame) processToMain(ctx context.Context) (affine, error) {
 	mu.Unlock()
 	if root == nil {
 		return affine{}, f.page.goneOr(errFrameGone)
+	}
+	if root == f.page.mainFrame() {
+		return identity, nil // the browser counts from the corner of the screen too
 	}
 	return root.toMain(ctx)
 }
@@ -183,10 +197,15 @@ func (h *handle) box(ctx context.Context) (quad, error) {
 	return m.applyQuad(quadOf(box.Border)), nil
 }
 
-// viewport returns the size of the main viewport, read where the page cannot lie.
+// viewport returns the size of what the device shows of the page, in pixels of the page, read
+// where the page cannot lie.
 func (p *Page) viewport(ctx context.Context) (width, height float64, err error) {
 	var size struct{ W, H float64 }
-	err = p.mainFrame().eval(ctx, utilityWorld, "({W: innerWidth, H: innerHeight})", &size)
+	expression := "({W: innerWidth, H: innerHeight})"
+	if p.config().page.Mobile {
+		expression = "({W: visualViewport.width, H: visualViewport.height})"
+	}
+	err = p.mainFrame().eval(ctx, utilityWorld, expression, &size)
 	return size.W, size.H, err
 }
 

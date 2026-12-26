@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"slices"
@@ -10,20 +11,31 @@ import (
 )
 
 func init() {
-	register(area{commands: map[string]func(*runner, *args){
+	register(area{commands: cookieCommands("", func(r *runner) cookieJar { return r.context })})
+}
+
+type cookieJar interface {
+	Cookies(ctx context.Context, urls ...string) ([]saltimbanque.Cookie, error)
+	AddCookies(ctx context.Context, cookies ...saltimbanque.Cookie) error
+	ClearCookies(ctx context.Context, only ...saltimbanque.CookieFilter) error
+}
+
+// cookieCommands returns the words, with prefix in front, for what of finds.
+func cookieCommands(prefix string, of func(*runner) cookieJar) map[string]func(*runner, *args) {
+	return map[string]func(*runner, *args){
 		// add-cookies JSON, a list with url, or domain and path
-		"add-cookies": func(r *runner, a *args) { check(r.context.AddCookies(r.ctx, readCookies(a.next())...)) },
+		prefix + "add-cookies": func(r *runner, a *args) { check(of(r).AddCookies(r.ctx, readCookies(a.next())...)) },
 		// cookies JSON [URL...]
 		//
 		// The cookies of the context, or of these addresses, sorted by name. Only the fields
 		// that the first one of the list names are compared; "expires" is session or later.
-		"cookies": func(r *runner, a *args) {
+		prefix + "cookies": func(r *runner, a *args) {
 			want := parseJSON(a.next()).([]any)
 			var urls []string
 			for !a.empty() {
 				urls = append(urls, a.next())
 			}
-			list, err := r.context.Cookies(r.ctx, urls...)
+			list, err := of(r).Cookies(r.ctx, urls...)
 			check(err)
 			slices.SortStableFunc(list, func(a, b saltimbanque.Cookie) int { return strings.Compare(a.Name, b.Name) })
 			got := []any{}
@@ -33,7 +45,7 @@ func init() {
 			equal(got, want)
 		},
 		// clear-cookies [name=] [domain=] [path=], each a text or /an expression/
-		"clear-cookies": func(r *runner, a *args) {
+		prefix + "clear-cookies": func(r *runner, a *args) {
 			o := a.options().only("name", "domain", "path")
 			field := func(name string) any {
 				if !o.has(name) {
@@ -42,12 +54,12 @@ func init() {
 				return matcher(o.get(name))
 			}
 			if !o.has("name") && !o.has("domain") && !o.has("path") {
-				check(r.context.ClearCookies(r.ctx))
+				check(of(r).ClearCookies(r.ctx))
 				return
 			}
-			check(r.context.ClearCookies(r.ctx, saltimbanque.CookieFilter{Name: field("name"), Domain: field("domain"), Path: field("path")}))
+			check(of(r).ClearCookies(r.ctx, saltimbanque.CookieFilter{Name: field("name"), Domain: field("domain"), Path: field("path")}))
 		},
-	}})
+	}
 }
 
 func readCookies(text string) []saltimbanque.Cookie {

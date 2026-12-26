@@ -461,13 +461,18 @@ func TestInterception(t *testing.T) {
 		t.Errorf("%d redirects", redirects)
 	}
 
-	// A body that is too long for an event goes on alone, and the page does not notice.
-	ask("large", "fetch('/echo?large', {method: 'POST', body: 'x'.repeat(13 << 20)})")
-	if r := p.started("/echo?large"); r.Route != nil || r.Body != nil || !r.HasBody {
-		t.Errorf("large: %v, %d bytes, %v", r.Route, len(r.Body), r.HasBody)
-	}
-	if got := p.run("large.then(t => t.length)"); got != fmt.Sprint(len("POST  ")+13<<20) {
-		t.Errorf("large: %s", got)
+	// A body that is too long to keep, or even for an event, changes nothing for the route.
+	for _, size := range []int{13 << 20, 40 << 20} {
+		path := fmt.Sprintf("/echo?large%d", size)
+		ask("large", fmt.Sprintf("fetch('%s', {method: 'POST', headers: {'x-test': 'old'}, body: 'x'.repeat(%d)})", path, size))
+		r := p.started(path)
+		if r.Route == nil || r.Body != nil || !r.HasBody || headerOf(r.Headers, "x-test") != "old" {
+			t.Fatalf("large: %v, %d bytes, %v, %v", r.Route, len(r.Body), r.HasBody, r.Headers)
+		}
+		r.Route.Continue(driver.Changes{Headers: []driver.Header{{Name: "X-Test", Value: "new"}}}, nil)
+		if got := p.run("large.then(t => [t.slice(0, 9), t.length])"); got != fmt.Sprintf(`["POST new ",%d]`, len("POST new ")+size) {
+			t.Errorf("large: %.100s", got)
+		}
 	}
 
 	ask("waiting", "fetch('/echo?4')")
@@ -511,11 +516,11 @@ func TestInterceptionInAnIframe(t *testing.T) {
 // The debugger of a service worker is there only while somebody wants its requests.
 func TestRequestsOfServiceWorkers(t *testing.T) {
 	b, e := open(t)
-	c, err := b.NewContext(t.Context(), driver.Settings{Width: 800, Height: 600})
+	c, err := b.NewContext(t.Context(), driver.Settings{Size: driver.Size{Width: 800, Height: 600}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := c.NewPage(t.Context(), false)
+	id, err := c.NewPage(t.Context(), driver.NewPage{})
 	if err != nil {
 		t.Fatal(err)
 	}

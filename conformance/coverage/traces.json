@@ -1,0 +1,15 @@
+{
+  "not_ported": {
+    "TRC-30": "The files are in the directory of the browser until Stop, and nobody reads them before. TestTraceEnds looks at what is left.",
+    "TRC-31": "TestTraceEnds, because a case cannot name a path that cannot be written.",
+    "TRC-32": "TestTraceEndsWithItsBrowser, because a case has no words for the end of its browser.",
+    "TRC-33": "TestTraceParts, because a case cannot stop while an action of its own runs.",
+    "TRC-34": "Stop with an empty path drops it. Go has defer for that.",
+    "TRC-35": "TestTraceSources: the lines are those of a Go program. A function of the program that a dialog or a route calls makes no action of its own.",
+    "TRC-36": "It is about the viewer. SALTIMBANQUE_TEST_TRACES gives a trace of each test of the engine, to open them with the command \"trace\" of Playwright.",
+    "TRC-37": "A trace has no results of actions, only their errors: a result can be a secret that nobody has named."
+  },
+  "partial": {
+    "TRC-05": "A client of a context shares its Tracing, so a trace of the context has its requests too."
+  }
+}

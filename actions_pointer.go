@@ -15,11 +15,12 @@ var (
 	hoverStates = []string{injected.StateVisible, injected.StateStable}
 )
 
-// pointer is one gesture of the mouse on an element. It keeps what a try learned
+// pointer is one gesture of the mouse or of a finger on an element. It keeps what a try learned
 // for the next one.
 type pointer struct {
 	cfg     actionConfig
 	hover   bool
+	finger  bool   // a tap
 	from    *point // where the mouse was before
 	nudged  bool   // the mouse was moved once onto what covers the element
 	onCover bool   // and it is still there
@@ -27,6 +28,10 @@ type pointer struct {
 	scrolls int    // how often the page around an iframe was scrolled
 	carries bool   // something is being dragged, and it can cover the target
 	dragged *aimed // what it is
+	pressed point  // where the button went down for the drag
+
+	// held checks the point where a drag takes hold, before the button goes down.
+	held func(ctx context.Context, at point) error
 }
 
 // aimed is an element that can be hit now.
@@ -36,6 +41,8 @@ type aimed struct {
 	id      int64
 	guard   int64 // 0: none
 	at      point // in the main viewport
+	inFrame point // the same in that of its frame
+	finger  bool  // it gets a tap
 }
 
 func (l *Locator) invalidOption(op string, err error) error {
@@ -69,7 +76,7 @@ func (l *Locator) click(ctx context.Context, op string, count int, opts []Action
 		cfg.count = count
 	}
 	g := &pointer{cfg: cfg}
-	return l.gesture(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, op, cfg.force, func(ctx context.Context, s *spot) error {
 		_, err := g.click(ctx, s)
 		return err
 	})
@@ -82,7 +89,7 @@ func (l *Locator) Hover(ctx context.Context, opts ...ActionOption) error {
 		return l.invalidOption("hover", err)
 	}
 	g := &pointer{cfg: cfg, hover: true}
-	return l.gesture(ctx, "hover", g.moveOnto)
+	return l.gesture(ctx, "hover", cfg.force, g.moveOnto)
 }
 
 // click makes one try and returns the element that got it.
@@ -94,7 +101,7 @@ func (g *pointer) click(ctx context.Context, s *spot) (id int64, err error) {
 	if g.cfg.trial {
 		return t.id, nil
 	}
-	s.page.tellAim(ctx, t.at)
+	s.page.tellAim(ctx, t, t.at)
 	return t.id, g.press(ctx, t)
 }
 
@@ -105,7 +112,7 @@ func (g *pointer) moveOnto(ctx context.Context, s *spot) error {
 	}
 	defer t.disarm()
 	p := s.page
-	p.tellAim(ctx, t.at)
+	p.tellAim(ctx, t, t.at)
 	b := p.beginBarrier()
 	defer b.end()
 	err = p.withModifiers(ctx, g.cfg.modifiers, func() error { return p.moveMouse(ctx, s.frame, t.at) })
@@ -129,6 +136,9 @@ func (g *pointer) aim(ctx context.Context, s *spot) (*aimed, error) {
 	if g.hover {
 		listeners, states, guard = hoverListeners, hoverStates, injected.GuardHover
 	}
+	if g.finger {
+		guard = injected.GuardTouch
+	}
 	if g.cfg.trial {
 		guard = injected.GuardDrag // a hit test without a guard: no event follows
 	}
@@ -136,7 +146,7 @@ func (g *pointer) aim(ctx context.Context, s *spot) (*aimed, error) {
 		states, guard = nil, injected.GuardNone
 	}
 	var press *injected.Aim
-	if guard == injected.GuardMouse {
+	if guard == injected.GuardMouse || guard == injected.GuardTouch {
 		press = g.aimOf(guard)
 	}
 	if err := s.hydrate(ctx, listeners, press); err != nil {
@@ -147,6 +157,9 @@ func (g *pointer) aim(ctx context.Context, s *spot) (*aimed, error) {
 
 func (g *pointer) aimOf(guard string) *injected.Aim {
 	aim := &injected.Aim{Scroll: injected.ScrollAuto, Guard: guard, Hovered: g.stale}
+	if g.cfg.noScroll {
+		aim.Scroll = injected.ScrollNone
+	}
 	if at := g.cfg.position; at != nil {
 		aim.Position = &injected.Point{X: at.X, Y: at.Y}
 	}
@@ -185,6 +198,9 @@ func (g *pointer) aimWith(ctx context.Context, s *spot, q injected.Query, states
 			return nil, err
 		}
 	}
+	if g.cfg.noScroll && r.State == injected.StateInView {
+		r.Reason += ", and NoScroll keeps it there"
+	}
 	if err := s.verdict(r.Result); err != nil {
 		if o, ok := errors.AsType[*obstacle](err); ok && o.missing != nil && g.stale != 0 {
 			o.reason += " since the mouse came onto the element, which changed it"
@@ -198,7 +214,7 @@ func (g *pointer) aimWith(ctx context.Context, s *spot, q injected.Query, states
 		}
 		return nil, s.orWait(err, states, look)
 	}
-	t := &aimed{spot: s, adapter: a, id: r.ID, guard: r.Guard, at: point(r.Point)}
+	t := &aimed{spot: s, adapter: a, id: r.ID, guard: r.Guard, at: point(r.Point), inFrame: point(r.Point), finger: g.finger}
 	if err := g.place(ctx, t); err != nil {
 		t.disarm()
 		return nil, err
@@ -228,11 +244,11 @@ func (s *spot) nudge(ctx context.Context, at point) error {
 	return err
 }
 
-// place converts the point of an element in an iframe to the main viewport, and
-// checks that nothing in the pages around the iframe covers it.
+// place converts the point of an element to the main viewport, and checks that nothing in the
+// pages around its iframe covers it.
 func (g *pointer) place(ctx context.Context, t *aimed) error {
 	s := t.spot
-	if len(s.path) == 0 {
+	if !s.displaced() {
 		return nil
 	}
 	m, err := s.frame.mapping(ctx)
@@ -243,11 +259,11 @@ func (g *pointer) place(ctx context.Context, t *aimed) error {
 		return err
 	}
 	t.at = m.toMain(t.at)
-	if g.cfg.force {
+	if g.cfg.force || len(s.path) == 0 {
 		return nil
 	}
 	outer, err := s.shows(ctx, t.at)
-	if o, ok := errors.AsType[*obstacle](err); ok {
+	if o, ok := errors.AsType[*obstacle](err); ok && !g.cfg.noScroll {
 		if err := g.scrollAround(ctx, outer, t.at); err != nil {
 			return err
 		}
@@ -255,6 +271,9 @@ func (g *pointer) place(ctx context.Context, t *aimed) error {
 	}
 	return err
 }
+
+// displaced reports whether the points of the document are others in the main viewport.
+func (s *spot) displaced() bool { return len(s.path) > 0 || s.page.config().page.Mobile }
 
 // shows checks a point of the main viewport against every iframe on the way, and
 // returns the first one that does not get it.
@@ -335,11 +354,15 @@ func (g *pointer) press(ctx context.Context, t *aimed) error {
 	}
 	t.remember("")
 	guarded := t.guard != 0
+	t.spot.overlays = nil // an overlay that comes now must not lead to a second press
 	b := p.beginBarrier()
 	defer b.end()
 	err := p.withModifiers(ctx, g.cfg.modifiers, func() error {
+		if err := p.travel(ctx, t.at, g.cfg.steps); err != nil {
+			return err
+		}
 		if t.guard == 0 {
-			return p.clickAt(ctx, t.spot.frame, t.at, g.cfg.button, g.cfg.count)
+			return g.send(ctx, t, g.cfg.count)
 		}
 		return g.gestures(ctx, t, b)
 	})
@@ -366,6 +389,15 @@ func (g *pointer) press(ctx context.Context, t *aimed) error {
 	return p.afterInput(b.finish(ctx))
 }
 
+// send moves the mouse there and clicks, or taps.
+func (g *pointer) send(ctx context.Context, t *aimed, count int) error {
+	p, f := t.spot.page, t.spot.frame
+	if g.finger {
+		return p.tapAt(ctx, f, t.at)
+	}
+	return p.clickAt(ctx, f, t.at, g.cfg.button, count, g.cfg.delay)
+}
+
 // gestures sends each click of a double or triple click and proves it.
 func (g *pointer) gestures(ctx context.Context, t *aimed, b *navBarrier) error {
 	p := t.spot.page
@@ -373,10 +405,10 @@ func (g *pointer) gestures(ctx context.Context, t *aimed, b *navBarrier) error {
 	downloads := p.downloadsSoFar()
 	for n := 1; n <= count; n++ {
 		var err error
-		if n == 1 {
-			err = p.clickAt(ctx, t.spot.frame, t.at, g.cfg.button, 1)
+		if n == 1 || g.finger {
+			err = g.send(ctx, t, 1)
 		} else {
-			err = p.pressAt(ctx, t.at, g.cfg.button, n)
+			err = p.pressAt(ctx, t.at, g.cfg.button, n, g.cfg.delay)
 		}
 		if err != nil {
 			return err
@@ -404,7 +436,14 @@ func (g *pointer) gestures(ctx context.Context, t *aimed, b *navBarrier) error {
 			// The mouse itself can be the cause: a button "Following" that reads "Unfollow"
 			// under the mouse. The locator finds it again only when the mouse has left.
 			g.stale = t.id
-			if err := g.goBack(ctx, p); err != nil {
+			if !g.finger {
+				if err := g.goBack(ctx, p); err != nil {
+					return err
+				}
+			}
+		}
+		if v.Stuck {
+			if err := p.freeFinger(ctx, t.spot.frame, t.at); err != nil && !retriable(err) {
 				return err
 			}
 		}
@@ -421,6 +460,11 @@ func (g *pointer) gestures(ctx context.Context, t *aimed, b *navBarrier) error {
 			case n == 1 && (byDialog || !v.Attached): // an iframe can have taken its place
 				return missed(*v)
 			case v.Attached:
+				if left, err := b.replaced(ctx, t.spot.frame, t.adapter.ctx.js); err != nil {
+					return p.afterInput(err)
+				} else if left {
+					return g.proven(ctx, t, b)
+				}
 				return &obstacle{kind: ErrCovered, final: true, reason: "the press went to another frame, which came over the element or its iframe"}
 			}
 		}
@@ -450,7 +494,7 @@ func (g *pointer) finish(ctx context.Context, t *aimed, b *navBarrier, n int, ke
 		return nil, nil
 	}
 	at := point(r.Point)
-	if len(s.path) > 0 {
+	if s.displaced() {
 		m, err := s.frame.mapping(ctx)
 		if err != nil {
 			return nil, &sentError{Err: err}
@@ -458,7 +502,12 @@ func (g *pointer) finish(ctx context.Context, t *aimed, b *navBarrier, n int, ke
 		at = m.toMain(at)
 	}
 	t.at = at
-	if err := s.page.pressAt(ctx, at, g.cfg.button, n); err != nil {
+	if g.finger {
+		err = s.page.tapAt(ctx, nil, at)
+	} else {
+		err = s.page.pressAt(ctx, at, g.cfg.button, n, 0)
+	}
+	if err != nil {
 		return nil, &sentError{Err: err}
 	}
 	return t.outcome(ctx, b, keep, g.cfg.noWait)
@@ -480,7 +529,7 @@ func (g *pointer) proven(ctx context.Context, t *aimed, b *navBarrier) error {
 	if err != nil {
 		return err
 	}
-	const came = "another document came while the mouse was on its way"
+	const came = "another document came before the input"
 	left := &obstacle{kind: ErrNotReady, reason: came}
 	told, _ := b.heard(js)
 	switch {
@@ -490,11 +539,16 @@ func (g *pointer) proven(ctx context.Context, t *aimed, b *navBarrier) error {
 		return left
 	}
 	next, got := b.unguarded(ctx, t.spot)
+	if g.finger && !next.stray {
+		b.tapEnds(ctx) // the click can still reach an element that has come after the touch
+		next, got = b.unguarded(ctx, t.spot)
+	}
 	switch {
 	case told.presses > 0 && !next.release, got == nil && next.stray && count == 1:
 		return nil
 	case got != nil && next.stray:
 		return &obstacle{kind: ErrCovered, final: true, reason: came + ", and " + got.Error()}
+	case g.finger && !next.tapped && (next.blank || next.release): // another try could be a second click
 	case next.stray, next.blank, next.release, told.closed:
 		return left
 	}
@@ -545,7 +599,7 @@ func (t *aimed) isHit(ctx context.Context) bool {
 
 // judge takes a note when the last gesture got no click event.
 func (t *aimed) judge(v injected.StopResult) {
-	if v.Arrived && !v.Clicked {
+	if v.Arrived && !v.Clicked && !v.Declined {
 		what := "replaced or removed the element"
 		if v.Attached {
 			what = "hid or covered the element"
@@ -565,6 +619,9 @@ type lostClick struct {
 }
 
 func (t *aimed) lost(what string) string {
+	if t.finger {
+		return "the last tap touched " + t.spot.locator + ", but the page " + what + " before the browser sent the click"
+	}
 	return "the last click pressed " + t.spot.locator + ", but the page " + what + " before the button was released, so it got no click event"
 }
 
@@ -578,7 +635,7 @@ func (t *aimed) remember(note string) {
 func missed(v injected.StopResult) error {
 	switch {
 	case v.Silent && !v.Framed:
-		return &obstacle{kind: ErrNotReady, reason: "the mouse did not reach the element: a dialog or another frame was in the way"}
+		return &obstacle{kind: ErrNotReady, reason: "the press did not reach the element: a dialog or another frame was in the way"}
 	case !v.Missed:
 		return nil
 	case v.Cover != "":
@@ -608,6 +665,8 @@ func (p *Page) afterInput(err error) error {
 	switch {
 	case errors.Is(err, errPageClosed):
 		return nil
+	case errors.Is(err, errDelay):
+		return &obstacle{reason: errDelay.Error()}
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		reason := "the page did not finish handling the input"
 		p.browser.mu.Lock()

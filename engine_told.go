@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
@@ -15,6 +16,7 @@ import (
 type told struct {
 	presses, clicks, texts        int
 	missed, stray, blank, release bool
+	tapped                        bool // the click of a tap came without a guard
 	closed                        bool // it began to leave by itself, and no press reached its page after that
 	leaving                       bool // it was about to be replaced when the first input came
 	frame                         *Frame
@@ -48,6 +50,8 @@ func (p *Page) onTold(e driver.BindingCalled) {
 			t.blank = true
 		case injected.ToldRelease:
 			t.release = true
+		case injected.ToldTapped:
+			t.tapped = true
 		}
 		b.told[e.World] = t
 	}
@@ -80,6 +84,26 @@ func (b *navBarrier) heard(w driver.World) (t told, left bool) {
 	return t, t.frame != nil && !t.frame.shows(w)
 }
 
+// replaced reports whether another document has come to a frame that was silent, or comes now.
+// A press that another frame has got says nothing of that document.
+func (b *navBarrier) replaced(ctx context.Context, f *Frame, w driver.World) (left bool, err error) {
+	p := b.page
+	p.inFrames(ctx, true, func(ctx context.Context, x *execContext) (driver.Value, error) {
+		return x.evaluate(ctx, "0", false) // see unguarded
+	})
+	err = p.await(ctx, func() bool {
+		for _, t := range b.told {
+			if t.frame != f && (t.stray || t.blank) {
+				left = false
+				return true
+			}
+		}
+		left = !f.shows(w)
+		return left || f.pending == nil
+	})
+	return left, err
+}
+
 // released reports whether one of these documents has said that a button was released.
 func (b *navBarrier) released(in ...*handle) bool {
 	return slices.ContainsFunc(in, func(h *handle) bool {
@@ -87,6 +111,23 @@ func (b *navBarrier) released(in ...*handle) bool {
 		return t.release
 	})
 }
+
+// tapEnds waits until a document without a guard has the click of a tap, which comes after the
+// touch. A touch that nobody got can have none, so the wait ends.
+func (b *navBarrier) tapEnds(ctx context.Context) {
+	short, cancel := context.WithTimeout(ctx, tapClickLimit)
+	defer cancel()
+	_ = b.page.await(short, func() bool {
+		for _, t := range b.told {
+			if t.tapped {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+const tapClickLimit = 500 * time.Millisecond
 
 // unguarded tells of the input that came to documents without a guard. The error says what
 // got the press when that was not the element of the spot.
@@ -101,6 +142,7 @@ func (b *navBarrier) unguarded(ctx context.Context, s *spot) (all told, wrong er
 	for w, t := range documents {
 		all.texts += t.texts
 		all.stray, all.blank, all.release = all.stray || t.stray, all.blank || t.blank, all.release || t.release
+		all.tapped = all.tapped || t.tapped
 		if !t.stray {
 			continue
 		}

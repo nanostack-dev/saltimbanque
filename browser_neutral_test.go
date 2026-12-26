@@ -73,21 +73,20 @@ func TestOnlyDriversKnowsTheBrowser(t *testing.T) {
 // variable are no such words.
 var (
 	browserNames = regexp.MustCompile(`(?i)chrom(e|ium)|\bcdp\b|devtools`)
-	ownNames     = regexp.MustCompile(`WithChromium|ChromiumOptions|SALTIMBANQUE_CHROMIUM`)
+	ownNames     = regexp.MustCompile(`chromium\.md|WithChromium|ConnectChromium|Chromium(?:Options|Browser|Context|Page|Frame|Trace|Connect)|Chromium\(\)|Chromium gives access to what only Chromium has|SALTIMBANQUE_CHROMIUM`)
 )
 
 // A text that names the others too is a list of browsers.
 func namesBrowser(text string) bool {
-	return !strings.Contains(text, "firefox") && browserNames.MatchString(ownNames.ReplaceAllString(text, ""))
+	return !strings.Contains(strings.ToLower(text), "firefox") && browserNames.MatchString(ownNames.ReplaceAllString(text, ""))
 }
 
 // What people read says "the browser", so that it stays true with a second one.
 func TestNoBrowserInCommonText(t *testing.T) {
 	exceptions := map[string]string{
-		"chromium.go":          "holds what only Chromium has",
+		"chromium.go":          "holds what only Chromium has, with chromium_*.go",
 		"drivers.go":           "names the browsers that there are",
 		"engine_navigation.go": "chrome: is a scheme of addresses, which it refuses",
-		"engine_url.go":        "chrome: is a scheme of addresses",
 		"steps/address.go":     "chrome: is a scheme of addresses",
 		"steps/words.go":       "holds the words of other tools",
 		"launch_unix.go":       "finds a helper of Chromium by the name of its process",
@@ -95,6 +94,9 @@ func TestNoBrowserInCommonText(t *testing.T) {
 	}
 	used := map[string]bool{}
 	complain := func(path, at, text string) {
+		if strings.HasPrefix(path, "chromium_") {
+			path = "chromium.go"
+		}
 		if exceptions[path] == "" {
 			t.Errorf("%s names one browser: %q", at, text)
 		}

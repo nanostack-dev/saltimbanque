@@ -37,6 +37,7 @@ func (c *BrowserContext) bodies(needed bool, list ...*traffic) int64 {
 	if c.cfg.keepBodies > 0 {
 		return c.cfg.keepBodies
 	}
+	needed = needed || c.contentsWanted()
 	for _, t := range list {
 		needed = needed || t.response.heard() || t.finished.heard()
 	}
@@ -96,11 +97,13 @@ func (b *Browser) onRequestStarted(p *Page, e driver.RequestStarted) {
 		return // it is being closed
 	}
 	r := &Request{
-		context: c, page: p, id: e.ID, url: e.URL, method: e.Method, kind: e.Type, navigation: e.Navigation != "",
-		headers: newHeader(e.Headers), body: e.Body, hasBody: e.HasBody, start: e.Start, took: -1, size: -1,
+		context: c, page: p, id: e.ID, kind: e.Type, navigation: e.Navigation != "", worker: findWorker(c.workers, e.Worker), start: e.Start, took: -1, size: -1,
+		silent: strings.HasSuffix(e.URL, "/favicon.ico") || strings.HasPrefix(e.URL, "data:"), held: e.Route != nil,
 	}
+	r.asked.Store(&question{url: e.URL, method: e.Method, headers: newHeader(e.Headers), body: e.Body, hasBody: e.HasBody})
 	if from := b.traffic[e.RedirectedFrom]; from != nil {
 		r.from, from.to, from.pending = from, r, false
+		r.silent = r.silent || from.silent
 		from.turn()
 	}
 	b.traffic[e.ID] = r
@@ -113,10 +116,13 @@ func (b *Browser) onRequestStarted(p *Page, e driver.RequestStarted) {
 			r.frame.requested(e.Navigation, r)
 		}
 	}
-	if r.silent() {
+	if e.Route != nil {
+		defer r.answer(e.Route)
+	}
+	if r.silent {
 		return
 	}
-	size := len(r.url) + len(r.body)
+	size := len(e.URL) + len(e.Body)
 	if p == nil {
 		publishShared(c, &c.on.request, size, r)
 		return
@@ -126,12 +132,6 @@ func (b *Browser) onRequestStarted(p *Page, e driver.RequestStarted) {
 	}
 	look(p.requestLookouts, r)
 	publish(p, &p.on.request, &c.on.request, requestCalls, size, r)
-}
-
-// silent finds the requests that nobody hears of, as in Playwright: the icon, which only a
-// browser with a window wants, and an address that is its own content.
-func (r *Request) silent() bool {
-	return strings.HasSuffix(r.url, "/favicon.ico") || strings.HasPrefix(r.url, "data:") || r.from != nil && r.from.silent()
 }
 
 func newResponse(r *Request, e driver.ResponseStarted) *Response {
@@ -145,12 +145,12 @@ func (r *Request) tellResponse() {
 	r.turn()
 	p, c := r.page, r.context
 	switch {
-	case r.silent():
+	case r.silent:
 	case p == nil:
-		publishShared(c, &c.on.response, len(r.url), r.response)
+		publishShared(c, &c.on.response, len(r.URL()), r.response)
 	default:
 		look(p.responseLookouts, r.response)
-		publish(p, &p.on.response, &c.on.response, requestCalls, len(r.url), r.response)
+		publish(p, &p.on.response, &c.on.response, requestCalls, len(r.URL()), r.response)
 	}
 }
 
@@ -164,11 +164,11 @@ func (r *Request) tellEnd() {
 	}
 	p, c := r.page, r.context
 	switch {
-	case r.silent():
+	case r.silent:
 	case p == nil:
-		publishShared(c, topicOf(&c.on.traffic), len(r.url), r)
+		publishShared(c, topicOf(&c.on.traffic), len(r.URL()), r)
 	default:
-		publish(p, topicOf(&p.on.traffic), topicOf(&c.on.traffic), requestCalls, len(r.url), r)
+		publish(p, topicOf(&p.on.traffic), topicOf(&c.on.traffic), requestCalls, len(r.URL()), r)
 	}
 }
 
@@ -187,7 +187,7 @@ func (r *Request) turn() {
 func (b *Browser) forget(r *Request) {
 	delete(b.traffic, r.id)
 	for _, tell := range r.context.recorders {
-		if !r.silent() {
+		if !r.silent {
 			(*tell)(r)
 		}
 	}
@@ -208,14 +208,19 @@ func (c *BrowserContext) record(fn func(*Request)) (stop func() []*Request) {
 		defer mu.Unlock()
 		c.recorders = without(c.recorders, entry)
 		c.watch()
-		for _, r := range c.browser.traffic {
-			if r.context == c && !r.silent() {
-				open = append(open, r)
-			}
-		}
-		slices.SortFunc(open, func(a, b *Request) int { return a.start.Compare(b.start) })
-		return open
+		return c.running()
 	}
+}
+
+// running returns the requests that have not ended. browserState.mu is held.
+func (c *BrowserContext) running() (open []*Request) {
+	for _, r := range c.browser.traffic {
+		if r.context == c && !r.silent {
+			open = append(open, r)
+		}
+	}
+	slices.SortFunc(open, func(a, b *Request) int { return a.start.Compare(b.start) })
+	return open
 }
 
 func (c *BrowserContext) requestsWanted() bool { return c.on.trafficHeard() || len(c.recorders) > 0 }
@@ -418,7 +423,7 @@ func (r *Response) copy() {
 		mu.Lock()
 		defer mu.Unlock()
 		if err == nil { // or whoever reads the body tries again and gets the error
-			r.body, r.loaded = body, true
+			r.store(body)
 		}
 		r.copying = false
 		p.leases--
@@ -435,9 +440,9 @@ func (r *Response) copy() {
 }
 
 // awaitCopies waits for content that is on its way. A navigation would overtake it, and the
-// next command of the program can be one.
+// next command of the program can be one. None comes while a dialog is open.
 func (p *Page) awaitCopies(ctx context.Context) {
-	_ = p.await(ctx, func() bool { return p.copies == 0 })
+	_ = p.await(ctx, func() bool { return p.copies == 0 || p.dialog != nil })
 }
 
 // keepBodies makes the page keep all content until release.

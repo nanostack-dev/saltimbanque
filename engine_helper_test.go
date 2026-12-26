@@ -2,6 +2,10 @@ package saltimbanque
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +22,9 @@ func testContext(t *testing.T) context.Context {
 	t.Cleanup(cancel)
 	return ctx
 }
+
+// processOf returns the process of a browser that Launch has started.
+func processOf(b *Browser) *process { return b.host.(*process) }
 
 func launchBrowser(t *testing.T, opts ...LaunchOption) *Browser {
 	t.Helper()
@@ -45,7 +52,30 @@ func pageOf(t *testing.T, b *Browser, opts ...ContextOption) *Page {
 	if err != nil {
 		t.Fatal(err)
 	}
+	traceTest(t, p)
 	return p
+}
+
+// traceTest keeps a trace of the test in the directory that SALTIMBANQUE_TEST_TRACES names, to
+// see that the recorder changes nothing and that Playwright opens all of them. Tests that count
+// commands or record a trace themselves fail then.
+func traceTest(t *testing.T, p *Page) {
+	dir := os.Getenv("SALTIMBANQUE_TEST_TRACES")
+	if dir == "" {
+		return
+	}
+	tracing := p.Context().Tracing()
+	if err := tracing.Start(testContext(t), TraceTitle(t.Name())); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), stepLimit)
+		defer cancel()
+		name := fmt.Sprintf("%s-%s.zip", strings.ReplaceAll(t.Name(), "/", "-"), randomID())
+		if err := tracing.Stop(ctx, filepath.Join(dir, name)); err != nil && !errors.Is(err, ErrClosed) {
+			t.Errorf("the trace: %v", err)
+		}
+	})
 }
 
 // isolatedPage puts frames of another site in their own process.
@@ -82,7 +112,7 @@ func script[T any](t *testing.T, p *Page, js string, args ...any) T {
 // eventually waits for something that has no event.
 func eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		if cond() {
 			return
 		}
@@ -138,7 +168,7 @@ func press(ctx context.Context, t *testing.T, h *handle) error {
 	}
 	b := p.beginBarrier()
 	defer b.end()
-	if err := p.clickAt(ctx, h.frame(), center(t, h), "left", 1); err != nil {
+	if err := p.clickAt(ctx, h.frame(), center(t, h), "left", 1, 0); err != nil {
 		return err
 	}
 	return b.wait(ctx)

@@ -7,9 +7,28 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
 )
+
+// APIContext is a saltimbanque.APIContext whose methods end the test when they fail.
+type APIContext struct {
+	s   *scope
+	raw *saltimbanque.APIContext
+}
+
+// Unwrap returns the APIContext of package saltimbanque.
+func (a *APIContext) Unwrap() *saltimbanque.APIContext { return a.raw }
+
+// APIResponse is a saltimbanque.APIResponse whose methods end the test when they fail.
+type APIResponse struct {
+	s   *scope
+	raw *saltimbanque.APIResponse
+}
+
+// Unwrap returns the APIResponse of package saltimbanque.
+func (r *APIResponse) Unwrap() *saltimbanque.APIResponse { return r.raw }
 
 // BrowserContext is a saltimbanque.BrowserContext whose methods end the test when they fail.
 type BrowserContext struct {
@@ -20,6 +39,15 @@ type BrowserContext struct {
 // Unwrap returns the BrowserContext of package saltimbanque.
 func (c *BrowserContext) Unwrap() *saltimbanque.BrowserContext { return c.raw }
 
+// CDPSession is a saltimbanque.CDPSession whose methods end the test when they fail.
+type CDPSession struct {
+	s   *scope
+	raw *saltimbanque.CDPSession
+}
+
+// Unwrap returns the CDPSession of package saltimbanque.
+func (s *CDPSession) Unwrap() *saltimbanque.CDPSession { return s.raw }
+
 // Call is a saltimbanque.Call whose methods end the test when they fail.
 type Call struct {
 	s   *scope
@@ -28,6 +56,42 @@ type Call struct {
 
 // Unwrap returns the Call of package saltimbanque.
 func (c *Call) Unwrap() *saltimbanque.Call { return c.raw }
+
+// ChromiumContext is a saltimbanque.ChromiumContext whose methods end the test when they fail.
+type ChromiumContext struct {
+	s   *scope
+	raw *saltimbanque.ChromiumContext
+}
+
+// Unwrap returns the ChromiumContext of package saltimbanque.
+func (c *ChromiumContext) Unwrap() *saltimbanque.ChromiumContext { return c.raw }
+
+// ChromiumFrame is a saltimbanque.ChromiumFrame whose methods end the test when they fail.
+type ChromiumFrame struct {
+	s   *scope
+	raw *saltimbanque.ChromiumFrame
+}
+
+// Unwrap returns the ChromiumFrame of package saltimbanque.
+func (f *ChromiumFrame) Unwrap() *saltimbanque.ChromiumFrame { return f.raw }
+
+// ChromiumPage is a saltimbanque.ChromiumPage whose methods end the test when they fail.
+type ChromiumPage struct {
+	s   *scope
+	raw *saltimbanque.ChromiumPage
+}
+
+// Unwrap returns the ChromiumPage of package saltimbanque.
+func (p *ChromiumPage) Unwrap() *saltimbanque.ChromiumPage { return p.raw }
+
+// Clock is a saltimbanque.Clock whose methods end the test when they fail.
+type Clock struct {
+	s   *scope
+	raw *saltimbanque.Clock
+}
+
+// Unwrap returns the Clock of package saltimbanque.
+func (c *Clock) Unwrap() *saltimbanque.Clock { return c.raw }
 
 // Dialog is a saltimbanque.Dialog whose methods end the test when they fail.
 type Dialog struct {
@@ -56,6 +120,15 @@ type Expectation struct {
 // Unwrap returns the Expectation of package saltimbanque.
 func (e *Expectation) Unwrap() *saltimbanque.Expectation { return e.raw }
 
+// FileChooser is a saltimbanque.FileChooser whose methods end the test when they fail.
+type FileChooser struct {
+	s   *scope
+	raw *saltimbanque.FileChooser
+}
+
+// Unwrap returns the FileChooser of package saltimbanque.
+func (c *FileChooser) Unwrap() *saltimbanque.FileChooser { return c.raw }
+
 // Frame is a saltimbanque.Frame whose methods end the test when they fail.
 type Frame struct {
 	s   *scope
@@ -80,6 +153,15 @@ type FrameLocator struct {
 
 // Unwrap returns the FrameLocator of package saltimbanque.
 func (f *FrameLocator) Unwrap() *saltimbanque.FrameLocator { return f.raw }
+
+// JSHandle is a saltimbanque.JSHandle whose methods end the test when they fail.
+type JSHandle struct {
+	s   *scope
+	raw *saltimbanque.JSHandle
+}
+
+// Unwrap returns the JSHandle of package saltimbanque.
+func (h *JSHandle) Unwrap() *saltimbanque.JSHandle { return h.raw }
 
 // Keyboard is a saltimbanque.Keyboard whose methods end the test when they fail.
 type Keyboard struct {
@@ -126,6 +208,15 @@ type PageExpectation struct {
 // Unwrap returns the PageExpectation of package saltimbanque.
 func (e *PageExpectation) Unwrap() *saltimbanque.PageExpectation { return e.raw }
 
+// Passkeys is a saltimbanque.Passkeys whose methods end the test when they fail.
+type Passkeys struct {
+	s   *scope
+	raw *saltimbanque.Passkeys
+}
+
+// Unwrap returns the Passkeys of package saltimbanque.
+func (k *Passkeys) Unwrap() *saltimbanque.Passkeys { return k.raw }
+
 // Request is a saltimbanque.Request whose methods end the test when they fail.
 type Request struct {
 	s   *scope
@@ -158,6 +249,42 @@ func (s *scope) wrapResponse(raw *saltimbanque.Response) *Response {
 	return &Response{s, raw}
 }
 
+// ResponseExpectation is a saltimbanque.ResponseExpectation whose methods end the test when they fail.
+type ResponseExpectation struct {
+	s   *scope
+	raw *saltimbanque.ResponseExpectation
+}
+
+// Unwrap returns the ResponseExpectation of package saltimbanque.
+func (e *ResponseExpectation) Unwrap() *saltimbanque.ResponseExpectation { return e.raw }
+
+// Route is a saltimbanque.Route whose methods end the test when they fail.
+type Route struct {
+	s   *scope
+	raw *saltimbanque.Route
+}
+
+// Unwrap returns the Route of package saltimbanque.
+func (r *Route) Unwrap() *saltimbanque.Route { return r.raw }
+
+// Screencast is a saltimbanque.Screencast whose methods end the test when they fail.
+type Screencast struct {
+	s   *scope
+	raw *saltimbanque.Screencast
+}
+
+// Unwrap returns the Screencast of package saltimbanque.
+func (s *Screencast) Unwrap() *saltimbanque.Screencast { return s.raw }
+
+// Touchscreen is a saltimbanque.Touchscreen whose methods end the test when they fail.
+type Touchscreen struct {
+	s   *scope
+	raw *saltimbanque.Touchscreen
+}
+
+// Unwrap returns the Touchscreen of package saltimbanque.
+func (t *Touchscreen) Unwrap() *saltimbanque.Touchscreen { return t.raw }
+
 // Tracing is a saltimbanque.Tracing whose methods end the test when they fail.
 type Tracing struct {
 	s   *scope
@@ -167,19 +294,270 @@ type Tracing struct {
 // Unwrap returns the Tracing of package saltimbanque.
 func (t *Tracing) Unwrap() *saltimbanque.Tracing { return t.raw }
 
-// Has calls saltimbanque.Has.
+// Video is a saltimbanque.Video whose methods end the test when they fail.
+type Video struct {
+	s   *scope
+	raw *saltimbanque.Video
+}
+
+// Unwrap returns the Video of package saltimbanque.
+func (v *Video) Unwrap() *saltimbanque.Video { return v.raw }
+
+func (s *scope) wrapVideo(raw *saltimbanque.Video) *Video {
+	if raw == nil {
+		return nil
+	}
+	return &Video{s, raw}
+}
+
+// WebMCP is a saltimbanque.WebMCP whose methods end the test when they fail.
+type WebMCP struct {
+	s   *scope
+	raw *saltimbanque.WebMCP
+}
+
+// Unwrap returns the WebMCP of package saltimbanque.
+func (w *WebMCP) Unwrap() *saltimbanque.WebMCP { return w.raw }
+
+// WebStorage is a saltimbanque.WebStorage whose methods end the test when they fail.
+type WebStorage struct {
+	s   *scope
+	raw *saltimbanque.WebStorage
+}
+
+// Unwrap returns the WebStorage of package saltimbanque.
+func (s *WebStorage) Unwrap() *saltimbanque.WebStorage { return s.raw }
+
+// Worker is a saltimbanque.Worker whose methods end the test when they fail.
+type Worker struct {
+	s   *scope
+	raw *saltimbanque.Worker
+}
+
+// Unwrap returns the Worker of package saltimbanque.
+func (w *Worker) Unwrap() *saltimbanque.Worker { return w.raw }
+
+// Has keeps the elements that have an element of l inside. l starts at the element.
 func Has(l *Locator) saltimbanque.LocatorOption { return saltimbanque.Has(l.raw) }
 
-// HasNot calls saltimbanque.HasNot.
+// HasNot keeps the elements that have no element of l inside.
 func HasNot(l *Locator) saltimbanque.LocatorOption { return saltimbanque.HasNot(l.raw) }
 
 // Mask covers these elements with a solid box.
-func Mask(l ...*Locator) saltimbanque.ScreenshotOption { return saltimbanque.Mask(unwrapAll(l)...) }
+func Mask(l ...*Locator) saltimbanque.PictureOption { return saltimbanque.Mask(unwrapAll(l)...) }
+
+// AddCookies sets cookies, see BrowserContext.AddCookies.
+func (a *APIContext) AddCookies(cookies ...saltimbanque.Cookie) {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	err := a.raw.AddCookies(ctx, cookies...)
+	a.s.check(err)
+}
+
+// AddSecrets covers these texts in errors and traces, see BrowserContext.AddSecrets.
+func (a *APIContext) AddSecrets(texts ...string) {
+	a.raw.AddSecrets(texts...)
+}
+
+// ClearCookies removes all cookies, or those that match one of the filters.
+func (a *APIContext) ClearCookies(only ...saltimbanque.CookieFilter) {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	err := a.raw.ClearCookies(ctx, only...)
+	a.s.check(err)
+}
+
+// Close ends a client of NewAPI with its running requests. That of a context lives as long as
+// the context.
+func (a *APIContext) Close() {
+	a.s.Helper()
+	err := a.raw.Close()
+	a.s.check(err)
+}
+
+// Cookies returns the cookies, or those that a request to one of the addresses would have.
+func (a *APIContext) Cookies(urls ...string) []saltimbanque.Cookie {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Cookies(ctx, urls...)
+	a.s.check(err)
+	return v0
+}
+
+// Delete is Fetch with the method DELETE.
+func (a *APIContext) Delete(url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Delete(ctx, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// Fetch sends a request and reads the answer, up to 100 MB. A relative address starts from
+// BaseURL. An answer with an error status is no error, unless FailOnStatus says so. Fetch
+// follows redirects as a browser does, and drops the Authorization header when one leads to
+// another origin.
+func (a *APIContext) Fetch(method string, url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Fetch(ctx, method, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// Get is Fetch with the method GET.
+func (a *APIContext) Get(url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Get(ctx, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// Head is Fetch with the method HEAD.
+func (a *APIContext) Head(url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Head(ctx, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// Patch is Fetch with the method PATCH.
+func (a *APIContext) Patch(url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Patch(ctx, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// Post is Fetch with the method POST.
+func (a *APIContext) Post(url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Post(ctx, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// Put is Fetch with the method PUT.
+func (a *APIContext) Put(url string, opts ...saltimbanque.RequestOption) *APIResponse {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.Put(ctx, url, opts...)
+	a.s.check(err)
+	return &APIResponse{a.s, v0}
+}
+
+// StorageState returns the cookies and the local storage of the context. A client of NewAPI
+// has no pages, so it returns the local storage that WithStorageState gave it.
+func (a *APIContext) StorageState() *saltimbanque.StorageState {
+	a.s.Helper()
+	ctx, cancel := a.s.call()
+	defer cancel()
+	v0, err := a.raw.StorageState(ctx)
+	a.s.check(err)
+	return v0
+}
+
+// Tracing returns the recorder of the context. For a client of NewAPI it records the requests.
+func (a *APIContext) Tracing() *Tracing {
+	v0 := a.raw.Tracing()
+	return &Tracing{a.s, v0}
+}
+
+// Body returns the content, without compression. The slice must not be changed.
+func (r *APIResponse) Body() []byte {
+	v0 := r.raw.Body()
+	return v0
+}
+
+// Headers returns the headers of the answer, Set-Cookie included.
+func (r *APIResponse) Headers() http.Header {
+	v0 := r.raw.Headers()
+	return v0
+}
+
+// JSON decodes the content into out.
+func (r *APIResponse) JSON(out any) {
+	r.s.Helper()
+	err := r.raw.JSON(out)
+	r.s.check(err)
+}
+
+// OK reports whether the status is one from 200 to 299.
+func (r *APIResponse) OK() bool {
+	v0 := r.raw.OK()
+	return v0
+}
+
+// RemoteAddr returns host and port of the server.
+func (r *APIResponse) RemoteAddr() string {
+	v0 := r.raw.RemoteAddr()
+	return v0
+}
+
+// Status returns the status code, such as 200.
+func (r *APIResponse) Status() int {
+	v0 := r.raw.Status()
+	return v0
+}
+
+// StatusText returns the text after the code, such as "Not Found".
+func (r *APIResponse) StatusText() string {
+	v0 := r.raw.StatusText()
+	return v0
+}
+
+// TLS returns the certificate of the server, or nil without one.
+func (r *APIResponse) TLS() *saltimbanque.TLSInfo {
+	v0 := r.raw.TLS()
+	return v0
+}
+
+// Text returns the content as a text. It does not look at the encoding that the headers name.
+func (r *APIResponse) Text() string {
+	v0 := r.raw.Text()
+	return v0
+}
+
+// Timing returns when what happened, see Timing.
+func (r *APIResponse) Timing() saltimbanque.Timing {
+	v0 := r.raw.Timing()
+	return v0
+}
+
+// URL returns the address that answered, after redirects.
+func (r *APIResponse) URL() string {
+	v0 := r.raw.URL()
+	return v0
+}
+
+// API returns the HTTP client of the context.
+//
+//	user := map[string]string{"name": "Ada"}
+//	answer := p.Context().API().Post("/api/users", saltimbanque.JSONBody(user))
+//	p.ExpectResponse(answer).ToBeOK()
+func (c *BrowserContext) API() *APIContext {
+	v0 := c.raw.API()
+	return &APIContext{c.s, v0}
+}
 
 // AddCookies sets cookies, or replaces those of the same name, domain and path. Each has a
 // URL, or a Domain and a Path.
 //
-//	err := page.Context().AddCookies(ctx, saltimbanque.Cookie{Name: "banner", Value: "seen", URL: "https://shop.test"})
+//	p.Context().AddCookies(saltimbanque.Cookie{Name: "banner", Value: "seen", URL: "https://shop.test"})
 func (c *BrowserContext) AddCookies(cookies ...saltimbanque.Cookie) {
 	c.s.Helper()
 	ctx, cancel := c.s.call()
@@ -202,7 +580,7 @@ func (c *BrowserContext) AddInitScript(js string, args ...any) *saltimbanque.Lis
 // on. A text that is typed with the option Secret is added by itself. What the program
 // asks for, such as a console message, still has them.
 //
-//	page.Context().AddSecrets(token)
+//	p.Context().AddSecrets(token)
 //
 // One of fewer than 4 characters is covered in the fields of a picture only.
 func (c *BrowserContext) AddSecrets(texts ...string) {
@@ -215,15 +593,45 @@ func (c *BrowserContext) Browser() *saltimbanque.Browser {
 	return v0
 }
 
+// Chromium gives access to what only Chromium has.
+func (c *BrowserContext) Chromium() *ChromiumContext {
+	v0 := c.raw.Chromium()
+	return &ChromiumContext{c.s, v0}
+}
+
 // ClearCookies removes all cookies, or those that match one of the filters.
 //
-//	err := page.Context().ClearCookies(ctx, saltimbanque.CookieFilter{Name: "session"})
+//	p.Context().ClearCookies(saltimbanque.CookieFilter{Name: "session"})
 func (c *BrowserContext) ClearCookies(only ...saltimbanque.CookieFilter) {
 	c.s.Helper()
 	ctx, cancel := c.s.call()
 	defer cancel()
 	err := c.raw.ClearCookies(ctx, only...)
 	c.s.check(err)
+}
+
+// ClearGeolocation makes the position unavailable, as inside a building. The permission stays.
+func (c *BrowserContext) ClearGeolocation() {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.ClearGeolocation(ctx)
+	c.s.check(err)
+}
+
+// ClearPermissions takes back all permissions, also those of the options.
+func (c *BrowserContext) ClearPermissions() {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.ClearPermissions(ctx)
+	c.s.check(err)
+}
+
+// Clock returns the clock that the pages of the context see.
+func (c *BrowserContext) Clock() *Clock {
+	v0 := c.raw.Clock()
+	return &Clock{c.s, v0}
 }
 
 // Close closes the context and its pages.
@@ -264,12 +672,25 @@ func (c *BrowserContext) Expose(name string, fn func(call *Call) any) *saltimban
 	return v0
 }
 
-// NewPage opens a page in this context.
-func (c *BrowserContext) NewPage() *Page {
+// GrantPermissions adds permissions for the origins, or for all without one. A page has no
+// permission that was not granted: with names, an origin is asked for nothing else any more.
+// Permissions has examples of names.
+//
+//	p.Context().GrantPermissions([]string{"notifications"}, "https://shop.test")
+func (c *BrowserContext) GrantPermissions(names []string, origins ...string) {
 	c.s.Helper()
 	ctx, cancel := c.s.call()
 	defer cancel()
-	v0, err := c.raw.NewPage(ctx)
+	err := c.raw.GrantPermissions(ctx, names, origins...)
+	c.s.check(err)
+}
+
+// NewPage opens a page in this context.
+func (c *BrowserContext) NewPage(opts ...saltimbanque.PageOption) *Page {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	v0, err := c.raw.NewPage(ctx, opts...)
 	c.s.check(err)
 	return c.s.wrapPage(v0)
 }
@@ -420,12 +841,105 @@ func (c *BrowserContext) Pages() []*Page {
 	return wrapAll(v0, func(raw *saltimbanque.Page) *Page { return c.s.wrapPage(raw) })
 }
 
-// StorageState reads cookies and the local storage of every origin visited.
-func (c *BrowserContext) StorageState() *saltimbanque.StorageState {
+// Passkeys returns the virtual passkeys of the context.
+func (c *BrowserContext) Passkeys() *Passkeys {
+	v0 := c.raw.Passkeys()
+	return &Passkeys{c.s, v0}
+}
+
+// Route is that of Page for all pages of the context, also for the first request of a popup,
+// and for the requests of service workers.
+func (c *BrowserContext) Route(pattern any, handler func(r *Route), opts ...saltimbanque.RouteOption) *saltimbanque.Listener {
 	c.s.Helper()
 	ctx, cancel := c.s.call()
 	defer cancel()
-	v0, err := c.raw.StorageState(ctx)
+	v0, err := c.raw.Route(ctx, pattern, orNil(handler == nil, func(ctx context.Context, v0 *saltimbanque.Route) (err error) {
+		s := c.s.within(ctx)
+		return s.elsewhere(func() { handler(&Route{s, v0}) })
+	}), opts...)
+	c.s.check(err)
+	return v0
+}
+
+// RouteWebSocket is that of Page for all pages of the context. The routes of a page come
+// before those of the context.
+func (c *BrowserContext) RouteWebSocket(pattern any, handler func(*saltimbanque.WebSocketRoute)) *saltimbanque.Listener {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	v0, err := c.raw.RouteWebSocket(ctx, pattern, orNil(handler == nil, func(v0 *saltimbanque.WebSocketRoute) {
+		_ = c.s.elsewhere(func() { handler(v0) })
+	}))
+	c.s.check(err)
+	return v0
+}
+
+// SetCredentials replaces those of the option Credentials. Without any, nobody answers the
+// servers. A browser goes on to use a login that a server has accepted.
+func (c *BrowserContext) SetCredentials(list ...saltimbanque.HTTPCredentials) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetCredentials(ctx, list...)
+	c.s.check(err)
+}
+
+// SetGeolocation moves the device to another position and grants the permission to read it,
+// as WithGeolocation does.
+func (c *BrowserContext) SetGeolocation(g saltimbanque.Geolocation) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetGeolocation(ctx, g)
+	c.s.check(err)
+}
+
+// SetHeaders adds these headers to every request of all pages and workers, in place of those
+// of the option Headers and of an earlier call.
+//
+//	p.Context().SetHeaders(http.Header{"Authorization": {"Bearer " + token}})
+func (c *BrowserContext) SetHeaders(h http.Header) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetHeaders(ctx, h)
+	c.s.check(err)
+}
+
+// SetOffline takes the network away from all pages and workers, and gives it back. Pages hear
+// of it, and what a service worker has kept still works. It is a switch for tests, not a
+// limit: the browser enforces it, and Dialer is where no request comes through.
+func (c *BrowserContext) SetOffline(offline bool) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetOffline(ctx, offline)
+	c.s.check(err)
+}
+
+// SetStorageState removes what the context keeps, with databases, files, caches, passkeys and
+// service workers, and puts state in its place. A nil state only removes. Open pages stay as they are,
+// with their session storage: load them again.
+//
+//	p.Context().SetStorageState(admin)
+func (c *BrowserContext) SetStorageState(state *saltimbanque.StorageState) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetStorageState(ctx, state)
+	c.s.check(err)
+}
+
+// StorageState reads the cookies, and the local storage of every origin visited. Options add
+// databases, files and passkeys.
+//
+//	state := p.Context().StorageState(saltimbanque.IncludeIndexedDB())
+//	state.Save("testdata/.auth/user.json")
+func (c *BrowserContext) StorageState(opts ...saltimbanque.StateOption) *saltimbanque.StorageState {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	v0, err := c.raw.StorageState(ctx, opts...)
 	c.s.check(err)
 	return v0
 }
@@ -434,6 +948,57 @@ func (c *BrowserContext) StorageState() *saltimbanque.StorageState {
 func (c *BrowserContext) Tracing() *Tracing {
 	v0 := c.raw.Tracing()
 	return &Tracing{c.s, v0}
+}
+
+// UnrouteAll takes all routes away that were added to the context itself. It waits for the
+// handlers that run, until ctx ends.
+func (c *BrowserContext) UnrouteAll() {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.UnrouteAll(ctx)
+	c.s.check(err)
+}
+
+// Detach ends the session, and with it what it has turned on. It fails with ErrClosed when the
+// session has ended already.
+func (s *CDPSession) Detach() {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Detach(ctx)
+	s.s.check(err)
+}
+
+// Done is closed when the session has ended: after Detach, or with its page, iframe or browser.
+func (s *CDPSession) Done() <-chan struct{} {
+	v0 := s.raw.Done()
+	return v0
+}
+
+// On calls fn for each event with this name, or for all with an empty one. The browser sends the
+// events of a domain after its command "enable". params is nil for an event of more than 16 MiB.
+//
+//	session.On("Animation.animationCreated", func(_ string, params json.RawMessage) { fmt.Printf("%s\n", params) })
+//	session.Send("Animation.enable", nil, nil)
+func (s *CDPSession) On(method string, fn func(method string, params json.RawMessage)) *saltimbanque.Listener {
+	v0 := s.raw.On(method, orNil(fn == nil, func(v0 string, v1 json.RawMessage) {
+		_ = s.s.elsewhere(func() { fn(v0, v1) })
+	}))
+	return v0
+}
+
+// Send sends a command and decodes its answer into result, which may be nil. params is what
+// encoding/json makes an object of, or nil.
+//
+//	var layout struct{ CSSContentSize struct{ Width, Height float64 } }
+//	session.Send("Page.getLayoutMetrics", nil, &layout)
+func (s *CDPSession) Send(method string, params any, result any) {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Send(ctx, method, params, result)
+	s.s.check(err)
 }
 
 // Arg decodes argument i, counted from 0, into out.
@@ -459,6 +1024,163 @@ func (c *Call) Frame() *Frame {
 func (c *Call) Page() *Page {
 	v0 := c.raw.Page()
 	return c.s.wrapPage(v0)
+}
+
+// OnServiceWorker calls fn for each service worker of the context that starts from now on,
+// before its script runs. What the worker writes meanwhile waits for fn.
+//
+//	worker := saltimbanquetest.Next(p, p.Context().Chromium().OnServiceWorker, open, nil)
+func (c *ChromiumContext) OnServiceWorker(fn func(*Worker)) *saltimbanque.Listener {
+	v0 := c.raw.OnServiceWorker(orNil(fn == nil, func(v0 *saltimbanque.Worker) {
+		_ = c.s.elsewhere(func() { fn(&Worker{c.s, v0}) })
+	}))
+	return v0
+}
+
+// ServiceWorkers returns the service workers of the context that run now, oldest first. The
+// browser stops one that has nothing to do, except those that this method or OnServiceWorker
+// has returned.
+func (c *ChromiumContext) ServiceWorkers() []*Worker {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	v0, err := c.raw.ServiceWorkers(ctx)
+	c.s.check(err)
+	return wrapAll(v0, func(raw *saltimbanque.Worker) *Worker { return &Worker{c.s, raw} })
+}
+
+// NewSession opens a session with an iframe that has a process of its own, which is so for one of
+// another site. For the others it fails with ErrInvalid: they are in the session of the page.
+func (f *ChromiumFrame) NewSession() *CDPSession {
+	f.s.Helper()
+	ctx, cancel := f.s.call()
+	defer cancel()
+	v0, err := f.raw.NewSession(ctx)
+	f.s.check(err)
+	return &CDPSession{f.s, v0}
+}
+
+// WebMCP has the tools of the frame.
+func (f *ChromiumFrame) WebMCP() *WebMCP {
+	v0 := f.raw.WebMCP()
+	return &WebMCP{f.s, v0}
+}
+
+// NewSession opens a session with the page and the iframes that share its process.
+//
+//	session := p.Chromium().NewSession()
+//	session.Send("Emulation.setCPUThrottlingRate", map[string]any{"rate": 4}, nil)
+func (p *ChromiumPage) NewSession() *CDPSession {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.NewSession(ctx)
+	p.s.check(err)
+	return &CDPSession{p.s, v0}
+}
+
+// StartCoverage counts from now on which parts of its scripts and style sheets the page uses, until
+// StopCoverage. Only the last document counts, because the browser forgets the counts with the
+// document: call StopCoverage before you leave a page that matters. An iframe with a process of its
+// own is not counted.
+//
+//	p.Chromium().StartCoverage(saltimbanque.CoverageOptions{})
+//	p.Goto("https://example.com")
+//	used := p.Chromium().StopCoverage()
+func (p *ChromiumPage) StartCoverage(o saltimbanque.CoverageOptions) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.StartCoverage(ctx, o)
+	p.s.check(err)
+}
+
+// StopCoverage ends StartCoverage and returns what was counted.
+func (p *ChromiumPage) StopCoverage() *saltimbanque.Coverage {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.StopCoverage(ctx)
+	p.s.check(err)
+	return v0
+}
+
+// WebMCP has the tools of the main frame.
+func (p *ChromiumPage) WebMCP() *WebMCP {
+	v0 := p.raw.WebMCP()
+	return &WebMCP{p.s, v0}
+}
+
+// FastForward jumps ahead, as when a laptop was closed: each timer that is due runs once.
+func (c *Clock) FastForward(d time.Duration) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.FastForward(ctx, d)
+	c.s.check(err)
+}
+
+// Install puts the clock in place. Time runs on from at, or from now.
+func (c *Clock) Install(at ...time.Time) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.Install(ctx, at...)
+	c.s.check(err)
+}
+
+// PauseAt jumps ahead to t, as FastForward does, and stops the time there. FastForward and
+// RunFor still move it.
+func (c *Clock) PauseAt(t time.Time) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.PauseAt(ctx, t)
+	c.s.check(err)
+}
+
+// Resume lets the time run again after PauseAt.
+func (c *Clock) Resume() {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.Resume(ctx)
+	c.s.check(err)
+}
+
+// RunFor lets the time pass at once: every timer runs as often as it is due. An exception in
+// one of them is the error, after all have run.
+func (c *Clock) RunFor(d time.Duration) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.RunFor(ctx, d)
+	c.s.check(err)
+}
+
+// SetFixedTime makes Date stand still at t, while timers run as before.
+func (c *Clock) SetFixedTime(t time.Time) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetFixedTime(ctx, t)
+	c.s.check(err)
+}
+
+// SetSystemTime sets Date to t, as a person does who corrects a watch. No timer runs for it.
+func (c *Clock) SetSystemTime(t time.Time) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetSystemTime(ctx, t)
+	c.s.check(err)
+}
+
+// Started returns the time at which the clock began, and false while the pages have the real
+// time.
+func (c *Clock) Started() (time.Time, bool) {
+	v0, v1 := c.raw.Started()
+	return v0, v1
 }
 
 // Accept confirms the dialog; text answers a prompt. Without text, a prompt gets its
@@ -643,12 +1365,23 @@ func (e *Expectation) ToBeHidden() {
 	e.s.check(err)
 }
 
-// ToBeInViewport passes when a part of the element is on the screen.
-func (e *Expectation) ToBeInViewport() {
+// ToBeInViewport passes when a part of the element is on the screen, also below another
+// element. InViewportRatio asks for more than a corner.
+func (e *Expectation) ToBeInViewport(opts ...saltimbanque.ViewportOption) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToBeInViewport(ctx)
+	err := e.raw.ToBeInViewport(ctx, opts...)
+	e.s.check(err)
+}
+
+// ToBeIndeterminate passes when a checkbox is neither on nor off, as one above a list of
+// which some are on.
+func (e *Expectation) ToBeIndeterminate() {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToBeIndeterminate(ctx)
 	e.s.check(err)
 }
 
@@ -661,32 +1394,66 @@ func (e *Expectation) ToBeVisible() {
 	e.s.check(err)
 }
 
-// ToContainText looks for a part of the text. With a []string, elements that
-// contain these texts must be there in this order, with others between them.
-func (e *Expectation) ToContainText(want any) {
+// ToContainClass looks for classes in any order, with others between them. want is a string
+// with one class or more, or a []string to compare a list of elements in order.
+//
+//	p.Expect(p.GetByRole("tab").First()).ToContainClass("active large")
+func (e *Expectation) ToContainClass(want any) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToContainText(ctx, want)
+	err := e.raw.ToContainClass(ctx, want)
 	e.s.check(err)
 }
 
-// ToHaveAccessibleName compares the name that assistive technology reads.
-func (e *Expectation) ToHaveAccessibleName(want any) {
+// ToContainText looks for a part of the text. With a list, elements that contain these
+// texts must be there in this order, with others between them. It takes the options of
+// ToHaveText.
+func (e *Expectation) ToContainText(want any, opts ...saltimbanque.TextOption) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToHaveAccessibleName(ctx, want)
+	err := e.raw.ToContainText(ctx, want, opts...)
+	e.s.check(err)
+}
+
+// ToHaveAccessibleDescription compares what assistive technology reads after the name, for
+// example the text of aria-describedby. It takes the option IgnoreCase.
+func (e *Expectation) ToHaveAccessibleDescription(want any, opts ...saltimbanque.MatchOption) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveAccessibleDescription(ctx, want, opts...)
+	e.s.check(err)
+}
+
+// ToHaveAccessibleErrorMessage compares the text of aria-errormessage. A field has one only
+// while aria-invalid says that its value is wrong. It takes the option IgnoreCase.
+func (e *Expectation) ToHaveAccessibleErrorMessage(want any, opts ...saltimbanque.MatchOption) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveAccessibleErrorMessage(ctx, want, opts...)
+	e.s.check(err)
+}
+
+// ToHaveAccessibleName compares the name that assistive technology reads. It takes the
+// option IgnoreCase.
+func (e *Expectation) ToHaveAccessibleName(want any, opts ...saltimbanque.MatchOption) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveAccessibleName(ctx, want, opts...)
 	e.s.check(err)
 }
 
 // ToHaveAttribute compares an attribute with a string or a Regex. Use ToHaveAttributeSet
-// when the value does not matter.
-func (e *Expectation) ToHaveAttribute(name string, want any) {
+// when the value does not matter. It takes the option IgnoreCase.
+func (e *Expectation) ToHaveAttribute(name string, want any, opts ...saltimbanque.MatchOption) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToHaveAttribute(ctx, name, want)
+	err := e.raw.ToHaveAttribute(ctx, name, want, opts...)
 	e.s.check(err)
 }
 
@@ -699,16 +1466,18 @@ func (e *Expectation) ToHaveAttributeSet(name string) {
 	e.s.check(err)
 }
 
-// ToHaveCSS compares a computed style, for example "color" with "rgb(1, 2, 3)".
-func (e *Expectation) ToHaveCSS(property string, want any) {
+// ToHaveCSS compares a computed style, for example "color" with "rgb(1, 2, 3)". The option
+// Pseudo compares that of ::before or ::after, which must be there.
+func (e *Expectation) ToHaveCSS(property string, want any, opts ...saltimbanque.CSSOption) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToHaveCSS(ctx, property, want)
+	err := e.raw.ToHaveCSS(ctx, property, want, opts...)
 	e.s.check(err)
 }
 
-// ToHaveClass compares the class attribute. A []string compares a list of elements.
+// ToHaveClass compares the whole class attribute. A list compares several elements in order,
+// as in ToHaveText. ToContainClass asks only for some of the classes.
 func (e *Expectation) ToHaveClass(want any) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
@@ -726,13 +1495,49 @@ func (e *Expectation) ToHaveCount(n int) {
 	e.s.check(err)
 }
 
-// ToHaveText compares the whole text, white space normalised. want is a string,
-// a Regex, or a []string to compare a list of elements in order.
-func (e *Expectation) ToHaveText(want any) {
+// ToHaveID compares the id attribute with a string or a Regex.
+func (e *Expectation) ToHaveID(want any) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToHaveText(ctx, want)
+	err := e.raw.ToHaveID(ctx, want)
+	e.s.check(err)
+}
+
+// ToHaveJSProperty compares a property of the element in the world of the page with a Go
+// value, as encoding/json writes it. A dot goes into an object, as in "dataset.state". A
+// time.Time is equal to a Date, and nil to null, but not to a property that is missing.
+//
+//	p.Expect(p.Locator("video")).ToHaveJSProperty("paused", false)
+func (e *Expectation) ToHaveJSProperty(name string, want any) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveJSProperty(ctx, name, want)
+	e.s.check(err)
+}
+
+// ToHaveRole compares the ARIA role: that of the attribute, or the one that HTML gives the
+// element. A <button> has the role button.
+func (e *Expectation) ToHaveRole(role string) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveRole(ctx, role)
+	e.s.check(err)
+}
+
+// ToHaveText compares the whole text, white space normalised. want is a string or a Regex,
+// or a list to compare several elements in order: a []string, or an []any of strings and
+// Regex. It takes the options IgnoreCase and InnerTextOnly.
+//
+//	items := p.GetByRole("listitem")
+//	p.Expect(items).ToHaveText([]any{saltimbanque.RE(`^Orders \(\d+\)$`), "Help"})
+func (e *Expectation) ToHaveText(want any, opts ...saltimbanque.TextOption) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveText(ctx, want, opts...)
 	e.s.check(err)
 }
 
@@ -746,10 +1551,99 @@ func (e *Expectation) ToHaveValue(want any) {
 	e.s.check(err)
 }
 
+// ToHaveValues compares the values of all chosen options of a <select multiple> with a list
+// as in ToHaveText. An empty list passes when nothing is chosen.
+//
+//	p.Expect(p.GetByLabel("Colours")).ToHaveValues([]string{"red", "blue"})
+func (e *Expectation) ToHaveValues(want any) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToHaveValues(ctx, want)
+	e.s.check(err)
+}
+
+// ToMatchAriaSnapshot compares the accessible content of the element with a template, in the
+// form that AriaSnapshot writes. What the template leaves out is not compared: names,
+// attributes and elements before, between and after. The order counts.
+//
+//	p.Expect(p.GetByRole("main")).ToMatchAriaSnapshot(`
+//		- heading "Your cart" [level=1]
+//		- list:
+//			- /children: equal
+//			- listitem: /Tea .* \d+/
+//		- button "Pay" [disabled=false]
+//	`)
+//
+// A name or a text between slashes is a pattern. "/children: equal" asks for these children
+// and no others, and deep-equal for the same at every depth. An element that is hidden from
+// assistive technology is not there. The error shows the lines that differ, without the
+// values of fields.
+func (e *Expectation) ToMatchAriaSnapshot(template string) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToMatchAriaSnapshot(ctx, template)
+	e.s.check(err)
+}
+
+// Locator returns the input. It finds nothing when the page has not put the input into the
+// document. SetFiles works then too.
+func (c *FileChooser) Locator() *Locator {
+	v0 := c.raw.Locator()
+	return &Locator{c.s, v0}
+}
+
+// Multiple reports whether the input takes more than one file.
+func (c *FileChooser) Multiple() bool {
+	v0 := c.raw.Multiple()
+	return v0
+}
+
+// Page returns the page that asks.
+func (c *FileChooser) Page() *Page {
+	v0 := c.raw.Page()
+	return c.s.wrapPage(v0)
+}
+
+// SetFiles gives files to the input, as Locator.SetInputFiles does. Without files it
+// empties the input.
+func (c *FileChooser) SetFiles(files ...saltimbanque.File) {
+	c.s.Helper()
+	ctx, cancel := c.s.call()
+	defer cancel()
+	err := c.raw.SetFiles(ctx, files...)
+	c.s.check(err)
+}
+
+// AddScriptTag is that of Page for the document of the frame.
+func (f *Frame) AddScriptTag(tag saltimbanque.Tag) {
+	f.s.Helper()
+	ctx, cancel := f.s.call()
+	defer cancel()
+	err := f.raw.AddScriptTag(ctx, tag)
+	f.s.check(err)
+}
+
+// AddStyleTag is that of Page for the document of the frame.
+func (f *Frame) AddStyleTag(tag saltimbanque.Tag) {
+	f.s.Helper()
+	ctx, cancel := f.s.call()
+	defer cancel()
+	err := f.raw.AddStyleTag(ctx, tag)
+	f.s.check(err)
+}
+
 // ChildFrames returns the frames directly inside this one.
 func (f *Frame) ChildFrames() []*Frame {
 	v0 := f.raw.ChildFrames()
 	return wrapAll(v0, func(raw *saltimbanque.Frame) *Frame { return f.s.wrapFrame(raw) })
+}
+
+// Chromium gives access to what only Chromium has.
+func (f *Frame) Chromium() *ChromiumFrame {
+	v0 := f.raw.Chromium()
+	return &ChromiumFrame{f.s, v0}
 }
 
 // Content returns the HTML of the document.
@@ -776,6 +1670,16 @@ func (f *Frame) Evaluate(js string, out any, args ...any) {
 	defer cancel()
 	err := f.raw.Evaluate(ctx, js, out, args...)
 	f.s.check(err)
+}
+
+// EvaluateHandle is Evaluate for a result that stays in the page.
+func (f *Frame) EvaluateHandle(js string, args ...any) *JSHandle {
+	f.s.Helper()
+	ctx, cancel := f.s.call()
+	defer cancel()
+	v0, err := f.raw.EvaluateHandle(ctx, js, args...)
+	f.s.check(err)
+	return &JSHandle{f.s, v0}
 }
 
 // FrameLocator enters an iframe.
@@ -893,6 +1797,15 @@ func (f *Frame) URL() string {
 	return v0
 }
 
+// WaitForFunction is that of Page for the documents of the frame.
+func (f *Frame) WaitForFunction(js string, out any, args ...any) {
+	f.s.Helper()
+	ctx, cancel := f.s.call()
+	defer cancel()
+	err := f.raw.WaitForFunction(ctx, js, out, args...)
+	f.s.check(err)
+}
+
 // WaitForLoadState waits until the current document reached a state.
 func (f *Frame) WaitForLoadState(w saltimbanque.WaitUntil) {
 	f.s.Helper()
@@ -913,7 +1826,7 @@ func (f *Frame) WaitForURL(pattern any, opts ...saltimbanque.GotoOption) {
 	f.s.check(err)
 }
 
-// First calls saltimbanque.FrameLocator.First.
+// First enters the first of the iframes that match.
 func (f *FrameLocator) First() *FrameLocator {
 	v0 := f.raw.First()
 	return &FrameLocator{f.s, v0}
@@ -967,7 +1880,7 @@ func (f *FrameLocator) GetByTitle(text any, opts ...saltimbanque.LocatorOption) 
 	return &Locator{f.s, v0}
 }
 
-// Last calls saltimbanque.FrameLocator.Last.
+// Last enters the last of the iframes that match.
 func (f *FrameLocator) Last() *FrameLocator {
 	v0 := f.raw.Last()
 	return &FrameLocator{f.s, v0}
@@ -979,7 +1892,7 @@ func (f *FrameLocator) Locator(selector string, opts ...saltimbanque.LocatorOpti
 	return &Locator{f.s, v0}
 }
 
-// Nth calls saltimbanque.FrameLocator.Nth.
+// Nth enters iframe i of those that match, counted from 0.
 func (f *FrameLocator) Nth(i int) *FrameLocator {
 	v0 := f.raw.Nth(i)
 	return &FrameLocator{f.s, v0}
@@ -991,21 +1904,109 @@ func (f *FrameLocator) Owner() *Locator {
 	return &Locator{f.s, v0}
 }
 
-// Press presses a key or a chord, such as "Enter" or "Control+A".
-func (k *Keyboard) Press(key string) {
+// Evaluate runs a JavaScript function with the value as first argument, or an expression,
+// and decodes its JSON result into out, which may be nil.
+func (h *JSHandle) Evaluate(js string, out any, args ...any) {
+	h.s.Helper()
+	ctx, cancel := h.s.call()
+	defer cancel()
+	err := h.raw.Evaluate(ctx, js, out, args...)
+	h.s.check(err)
+}
+
+// EvaluateHandle is Evaluate for a result that stays in the page.
+func (h *JSHandle) EvaluateHandle(js string, args ...any) *JSHandle {
+	h.s.Helper()
+	ctx, cancel := h.s.call()
+	defer cancel()
+	v0, err := h.raw.EvaluateHandle(ctx, js, args...)
+	h.s.check(err)
+	return &JSHandle{h.s, v0}
+}
+
+// JSON decodes the value into out as JSON.stringify writes it: a date is a text, and what
+// JSON does not have, such as a function, is left out. undefined leaves out as it is.
+func (h *JSHandle) JSON(out any) {
+	h.s.Helper()
+	ctx, cancel := h.s.call()
+	defer cancel()
+	err := h.raw.JSON(ctx, out)
+	h.s.check(err)
+}
+
+// Properties returns the properties that the value has itself, by name, without those that a
+// getter computes. A list has its places: "0", "1" and so on. Release each one.
+func (h *JSHandle) Properties() map[string]*JSHandle {
+	h.s.Helper()
+	ctx, cancel := h.s.call()
+	defer cancel()
+	v0, err := h.raw.Properties(ctx)
+	h.s.check(err)
+	return wrapMap(v0, func(raw *saltimbanque.JSHandle) *JSHandle { return &JSHandle{h.s, raw} })
+}
+
+// Property returns one property of the value, also one that it inherits. It holds undefined
+// when there is none.
+func (h *JSHandle) Property(name string) *JSHandle {
+	h.s.Helper()
+	ctx, cancel := h.s.call()
+	defer cancel()
+	v0, err := h.raw.Property(ctx, name)
+	h.s.check(err)
+	return &JSHandle{h.s, v0}
+}
+
+// Release lets the page forget the value. The handle cannot be used any more.
+func (h *JSHandle) Release() {
+	h.raw.Release()
+}
+
+// Down presses a key and holds it until Up. Down again on a key that is held is a repeat,
+// as from a finger that stays on it. Modifiers change the clicks and keys that follow.
+//
+//	p.Keyboard().Down("Shift")
+func (k *Keyboard) Down(key string) {
 	k.s.Helper()
 	ctx, cancel := k.s.call()
 	defer cancel()
-	err := k.raw.Press(ctx, key)
+	err := k.raw.Down(ctx, key)
 	k.s.check(err)
 }
 
-// Type sends each character as key events.
-func (k *Keyboard) Type(text string) {
+// InsertText puts text into the focused field in one input event, as a paste does, without
+// key events.
+func (k *Keyboard) InsertText(text string) {
 	k.s.Helper()
 	ctx, cancel := k.s.call()
 	defer cancel()
-	err := k.raw.Type(ctx, text)
+	err := k.raw.InsertText(ctx, text)
+	k.s.check(err)
+}
+
+// Press presses a key or a chord, such as "Enter" or "Control+A". It takes the option Delay.
+func (k *Keyboard) Press(key string, opts ...saltimbanque.ActionOption) {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	err := k.raw.Press(ctx, key, opts...)
+	k.s.check(err)
+}
+
+// Type sends each character as key events. It takes the option Delay.
+func (k *Keyboard) Type(text string, opts ...saltimbanque.ActionOption) {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	err := k.raw.Type(ctx, text, opts...)
+	k.s.check(err)
+}
+
+// Up releases a key.
+func (k *Keyboard) Up(key string) {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	err := k.raw.Up(ctx, key)
 	k.s.check(err)
 }
 
@@ -1029,18 +2030,40 @@ func (l *Locator) AllInnerTexts() []string {
 	return v0
 }
 
+// AllTextContents returns the text of every element that matches now, hidden or not.
+func (l *Locator) AllTextContents() []string {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	v0, err := l.raw.AllTextContents(ctx)
+	l.s.check(err)
+	return v0
+}
+
 // And matches elements that both locators find.
 func (l *Locator) And(other *Locator) *Locator {
 	v0 := l.raw.And(other.raw)
 	return &Locator{l.s, v0}
 }
 
-// AriaSnapshot returns the accessibility tree as YAML.
-func (l *Locator) AriaSnapshot() string {
+// AriaSnapshot returns the accessible content of the element as YAML. ToMatchAriaSnapshot
+// compares with a text in this form.
+func (l *Locator) AriaSnapshot(opts ...saltimbanque.AriaOption) string {
 	l.s.Helper()
 	ctx, cancel := l.s.call()
 	defer cancel()
-	v0, err := l.raw.AriaSnapshot(ctx)
+	v0, err := l.raw.AriaSnapshot(ctx, opts...)
+	l.s.check(err)
+	return v0
+}
+
+// AriaTree returns the same as AriaSnapshot, as a JSON list of objects with the key role, and
+// name, text, children, url, level and so on where the element has them.
+func (l *Locator) AriaTree(opts ...saltimbanque.AriaOption) json.RawMessage {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	v0, err := l.raw.AriaTree(ctx, opts...)
 	l.s.check(err)
 	return v0
 }
@@ -1124,7 +2147,23 @@ func (l *Locator) DblClick(opts ...saltimbanque.ActionOption) {
 	l.s.check(err)
 }
 
-// DispatchEvent sends an untrusted event. The element may be hidden or covered.
+// Describe gives the locator a name, which comes first in errors, reports and traces. What
+// is made of the locator, such as First, has no name.
+//
+//	p.Locator(".x-17 button").Describe("delete the order").Click()
+func (l *Locator) Describe(text string) *Locator {
+	v0 := l.raw.Describe(text)
+	return &Locator{l.s, v0}
+}
+
+// Description returns the text of Describe, empty without one.
+func (l *Locator) Description() string {
+	v0 := l.raw.Description()
+	return v0
+}
+
+// DispatchEvent sends an untrusted event. The element may be hidden or covered. init has the
+// fields of the event, and a JSHandle can be one of them, such as a DataTransfer.
 func (l *Locator) DispatchEvent(typ string, init map[string]any) {
 	l.s.Helper()
 	ctx, cancel := l.s.call()
@@ -1133,14 +2172,43 @@ func (l *Locator) DispatchEvent(typ string, init map[string]any) {
 	l.s.check(err)
 }
 
+// DragBy drags the element by a number of pixels to the right and down, or to the left and
+// up with negative numbers, as on a slider, a map or a canvas. It takes hold in the middle,
+// or at the point of From. It cannot tell what the page makes of it, so check that with
+// Expect.
+//
+//	p.GetByRole("slider").DragBy(120, 0)
+func (l *Locator) DragBy(dx float64, dy float64, opts ...saltimbanque.ActionOption) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.DragBy(ctx, dx, dy, opts...)
+	l.s.check(err)
+}
+
 // DragTo drags the element onto another one, with native drag and drop or with
 // plain mouse events, as the page wants it. It takes hold in the middle, or at the point
-// of From, and drops in the middle of the target, or at the point of At.
+// of From, and drops in the middle of the target, or at the point of At. Steps(n) sends n
+// moves on the way.
 func (l *Locator) DragTo(target *Locator, opts ...saltimbanque.ActionOption) {
 	l.s.Helper()
 	ctx, cancel := l.s.call()
 	defer cancel()
 	err := l.raw.DragTo(ctx, target.raw, opts...)
+	l.s.check(err)
+}
+
+// Drop drops files or texts from outside the page onto the element, as from the desktop.
+// It drops in the middle, or at the point of At. It fails with ErrNotApplied when the
+// element does not accept them. It takes the options At and Trial.
+//
+//	report := saltimbanque.File{Name: "a.csv", Body: strings.NewReader("1,2")}
+//	p.Locator("#drop").Drop(saltimbanque.DropData{Files: []saltimbanque.File{report}})
+func (l *Locator) Drop(data saltimbanque.DropData, opts ...saltimbanque.ActionOption) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.Drop(ctx, data, opts...)
 	l.s.check(err)
 }
 
@@ -1152,6 +2220,30 @@ func (l *Locator) Evaluate(js string, out any, args ...any) {
 	defer cancel()
 	err := l.raw.Evaluate(ctx, js, out, args...)
 	l.s.check(err)
+}
+
+// EvaluateAll calls a JavaScript function with the array of all elements that match now,
+// in the page's own world, and decodes its JSON result into out, which may be nil. It does
+// not wait for an element: the array can be empty.
+//
+//	var total float64
+//	p.Locator(".price").EvaluateAll("all => all.reduce((sum, e) => sum + Number(e.textContent), 0)", &total)
+func (l *Locator) EvaluateAll(js string, out any, args ...any) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.EvaluateAll(ctx, js, out, args...)
+	l.s.check(err)
+}
+
+// EvaluateHandle is Evaluate for a result that stays in the page.
+func (l *Locator) EvaluateHandle(js string, args ...any) *JSHandle {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	v0, err := l.raw.EvaluateHandle(ctx, js, args...)
+	l.s.check(err)
+	return &JSHandle{l.s, v0}
 }
 
 // Fill replaces the value of an input, textarea or editable element. It fails with
@@ -1172,7 +2264,7 @@ func (l *Locator) Filter(opts ...saltimbanque.LocatorOption) *Locator {
 	return &Locator{l.s, v0}
 }
 
-// First calls saltimbanque.Locator.First.
+// First finds only the first of the elements.
 func (l *Locator) First() *Locator {
 	v0 := l.raw.First()
 	return &Locator{l.s, v0}
@@ -1244,6 +2336,21 @@ func (l *Locator) GetByText(text any, opts ...saltimbanque.LocatorOption) *Locat
 func (l *Locator) GetByTitle(text any, opts ...saltimbanque.LocatorOption) *Locator {
 	v0 := l.raw.GetByTitle(text, opts...)
 	return &Locator{l.s, v0}
+}
+
+// Highlight draws a box with the text of the locator around each element that it finds, until
+// Stop, to see what that is. The boxes follow the elements, also into a new document. css
+// changes how they look. An action goes through them, but a picture shows them.
+//
+//	mark := p.GetByRole("button").Highlight("outline: 3px solid red")
+//	defer mark.Stop()
+func (l *Locator) Highlight(css ...string) *saltimbanque.Listener {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	v0, err := l.raw.Highlight(ctx, css...)
+	l.s.check(err)
+	return v0
 }
 
 // Hover moves the mouse onto the element.
@@ -1346,7 +2453,7 @@ func (l *Locator) IsVisible() bool {
 	return v0
 }
 
-// Last calls saltimbanque.Locator.Last.
+// Last finds only the last of the elements.
 func (l *Locator) Last() *Locator {
 	v0 := l.raw.Last()
 	return &Locator{l.s, v0}
@@ -1358,7 +2465,22 @@ func (l *Locator) Locator(selector string, opts ...saltimbanque.LocatorOption) *
 	return &Locator{l.s, v0}
 }
 
-// Nth calls saltimbanque.Locator.Nth.
+// Normalize asks the page for the locator that people should use for this element: a role
+// and a name before a test id, a test id before CSS. The element must be there, and
+// be the only one.
+//
+//	better := p.Locator("form > div:nth-child(3) button").Normalize()
+//	fmt.Println(better) // getByRole("button", Name("Pay"))
+func (l *Locator) Normalize() *Locator {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	v0, err := l.raw.Normalize(ctx)
+	l.s.check(err)
+	return &Locator{l.s, v0}
+}
+
+// Nth finds only element i, counted from 0. -1 is the last one.
 func (l *Locator) Nth(i int) *Locator {
 	v0 := l.raw.Nth(i)
 	return &Locator{l.s, v0}
@@ -1429,6 +2551,25 @@ func (l *Locator) SelectOption(args ...saltimbanque.SelectArg) []string {
 	return v0
 }
 
+// SelectText selects the text of the element, or the content of a field, and gives it the
+// focus if it can have it. It takes the option Force.
+func (l *Locator) SelectText(opts ...saltimbanque.ActionOption) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.SelectText(ctx, opts...)
+	l.s.check(err)
+}
+
+// SetChecked is Check or Uncheck.
+func (l *Locator) SetChecked(checked bool, opts ...saltimbanque.ActionOption) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.SetChecked(ctx, checked, opts...)
+	l.s.check(err)
+}
+
 // SetInputFiles gives files to an <input type="file">, which may be hidden. Without
 // files it empties the input.
 func (l *Locator) SetInputFiles(files ...saltimbanque.File) {
@@ -1439,10 +2580,27 @@ func (l *Locator) SetInputFiles(files ...saltimbanque.File) {
 	l.s.check(err)
 }
 
-// String writes the locator as Go code, for errors: getByRole("button", Name("Save")).
+// String writes the locator as Go code, for errors: getByRole("button", Name("Save")). The
+// text of Describe comes before it.
 func (l *Locator) String() string {
 	v0 := l.raw.String()
 	return v0
+}
+
+// Tap touches the element with one finger, for pages that listen to touch events. The page
+// gets the touch first and then the mouse events and the click that a phone makes of it,
+// unless it cancels the touch. Click works on such pages too.
+//
+// The context needs a touch screen: use Device with a phone, or Touch. Tap waits and proves
+// as Click does. It takes the options Modifiers, At, Force, Trial, NoWait and NoScroll.
+//
+//	p.GetByRole("button", saltimbanque.Name("Menu")).Tap()
+func (l *Locator) Tap(opts ...saltimbanque.ActionOption) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.Tap(ctx, opts...)
+	l.s.check(err)
 }
 
 // TextContent returns the text of the element and of everything in it, hidden or not.
@@ -1474,39 +2632,62 @@ func (l *Locator) WaitFor(state saltimbanque.State) {
 	l.s.check(err)
 }
 
-// Click moves to a point and clicks there.
-func (m *Mouse) Click(x float64, y float64) {
+// WaitForFunction calls js with the element, and with args, until it returns a truthy value,
+// and decodes that into out, which may be nil. It looks up the element again all the time, so
+// the page may put another one in its place.
+//
+//	p.GetByRole("slider").WaitForFunction("(slider, min) => slider.valueAsNumber > min", nil, 50)
+func (l *Locator) WaitForFunction(js string, out any, args ...any) {
+	l.s.Helper()
+	ctx, cancel := l.s.call()
+	defer cancel()
+	err := l.raw.WaitForFunction(ctx, js, out, args...)
+	l.s.check(err)
+}
+
+// Click moves to a point and clicks there. It takes Button, ClickCount and Delay.
+func (m *Mouse) Click(x float64, y float64, opts ...saltimbanque.ActionOption) {
 	m.s.Helper()
 	ctx, cancel := m.s.call()
 	defer cancel()
-	err := m.raw.Click(ctx, x, y)
+	err := m.raw.Click(ctx, x, y, opts...)
 	m.s.check(err)
 }
 
-// Down presses the left button.
-func (m *Mouse) Down() {
+// DblClick clicks twice at a point, which makes the page see a double click. It takes
+// Button and Delay.
+func (m *Mouse) DblClick(x float64, y float64, opts ...saltimbanque.ActionOption) {
 	m.s.Helper()
 	ctx, cancel := m.s.call()
 	defer cancel()
-	err := m.raw.Down(ctx)
+	err := m.raw.DblClick(ctx, x, y, opts...)
 	m.s.check(err)
 }
 
-// Move moves the pointer. With the button down it drags.
-func (m *Mouse) Move(x float64, y float64) {
+// Down presses a button, the left one without the option Button. It also takes ClickCount.
+func (m *Mouse) Down(opts ...saltimbanque.ActionOption) {
 	m.s.Helper()
 	ctx, cancel := m.s.call()
 	defer cancel()
-	err := m.raw.Move(ctx, x, y)
+	err := m.raw.Down(ctx, opts...)
 	m.s.check(err)
 }
 
-// Up releases the left button.
-func (m *Mouse) Up() {
+// Move moves the pointer. With the button down it drags. Steps(n) sends n moves on the way.
+func (m *Mouse) Move(x float64, y float64, opts ...saltimbanque.ActionOption) {
 	m.s.Helper()
 	ctx, cancel := m.s.call()
 	defer cancel()
-	err := m.raw.Up(ctx)
+	err := m.raw.Move(ctx, x, y, opts...)
+	m.s.check(err)
+}
+
+// Up releases a button. It takes the same options as Down.
+func (m *Mouse) Up(opts ...saltimbanque.ActionOption) {
+	m.s.Helper()
+	ctx, cancel := m.s.call()
+	defer cancel()
+	err := m.raw.Up(ctx, opts...)
 	m.s.check(err)
 }
 
@@ -1519,6 +2700,12 @@ func (m *Mouse) Wheel(dx float64, dy float64) {
 	m.s.check(err)
 }
 
+// API returns the HTTP client of the context of the page, see BrowserContext.API.
+func (p *Page) API() *APIContext {
+	v0 := p.raw.API()
+	return &APIContext{p.s, v0}
+}
+
 // AddInitScript runs js in every new document of the page, iframes included, before the
 // scripts of the document. js is a script, or a function that gets args, which are JSON
 // values. The documents that are there now do not run it.
@@ -1527,7 +2714,7 @@ func (m *Mouse) Wheel(dx float64, dy float64) {
 // alike. Each has a scope of its own: what the page shall see goes to window. An exception
 // comes to OnPageError. After Stop, new documents run it no more.
 //
-//	stop, err := page.AddInitScript(ctx, "n => { Math.random = () => n }", 0.5)
+//	stop := p.AddInitScript("n => { Math.random = () => n }", 0.5)
 func (p *Page) AddInitScript(js string, args ...any) *saltimbanque.Listener {
 	p.s.Helper()
 	ctx, cancel := p.s.call()
@@ -1537,15 +2724,110 @@ func (p *Page) AddInitScript(js string, args ...any) *saltimbanque.Listener {
 	return v0
 }
 
+// AddLocatorHandler calls handler when l is visible before an action or a check of an
+// element, so that it can close a cookie banner or another overlay that comes at any time.
+// Then the action goes on. The element must be gone after the call, unless StaysVisible is
+// set.
+//
+//	banner := p.GetByRole("dialog", saltimbanque.Name("Cookies"))
+//	p.AddLocatorHandler(banner, func(l *saltimbanquetest.Locator) {
+//		l.GetByRole("button", saltimbanque.Name("Reject all")).Click()
+//	})
+//
+// One function runs at a time, and what it does calls no other one. Its time counts for the
+// action that waits. An error does not end that action: when the action fails too, the Note
+// of its Error has both. Reads, actions with Force, the keyboard and the mouse do not look
+// for overlays.
+func (p *Page) AddLocatorHandler(l *Locator, handler func(l *Locator), opts ...saltimbanque.HandlerOption) *saltimbanque.Listener {
+	v0 := p.raw.AddLocatorHandler(l.raw, orNil(handler == nil, func(ctx context.Context, v0 *saltimbanque.Locator) (err error) {
+		s := p.s.within(ctx)
+		return s.elsewhere(func() { handler(&Locator{s, v0}) })
+	}), opts...)
+	return v0
+}
+
+// AddScriptTag adds a script to the page and waits until it has loaded. One with Content or
+// Path has run by then, unless it is a module.
+//
+//	p.AddScriptTag(saltimbanque.Tag{Path: "testdata/helpers.js"})
+//
+// The content security policy of a page can forbid it: use BypassCSP. For a script that runs
+// before those of the page, use AddInitScript.
+func (p *Page) AddScriptTag(tag saltimbanque.Tag) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.AddScriptTag(ctx, tag)
+	p.s.check(err)
+}
+
+// AddStyleTag adds a style sheet to the page and waits until it is in force.
+//
+//	p.AddStyleTag(saltimbanque.Tag{Content: ".chat { display: none }"})
+func (p *Page) AddStyleTag(tag saltimbanque.Tag) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.AddStyleTag(ctx, tag)
+	p.s.check(err)
+}
+
+// AriaSnapshot returns the accessible content of the page as YAML.
+//
+//	snapshot := p.AriaSnapshot()
+//	// - heading "Your cart" [level=1]
+//	// - button "Pay"
+func (p *Page) AriaSnapshot(opts ...saltimbanque.AriaOption) string {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.AriaSnapshot(ctx, opts...)
+	p.s.check(err)
+	return v0
+}
+
+// AriaTree returns the accessible content of the page as JSON.
+func (p *Page) AriaTree(opts ...saltimbanque.AriaOption) json.RawMessage {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.AriaTree(ctx, opts...)
+	p.s.check(err)
+	return v0
+}
+
+// BringToFront activates the tab in the window of a headed browser. Pages that are behind it
+// work all the same.
+func (p *Page) BringToFront() {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.BringToFront(ctx)
+	p.s.check(err)
+}
+
+// Chromium gives access to what only Chromium has.
+func (p *Page) Chromium() *ChromiumPage {
+	v0 := p.raw.Chromium()
+	return &ChromiumPage{p.s, v0}
+}
+
 // ClearHistory forgets what ConsoleMessages, PageErrors and Requests return.
 func (p *Page) ClearHistory() {
 	p.raw.ClearHistory()
 }
 
-// Close closes the page without running beforeunload handlers.
-func (p *Page) Close() {
+// Clock returns the clock of the context of the page: its other pages see it too.
+func (p *Page) Clock() *Clock {
+	v0 := p.raw.Clock()
+	return &Clock{p.s, v0}
+}
+
+// Close closes the page, without asking its beforeunload handlers. It waits until the page is gone
+// and its video is complete. A context that Browser.NewPage has made goes away with its page.
+func (p *Page) Close(opts ...saltimbanque.CloseOption) {
 	p.s.Helper()
-	err := p.raw.Close()
+	err := p.raw.Close(opts...)
 	p.s.check(err)
 }
 
@@ -1613,6 +2895,18 @@ func (p *Page) Download(action func()) *Download {
 	return &Download{p.s, v0}
 }
 
+// EmulateMedia changes these features and keeps the others. Pages that this one opens have
+// those of the context.
+//
+//	p.EmulateMedia(saltimbanque.ColorScheme("dark"), saltimbanque.MediaType("print"))
+func (p *Page) EmulateMedia(opts ...saltimbanque.MediaOption) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.EmulateMedia(ctx, opts...)
+	p.s.check(err)
+}
+
 // Evaluate runs a JavaScript expression or function in the page and decodes its
 // JSON result into out, which may be nil.
 func (p *Page) Evaluate(js string, out any, args ...any) {
@@ -1621,6 +2915,19 @@ func (p *Page) Evaluate(js string, out any, args ...any) {
 	defer cancel()
 	err := p.raw.Evaluate(ctx, js, out, args...)
 	p.s.check(err)
+}
+
+// EvaluateHandle is Evaluate for a result that stays in the page.
+//
+//	menu := p.EvaluateHandle("() => window.app.menu")
+//	menu.Evaluate("(menu, name) => menu.open(name)", nil, "File")
+func (p *Page) EvaluateHandle(js string, args ...any) *JSHandle {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.EvaluateHandle(ctx, js, args...)
+	p.s.check(err)
+	return &JSHandle{p.s, v0}
 }
 
 // Expose makes fn a function of window in all documents of the page, iframes and open ones
@@ -1632,12 +2939,10 @@ func (p *Page) Evaluate(js string, out any, args ...any) {
 // When the document that called is gone, nobody gets the answer. After Stop, window has the
 // function no more.
 //
-//	page.Expose(ctx, "greet", func(ctx context.Context, call *saltimbanque.Call) (any, error) {
+//	p.Expose("greet", func(call *saltimbanquetest.Call) any {
 //		var name string
-//		if err := call.Arg(0, &name); err != nil {
-//			return nil, err
-//		}
-//		return "Hello " + name, nil
+//		call.Arg(0, &name)
+//		return "Hello " + name
 //	})
 func (p *Page) Expose(name string, fn func(call *Call) any) *saltimbanque.Listener {
 	p.s.Helper()
@@ -1650,6 +2955,23 @@ func (p *Page) Expose(name string, fn func(call *Call) any) *saltimbanque.Listen
 	}))
 	p.s.check(err)
 	return v0
+}
+
+// FileChooser runs action and returns the file chooser that it opens. No window comes. For
+// an input that is in the page, shown or hidden, Locator.SetInputFiles is enough. Calls of
+// FileChooser on one page must not overlap: each takes one chooser.
+//
+//	chooser := p.FileChooser(func() {
+//		p.GetByRole("button", saltimbanque.Name("Add a photo")).Click()
+//	})
+//	chooser.SetFiles(saltimbanque.File{Path: "photo.jpg"})
+func (p *Page) FileChooser(action func()) *FileChooser {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.FileChooser(ctx, func(context.Context) error { action(); return nil })
+	p.s.check(err)
+	return &FileChooser{p.s, v0}
 }
 
 // Frame returns the first frame with this name, nil when there is none. An iframe has the
@@ -1697,6 +3019,14 @@ func (p *Page) GetByLabel(text any, opts ...saltimbanque.LocatorOption) *Locator
 // GetByPlaceholder finds an element inside this page.
 func (p *Page) GetByPlaceholder(text any, opts ...saltimbanque.LocatorOption) *Locator {
 	v0 := p.raw.GetByPlaceholder(text, opts...)
+	return &Locator{p.s, v0}
+}
+
+// GetByRef finds an element by its ref in the last snapshot of its frame that AriaForAI took.
+// A ref stays the same while the element does. When it is not in that snapshot, an action
+// fails at once with ErrNotFound.
+func (p *Page) GetByRef(ref string) *Locator {
+	v0 := p.raw.GetByRef(ref)
 	return &Locator{p.s, v0}
 }
 
@@ -1755,10 +3085,25 @@ func (p *Page) Goto(url string, opts ...saltimbanque.GotoOption) *Response {
 	return p.s.wrapResponse(v0)
 }
 
+// HideHighlights takes away all boxes of Highlight.
+func (p *Page) HideHighlights() {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.HideHighlights(ctx)
+	p.s.check(err)
+}
+
 // Keyboard sends keys to the focused element.
 func (p *Page) Keyboard() *Keyboard {
 	v0 := p.raw.Keyboard()
 	return &Keyboard{p.s, v0}
+}
+
+// LocalStorage gives access to window.localStorage. It works from the first Goto on.
+func (p *Page) LocalStorage() *WebStorage {
+	v0 := p.raw.LocalStorage()
+	return &WebStorage{p.s, v0}
 }
 
 // Locator finds an element inside this page.
@@ -1787,7 +3132,8 @@ func (p *Page) OnClose(fn func(*Page)) *saltimbanque.Listener {
 	return v0
 }
 
-// OnConsole calls fn for each message of the console, also those of workers. Texts are cut
+// OnConsole calls fn for each message of the console, also those of workers, and of a
+// service worker that answers for the address of the page. Texts are cut
 // at 64 KiB. When messages were dropped, one of type "warning" without an address tells how
 // many, see Listener.
 func (p *Page) OnConsole(fn func(saltimbanque.ConsoleMessage)) *saltimbanque.Listener {
@@ -1843,6 +3189,15 @@ func (p *Page) OnDialogClosed(fn func(*Dialog)) *saltimbanque.Listener {
 func (p *Page) OnDownload(fn func(*Download)) *saltimbanque.Listener {
 	v0 := p.raw.OnDownload(orNil(fn == nil, func(v0 *saltimbanque.Download) {
 		_ = p.s.elsewhere(func() { fn(&Download{p.s, v0}) })
+	}))
+	return v0
+}
+
+// OnFileChooser calls fn when the page asks for files. The browser shows no window while
+// somebody listens. A page that gets no files goes on as if a person took their time.
+func (p *Page) OnFileChooser(fn func(*FileChooser)) *saltimbanque.Listener {
+	v0 := p.raw.OnFileChooser(orNil(fn == nil, func(v0 *saltimbanque.FileChooser) {
+		_ = p.s.elsewhere(func() { fn(&FileChooser{p.s, v0}) })
 	}))
 	return v0
 }
@@ -1936,10 +3291,52 @@ func (p *Page) OnResponse(fn func(*Response)) *saltimbanque.Listener {
 	return v0
 }
 
+// OnWebSocket calls fn when the page, an iframe or a worker of the page opens a WebSocket.
+// The first messages wait until fn has returned, so a function that fn gives to OnReceived
+// misses none.
+//
+//	p.OnWebSocket(func(s *saltimbanque.WebSocket) {
+//		s.OnReceived(func(m saltimbanque.WebSocketMessage) { fmt.Println(s.URL(), m.Text()) })
+//	})
+func (p *Page) OnWebSocket(fn func(*saltimbanque.WebSocket)) *saltimbanque.Listener {
+	v0 := p.raw.OnWebSocket(orNil(fn == nil, func(v0 *saltimbanque.WebSocket) {
+		_ = p.s.elsewhere(func() { fn(v0) })
+	}))
+	return v0
+}
+
+// OnWorker calls fn for each web worker that the page or one of its iframes starts, before
+// its script runs. What the worker writes meanwhile waits for fn. For service workers see
+// ChromiumContext.
+func (p *Page) OnWorker(fn func(*Worker)) *saltimbanque.Listener {
+	v0 := p.raw.OnWorker(orNil(fn == nil, func(v0 *saltimbanque.Worker) {
+		_ = p.s.elsewhere(func() { fn(&Worker{p.s, v0}) })
+	}))
+	return v0
+}
+
 // Opener returns the page that opened this one, or nil when there is none or it is closed.
 func (p *Page) Opener() *Page {
 	v0 := p.raw.Opener()
 	return p.s.wrapPage(v0)
+}
+
+// PDF prints the page. Browsers print with the styles of the medium "print"; EmulateMedia with
+// MediaType("screen") prints what the screen shows.
+//
+//	invoice := p.PDF(saltimbanque.PDFOptions{Format: "A4", MarginTop: "15mm", PrintBackground: true})
+//	os.WriteFile("invoice.pdf", invoice, 0o600)
+//
+// A PDF keeps a text also under a cover. So when the page has a secret of AddSecrets as text,
+// visible or not, PDF fails with ErrInvalid and says where it is. A password field is fine: it
+// prints as dots.
+func (p *Page) PDF(o saltimbanque.PDFOptions) []byte {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.PDF(ctx, o)
+	p.s.check(err)
+	return v0
 }
 
 // PageErrors returns the last exceptions since the last navigation, up to 200, oldest
@@ -1949,6 +3346,21 @@ func (p *Page) PageErrors(opts ...saltimbanque.HistoryOption) []saltimbanque.Pag
 	v0, err := p.raw.PageErrors(opts...)
 	p.s.check(err)
 	return v0
+}
+
+// Pause keeps the page as it is until somebody presses Enter in the terminal, or ctx ends.
+// Meanwhile the browser goes on, so you can look at the page and use it, best in a browser
+// with a window. Without a terminal, as in CI, it fails with ErrInvalid at once.
+//
+//	p.Pause()
+//
+// It has no limit of its own. go test ends after 10 minutes unless it gets -timeout 0.
+func (p *Page) Pause() {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.Pause(ctx)
+	p.s.check(err)
 }
 
 // Popup runs action and returns the first page that p opens meanwhile. A page that
@@ -1973,6 +3385,16 @@ func (p *Page) Reload(opts ...saltimbanque.GotoOption) *Response {
 	return p.s.wrapResponse(v0)
 }
 
+// RequestGC asks the browser to collect the garbage of the page and its iframes, so that a
+// WeakRef tells whether the page still holds on to an object.
+func (p *Page) RequestGC() {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.RequestGC(ctx)
+	p.s.check(err)
+}
+
 // Requests returns the last requests, up to 100, oldest first. It needs the option History
 // of the context.
 func (p *Page) Requests() []*Request {
@@ -1980,6 +3402,63 @@ func (p *Page) Requests() []*Request {
 	v0, err := p.raw.Requests()
 	p.s.check(err)
 	return wrapAll(v0, func(raw *saltimbanque.Request) *Request { return p.s.wrapRequest(raw) })
+}
+
+// Route calls handler for each request of the page whose address matches: a string with * and
+// ** as in a glob, a Regex, or a func(url string) bool. The page waits for the answer that the
+// handler gives. The route that was added last is asked first, and the routes of the page come
+// before those of its context.
+//
+//	p.Route("**/api/cart", func(r *saltimbanquetest.Route) {
+//		r.Fulfill(saltimbanque.Reply{JSON: map[string]int{"items": 3}})
+//	})
+//
+// A redirect goes on without a handler, with the headers of the first request. Requests that a
+// service worker answers do not come here; those that it sends itself reach the routes of the
+// context. While there is a route, the browser does not use its cache.
+//
+// Stop takes the route away. A handler that runs then still decides about its request.
+func (p *Page) Route(pattern any, handler func(r *Route), opts ...saltimbanque.RouteOption) *saltimbanque.Listener {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.Route(ctx, pattern, orNil(handler == nil, func(ctx context.Context, v0 *saltimbanque.Route) (err error) {
+		s := p.s.within(ctx)
+		return s.elsewhere(func() { handler(&Route{s, v0}) })
+	}), opts...)
+	p.s.check(err)
+	return v0
+}
+
+// RouteWebSocket gives the WebSockets with a matching address to handler, which plays the
+// server, or stands between the page and the server. pattern is that of Route; a glob without
+// a scheme starts from BaseURL. Of several routes the one that was added last gets it.
+//
+// The connection opens when handler has returned, or when it has sent the first message. After
+// ConnectToServer it opens with the one to the server.
+//
+// Only connections that the page opens later have the route, and those of workers never do.
+// Each connection has a goroutine of its own, which calls handler and then its functions one
+// after the other.
+//
+//	p.RouteWebSocket("wss://chat.test/**", func(r *saltimbanque.WebSocketRoute) {
+//		r.HandleMessage(func(m saltimbanque.WebSocketMessage) { r.SendText("echo " + m.Text()) })
+//	})
+func (p *Page) RouteWebSocket(pattern any, handler func(*saltimbanque.WebSocketRoute)) *saltimbanque.Listener {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	v0, err := p.raw.RouteWebSocket(ctx, pattern, orNil(handler == nil, func(v0 *saltimbanque.WebSocketRoute) {
+		_ = p.s.elsewhere(func() { handler(v0) })
+	}))
+	p.s.check(err)
+	return v0
+}
+
+// Screencast returns the screencast of the page.
+func (p *Page) Screencast() *Screencast {
+	v0 := p.raw.Screencast()
+	return &Screencast{p.s, v0}
 }
 
 // Screenshot captures the page, at most 25 million pixels.
@@ -1992,6 +3471,12 @@ func (p *Page) Screenshot(opts ...saltimbanque.ScreenshotOption) []byte {
 	return v0
 }
 
+// SessionStorage gives access to window.sessionStorage, which each page has for itself.
+func (p *Page) SessionStorage() *WebStorage {
+	v0 := p.raw.SessionStorage()
+	return &WebStorage{p.s, v0}
+}
+
 // SetContent replaces the HTML of the main frame and waits for load. Of the options only
 // Until works here.
 func (p *Page) SetContent(html string, opts ...saltimbanque.GotoOption) {
@@ -1999,6 +3484,25 @@ func (p *Page) SetContent(html string, opts ...saltimbanque.GotoOption) {
 	ctx, cancel := p.s.call()
 	defer cancel()
 	err := p.raw.SetContent(ctx, html, opts...)
+	p.s.check(err)
+}
+
+// SetHeaders adds these headers to every request of the page, in place of those of an earlier
+// call. They win over the headers of the context with the same name.
+func (p *Page) SetHeaders(h http.Header) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.SetHeaders(ctx, h)
+	p.s.check(err)
+}
+
+// SetViewport changes the size of the page and of its screen.
+func (p *Page) SetViewport(width int, height int) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.SetViewport(ctx, width, height)
 	p.s.check(err)
 }
 
@@ -2012,10 +3516,57 @@ func (p *Page) Title() string {
 	return v0
 }
 
+// Touchscreen touches page coordinates.
+func (p *Page) Touchscreen() *Touchscreen {
+	v0 := p.raw.Touchscreen()
+	return &Touchscreen{p.s, v0}
+}
+
 // URL returns the current address of the main frame.
 func (p *Page) URL() string {
 	v0 := p.raw.URL()
 	return v0
+}
+
+// UnrouteAll takes all routes of the page away. It waits for the handlers that run, until ctx
+// ends.
+func (p *Page) UnrouteAll() {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.UnrouteAll(ctx)
+	p.s.check(err)
+}
+
+// Video returns the recording of the page, or nil without the option RecordVideo.
+func (p *Page) Video() *Video {
+	v0 := p.raw.Video()
+	return p.s.wrapVideo(v0)
+}
+
+// ViewportSize returns the size that the page got from Viewport, SetViewport or the page that
+// opened it, and 0, 0 with NoViewport.
+func (p *Page) ViewportSize() (int, int) {
+	v0, v1 := p.raw.ViewportSize()
+	return v0, v1
+}
+
+// WaitForFunction runs js again and again until it returns a truthy value, and decodes that
+// into out, which may be nil. js is an expression, or a function that gets args and may be
+// async. The page looks with each picture that it draws, and at least every 100
+// milliseconds. The wait goes on when the page navigates.
+//
+//	var orders int
+//	p.WaitForFunction("min => window.orders >= min && window.orders", &orders, 3)
+//
+// Where the page shows what you wait for, an expectation such as ToHaveText says more when it
+// fails.
+func (p *Page) WaitForFunction(js string, out any, args ...any) {
+	p.s.Helper()
+	ctx, cancel := p.s.call()
+	defer cancel()
+	err := p.raw.WaitForFunction(ctx, js, out, args...)
+	p.s.check(err)
 }
 
 // WaitForLoadState waits until the current document reached a state.
@@ -2043,8 +3594,8 @@ func (p *Page) WaitForRequest(match any, action func()) *Request {
 // there. Body, Text and JSON wait for the rest and work at any later time. The function
 // gets one response after the other, so it should look at the address before it reads a body.
 //
-//	paid, err := page.WaitForResponse(ctx, "**/api/pay", func(ctx context.Context) error {
-//		return page.GetByRole("button", saltimbanque.Name("Pay")).Click(ctx)
+//	paid := p.WaitForResponse("**/api/pay", func() {
+//		p.GetByRole("button", saltimbanque.Name("Pay")).Click()
 //	})
 func (p *Page) WaitForResponse(match any, action func()) *Response {
 	p.s.Helper()
@@ -2066,6 +3617,12 @@ func (p *Page) WaitForURL(pattern any, opts ...saltimbanque.GotoOption) {
 	p.s.check(err)
 }
 
+// Workers returns the web workers of the page that run now, oldest first.
+func (p *Page) Workers() []*Worker {
+	v0 := p.raw.Workers()
+	return wrapAll(v0, func(raw *saltimbanque.Worker) *Worker { return &Worker{p.s, raw} })
+}
+
 // Not inverts the expectation.
 func (e *PageExpectation) Not() *PageExpectation {
 	v0 := e.raw.Not()
@@ -2081,17 +3638,71 @@ func (e *PageExpectation) ToHaveTitle(want any) {
 	e.s.check(err)
 }
 
-// ToHaveURL compares the address with a glob string or a Regex.
-func (e *PageExpectation) ToHaveURL(want any) {
+// ToHaveURL compares the address with a glob string, a Regex or a func(string) bool. It
+// takes the option IgnoreCase.
+func (e *PageExpectation) ToHaveURL(want any, opts ...saltimbanque.MatchOption) {
 	e.s.Helper()
 	ctx, cancel := e.s.call()
 	defer cancel()
-	err := e.raw.ToHaveURL(ctx, want)
+	err := e.raw.ToHaveURL(ctx, want, opts...)
 	e.s.check(err)
 }
 
+// ToMatchAriaSnapshot compares the accessible content of the page with a template, as the
+// method of Expectation with this name.
+//
+//	p.ExpectPage().ToMatchAriaSnapshot(`- heading "Thank you"`)
+func (e *PageExpectation) ToMatchAriaSnapshot(template string) {
+	e.s.Helper()
+	ctx, cancel := e.s.call()
+	defer cancel()
+	err := e.raw.ToMatchAriaSnapshot(ctx, template)
+	e.s.check(err)
+}
+
+// Create adds a passkey and returns it. What p does not have is new, so the RPID is enough. A
+// passkey with the ID of another one takes its place.
+func (k *Passkeys) Create(p saltimbanque.Passkey) *saltimbanque.Passkey {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	v0, err := k.raw.Create(ctx, p)
+	k.s.check(err)
+	return v0
+}
+
+// Delete takes a passkey away. Pages cannot use it any more.
+func (k *Passkeys) Delete(id string) {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	err := k.raw.Delete(ctx, id)
+	k.s.check(err)
+}
+
+// Install lets navigator.credentials answer with the passkeys, in the pages that are open too.
+// Call it before Goto: a page can ask as soon as it loads.
+func (k *Passkeys) Install() {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	err := k.raw.Install(ctx)
+	k.s.check(err)
+}
+
+// List returns the passkeys, oldest first, those that pages have made too. With only, it returns
+// those that have the ID and the RPID of one of these.
+func (k *Passkeys) List(only ...saltimbanque.Passkey) []saltimbanque.Passkey {
+	k.s.Helper()
+	ctx, cancel := k.s.call()
+	defer cancel()
+	v0, err := k.raw.List(ctx, only...)
+	k.s.check(err)
+	return v0
+}
+
 // AllHeaders returns the headers that were sent, cookies included. It waits for the answer.
-// They are those of Headers when nothing was sent.
+// They are those of Headers when nothing was sent, and while a route decides.
 func (r *Request) AllHeaders() http.Header {
 	r.s.Helper()
 	ctx, cancel := r.s.call()
@@ -2191,6 +3802,13 @@ func (r *Request) ResponseNow() *Response {
 	return r.s.wrapResponse(v0)
 }
 
+// ServiceWorker returns the service worker that sends the request, or nil. Only the
+// functions and routes of the context get such a request.
+func (r *Request) ServiceWorker() *Worker {
+	v0 := r.raw.ServiceWorker()
+	return &Worker{r.s, v0}
+}
+
 // Sizes waits for the end of the answer. It fails when none came.
 func (r *Request) Sizes() saltimbanque.Sizes {
 	r.s.Helper()
@@ -2207,7 +3825,8 @@ func (r *Request) Timing() saltimbanque.Timing {
 	return v0
 }
 
-// URL returns the address without its fragment, the part after "#".
+// URL returns the address without its fragment, the part after "#". This and the method, the
+// headers and the body are those of the page until a route changes them.
 func (r *Request) URL() string {
 	v0 := r.raw.URL()
 	return v0
@@ -2344,31 +3963,431 @@ func (r *Response) URL() string {
 	return v0
 }
 
-// Start records the actions of the program and the requests of the pages, until Stop.
+// Not turns the next check around.
+func (e *ResponseExpectation) Not() *ResponseExpectation {
+	v0 := e.raw.Not()
+	return &ResponseExpectation{e.s, v0}
+}
+
+// ToBeOK checks that the status is one from 200 to 299. The error shows the status and the
+// start of the content.
+func (e *ResponseExpectation) ToBeOK() {
+	e.s.Helper()
+	err := e.raw.ToBeOK()
+	e.s.check(err)
+}
+
+// Abort makes the request fail. The reason is what the browser reports: aborted, accessdenied,
+// addressunreachable, blockedbyclient, blockedbyresponse, connectionaborted, connectionclosed,
+// connectionfailed, connectionrefused, connectionreset, internetdisconnected, namenotresolved,
+// timedout, or failed, which is the default.
+func (r *Route) Abort(reason ...string) {
+	r.s.Helper()
+	ctx, cancel := r.s.call()
+	defer cancel()
+	err := r.raw.Abort(ctx, reason...)
+	r.s.check(err)
+}
+
+// Continue sends the request to the server, with changes if there are any.
+func (r *Route) Continue(changes ...saltimbanque.Overrides) {
+	r.s.Helper()
+	ctx, cancel := r.s.call()
+	defer cancel()
+	err := r.raw.Continue(ctx, changes...)
+	r.s.check(err)
+}
+
+// Fallback passes the request, with changes if there are any, to the route that was added
+// before, once this handler has returned. Without another route it goes to the server.
+func (r *Route) Fallback(changes ...saltimbanque.Overrides) {
+	r.s.Helper()
+	ctx, cancel := r.s.call()
+	defer cancel()
+	err := r.raw.Fallback(ctx, changes...)
+	r.s.check(err)
+}
+
+// Fetch sends the request to the server and gives its answer to the handler, which can change
+// it. It goes out as the routes before have left it, with the cookies of the context, and does
+// not come to a route again. Overrides and the options of a request change what is sent.
 //
-//	if err := page.Context().Tracing().Start(ctx); err != nil {
-//		return err
-//	}
-//	_, err := page.Goto(ctx, "https://example.com")
-//	return errors.Join(err, page.Context().Tracing().Stop(ctx, "trace.zip"))
-func (t *Tracing) Start(opts ...saltimbanque.TraceOption) {
+//	p.Route("**/api/cart", func(r *saltimbanquetest.Route) {
+//		answer := r.Fetch()
+//		r.Fulfill(saltimbanque.Reply{From: answer.Unwrap(), Status: 503})
+//	})
+func (r *Route) Fetch(opts ...saltimbanque.RequestOption) *APIResponse {
+	r.s.Helper()
+	ctx, cancel := r.s.call()
+	defer cancel()
+	v0, err := r.raw.Fetch(ctx, opts...)
+	r.s.check(err)
+	return &APIResponse{r.s, v0}
+}
+
+// Fulfill answers the request, which reaches no server. A page of another site may read the
+// answer, unless Headers has an Access-Control-Allow-Origin that says otherwise.
+func (r *Route) Fulfill(reply saltimbanque.Reply) {
+	r.s.Helper()
+	ctx, cancel := r.s.call()
+	defer cancel()
+	err := r.raw.Fulfill(ctx, reply)
+	r.s.check(err)
+}
+
+// Request returns the request. Its address, method, headers and body are those that the routes
+// before have passed on.
+func (r *Route) Request() *Request {
+	v0 := r.raw.Request()
+	return r.s.wrapRequest(v0)
+}
+
+// HideOverlays hides what ShowOverlay and ShowChapter show, also what is still to come, until
+// ShowOverlays.
+func (s *Screencast) HideOverlays() {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.HideOverlays(ctx)
+	s.s.check(err)
+}
+
+// ShowActions shows each action on the page before it happens, until Stop: what it is, and a
+// cursor on its way to the element. Every action takes longer by the Duration of the style. It
+// works for people who look at the browser too, not only for a recording.
+//
+//	marks := p.Screencast().ShowActions(saltimbanque.ActionStyle{Highlight: "outline: 3px solid orange"})
+//	defer marks.Stop()
+//
+// The words are the name of the action and its locator, never what it types.
+func (s *Screencast) ShowActions(style saltimbanque.ActionStyle) *saltimbanque.Listener {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	v0, err := s.raw.ShowActions(ctx, style)
+	s.s.check(err)
+	return v0
+}
+
+// ShowChapter shows a title in the middle of the page, with the page behind it out of focus, and
+// returns when it is gone again. description can be empty. A d of 0 means 2 seconds.
+//
+//	p.Screencast().ShowChapter("Sign in", "with a code from the mail", 0)
+func (s *Screencast) ShowChapter(title string, description string, d time.Duration) {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.ShowChapter(ctx, title, description, d)
+	s.s.check(err)
+}
+
+// ShowOverlay puts HTML over the page, such as a hint for who sees the recording. It fills the
+// viewport, lets the mouse through and has its own styles. It is also there in the next
+// documents, until Stop, or for the time d when that is not 0. Scripts in it do not run.
+//
+//	p.Screencast().ShowOverlay(`<p style="position: absolute; bottom: 2em; width: 100%; text-align: center">Now we pay</p>`, 3*time.Second)
+func (s *Screencast) ShowOverlay(html string, d time.Duration) *saltimbanque.Listener {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	v0, err := s.raw.ShowOverlay(ctx, html, d)
+	s.s.check(err)
+	return v0
+}
+
+// ShowOverlays ends HideOverlays.
+func (s *Screencast) ShowOverlays() {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.ShowOverlays(ctx)
+	s.s.check(err)
+}
+
+// Start begins to record. It needs VideoFile or OnFrame, or both. A page has one Screencast at a
+// time, beside those of RecordVideo and of a trace.
+//
+// Nothing can cover a secret in a picture. So it ends when the context gets to know one, as with
+// RecordVideo, and Stop says so. VideoWithSecrets changes that.
+func (s *Screencast) Start(opts ...saltimbanque.ScreencastOption) {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Start(ctx, opts...)
+	s.s.check(err)
+}
+
+// Stop ends what Start has begun and writes the file of VideoFile. It works after the page was
+// closed too. Without Start it does nothing.
+//
+// OnFrame gets no new picture after Stop. A call that has begun can still run, because Stop can be
+// called from its function.
+func (s *Screencast) Stop() {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Stop(ctx)
+	s.s.check(err)
+}
+
+// Tap touches a point with one finger. The context needs a touch screen, see Locator.Tap.
+//
+// It does not look at what the page gets. When the document of an iframe has left under a finger,
+// the browser sends the taps that follow without pointer events. Locator.Tap sees that and ends it.
+//
+//	p.Touchscreen().Tap(40, 60)
+func (t *Touchscreen) Tap(x float64, y float64) {
 	t.s.Helper()
 	ctx, cancel := t.s.call()
 	defer cancel()
-	err := t.raw.Start(ctx, opts...)
+	err := t.raw.Tap(ctx, x, y)
+	t.s.check(err)
+}
+
+// Group puts the actions until end under one name in the viewer. A group can have others in
+// it. Without a recording it does nothing.
+//
+//	end := p.Context().Tracing().Group("sign in")
+//	defer end()
+func (t *Tracing) Group(name string) func() {
+	v0 := t.raw.Group(name)
+	return v0
+}
+
+// StartChunk begins another file in a recording that Start has begun. What was recorded since
+// the last StopChunk is dropped. A program that keeps one context for many tests gets a file
+// for each of them:
+//
+//	tracing.StartChunk(saltimbanque.TraceTitle("pay by card"))
+//	payByCard(p)
+//	tracing.StopChunk("card.zip")
+//
+// It takes no option but TraceTitle: Start has said what is recorded.
+func (t *Tracing) StartChunk(opts ...saltimbanque.TraceOption) {
+	t.s.Helper()
+	ctx, cancel := t.s.call()
+	defer cancel()
+	err := t.raw.StartChunk(ctx, opts...)
+	t.s.check(err)
+}
+
+// StartHAR records the requests of the context, those of its API client too, until StopHAR or
+// the end of the context or the browser. The file is a HAR 1.2, which Playwright and the
+// tools of browsers read. A path that ends in .zip gives one archive.
+//
+//	tracing := p.Context().Tracing()
+//	tracing.StartHAR("testdata/shop.har", saltimbanque.HARMatch("**/api/**"))
+//	p.Goto("https://shop.example")
+//	tracing.StopHAR()
+//
+// Several files can be recorded at once. They hold cookies and tokens, but not what
+// AddSecrets and the option Secret name. While the context knows a secret, a content that is
+// neither text nor a picture nor a font is left out, because nobody can look into it.
+func (t *Tracing) StartHAR(path string, opts ...saltimbanque.HARRecordOption) {
+	t.s.Helper()
+	ctx, cancel := t.s.call()
+	defer cancel()
+	err := t.raw.StartHAR(ctx, path, opts...)
 	t.s.check(err)
 }
 
 // Stop ends the recording and writes it as a zip file, which opens in Playwright's viewer:
 // https://trace.playwright.dev or "npx playwright show-trace". It makes the directories that
-// are missing. An empty path drops the recording.
-//
-// The file has the addresses and headers of all requests, cookies included, but not what
-// AddSecrets and the option Secret name.
+// are missing. An empty path drops the recording, if there is one. After StopChunk there is
+// nothing to write, so the path has to be empty.
 func (t *Tracing) Stop(path string) {
 	t.s.Helper()
 	ctx, cancel := t.s.call()
 	defer cancel()
 	err := t.raw.Stop(ctx, path)
 	t.s.check(err)
+}
+
+// StopChunk writes what was recorded since Start or StartChunk, as Stop does. The recording
+// goes on, but nothing is kept until StartChunk. The requests are those since Start, because
+// the documents need their style sheets and pictures. An empty path writes nothing.
+func (t *Tracing) StopChunk(path string) {
+	t.s.Helper()
+	ctx, cancel := t.s.call()
+	defer cancel()
+	err := t.raw.StopChunk(ctx, path)
+	t.s.check(err)
+}
+
+// StopHAR writes the files of StartHAR, or only those with these paths, and makes the
+// directories that are missing. A request that still runs is in them without its answer.
+func (t *Tracing) StopHAR(paths ...string) {
+	t.s.Helper()
+	ctx, cancel := t.s.call()
+	defer cancel()
+	err := t.raw.StopHAR(ctx, paths...)
+	t.s.check(err)
+}
+
+// Delete waits until the page is closed and deletes the video. Without it, the video goes away
+// with the browser.
+func (v *Video) Delete() {
+	v.s.Helper()
+	ctx, cancel := v.s.call()
+	defer cancel()
+	err := v.raw.Delete(ctx)
+	v.s.check(err)
+}
+
+// Export waits until the page is closed and writes the video as another kind of file, which
+// the extension of path names: ".mp4" is H.264, which plays everywhere, ".webm" is VP9, and
+// ".gif" is for a pull request or a chat. The recording itself stays as it is.
+//
+//	p.Video().Export("checkout.gif", saltimbanque.ExportSpeed(2), saltimbanque.ExportWidth(800))
+//
+// It needs the program ffmpeg, in PATH or at the path in the variable SALTIMBANQUE_FFMPEG.
+// Without it the error matches exec.ErrNotFound. One conversion runs at a time.
+func (v *Video) Export(path string, opts ...saltimbanque.ExportOption) {
+	v.s.Helper()
+	ctx, cancel := v.s.call()
+	defer cancel()
+	err := v.raw.Export(ctx, path, opts...)
+	v.s.check(err)
+}
+
+// Ext returns the extension of the file, ".mp4", or that of VideoFormat.
+func (v *Video) Ext() string {
+	v0 := v.raw.Ext()
+	return v0
+}
+
+// Open waits until the page is closed and opens the video.
+func (v *Video) Open() io.ReadCloser {
+	v.s.Helper()
+	ctx, cancel := v.s.call()
+	defer cancel()
+	v0, err := v.raw.Open(ctx)
+	v.s.check(err)
+	return v0
+}
+
+// SaveAs waits until the page is closed and copies the video. It makes the directories that are
+// missing. The path must have the extension of Ext. It works until the browser is closed.
+//
+// The video is there whatever has happened to the page. After a crash of the browser, or when the
+// page has closed itself, its last seconds are missing.
+func (v *Video) SaveAs(path string) {
+	v.s.Helper()
+	ctx, cancel := v.s.call()
+	defer cancel()
+	err := v.raw.SaveAs(ctx, path)
+	v.s.check(err)
+}
+
+// Call runs a tool and decodes its answer into out, which can be nil. A tool without an input
+// takes nil. One that waits for the user, such as a form, ends with ctx.
+//
+//	var cart struct{ Total float64 }
+//	p.Chromium().WebMCP().Call("add_to_cart", map[string]any{"product": 7}, &cart)
+func (w *WebMCP) Call(tool string, input any, out any) {
+	w.s.Helper()
+	ctx, cancel := w.s.call()
+	defer cancel()
+	err := w.raw.Call(ctx, tool, input, out)
+	w.s.check(err)
+}
+
+// Tools lists the tools of the document, by name.
+func (w *WebMCP) Tools() []saltimbanque.WebMCPTool {
+	w.s.Helper()
+	ctx, cancel := w.s.call()
+	defer cancel()
+	v0, err := w.raw.Tools(ctx)
+	w.s.check(err)
+	return v0
+}
+
+// Clear takes all entries away.
+func (s *WebStorage) Clear() {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Clear(ctx)
+	s.s.check(err)
+}
+
+// Get returns the value of an entry, and false when there is none.
+func (s *WebStorage) Get(name string) (string, bool) {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	v0, v1, err := s.raw.Get(ctx, name)
+	s.s.check(err)
+	return v0, v1
+}
+
+// Items returns all entries, in no order that you can count on.
+func (s *WebStorage) Items() []saltimbanque.NameValue {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	v0, err := s.raw.Items(ctx)
+	s.s.check(err)
+	return v0
+}
+
+// Remove takes an entry away, if it is there.
+func (s *WebStorage) Remove(name string) {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Remove(ctx, name)
+	s.s.check(err)
+}
+
+// Set adds an entry, or replaces its value.
+func (s *WebStorage) Set(name string, value string) {
+	s.s.Helper()
+	ctx, cancel := s.s.call()
+	defer cancel()
+	err := s.raw.Set(ctx, name, value)
+	s.s.check(err)
+}
+
+// Evaluate runs JavaScript in the worker, once its script has run: an expression, or a
+// function that gets args. It decodes the JSON result into out, which may be nil.
+func (w *Worker) Evaluate(js string, out any, args ...any) {
+	w.s.Helper()
+	ctx, cancel := w.s.call()
+	defer cancel()
+	err := w.raw.Evaluate(ctx, js, out, args...)
+	w.s.check(err)
+}
+
+// EvaluateHandle is Evaluate for a result that stays in the worker.
+func (w *Worker) EvaluateHandle(js string, args ...any) *JSHandle {
+	w.s.Helper()
+	ctx, cancel := w.s.call()
+	defer cancel()
+	v0, err := w.raw.EvaluateHandle(ctx, js, args...)
+	w.s.check(err)
+	return &JSHandle{w.s, v0}
+}
+
+// OnClose calls fn when the worker has ended, also with its page.
+func (w *Worker) OnClose(fn func(*Worker)) *saltimbanque.Listener {
+	v0 := w.raw.OnClose(orNil(fn == nil, func(v0 *saltimbanque.Worker) {
+		_ = w.s.elsewhere(func() { fn(&Worker{w.s, v0}) })
+	}))
+	return v0
+}
+
+// OnConsole calls fn for each message that the worker writes. The functions of its page and
+// of the context hear them too. A function that one of OnWorker adds hears all of them.
+func (w *Worker) OnConsole(fn func(saltimbanque.ConsoleMessage)) *saltimbanque.Listener {
+	v0 := w.raw.OnConsole(orNil(fn == nil, func(v0 saltimbanque.ConsoleMessage) {
+		_ = w.s.elsewhere(func() { fn(v0) })
+	}))
+	return v0
+}
+
+// URL returns the address of the script.
+func (w *Worker) URL() string {
+	v0 := w.raw.URL()
+	return v0
 }

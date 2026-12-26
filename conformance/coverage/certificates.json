@@ -1,0 +1,15 @@
+{
+  "not_ported": {
+    "CRT-90": "TestClientCertificatesThatAreWrong and TestEncryptedKeys have it.",
+    "CRT-91": "There are no PFX files here, since Go cannot read them without another module. The comment of ClientCertificate shows how to convert one.",
+    "CRT-92": "Our proxy and the client of API never read a proxy from the environment, which would lead around the Dialer.",
+    "CRT-93": "A server in Go cannot ask twice. It was tried by hand with one in Node.js, for a page and for its client."
+  },
+  "partial": {},
+  "differences": {
+    "CRT-11": "Playwright shows a page with status 503 when it does not trust a server. Here the connection fails, and Goto says why.",
+    "CRT-15": "Goto says that the server has refused the certificate. Playwright gives an empty answer, or a page with status 503.",
+    "CRT-16": "Playwright shows a page with status 503. Here Goto fails with the reason.",
+    "CRT-20": "Playwright shows the certificate of a profile in the other contexts of its browser too. A wrong origin is refused here, and never fits there."
+  }
+}

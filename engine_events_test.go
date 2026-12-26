@@ -125,6 +125,24 @@ func TestBeforeUnload(t *testing.T) {
 		t.Error("goto succeeded although the page refused")
 	}
 	equal(t, "still there", p.URL(), s.Prefix+"/beforeunload.html")
+	for range 20 { // the page asks again at once: the browser must be ready for that
+		for name, leave := range map[string]func() (*Response, error){
+			"goto":   func() (*Response, error) { return p.Goto(testContext(t), s.Prefix+"/empty.html") },
+			"reload": func() (*Response, error) { return p.Reload(testContext(t)) },
+			"back":   func() (*Response, error) { return p.GoBack(testContext(t)) },
+		} {
+			_, err := p.Dialog(testContext(t), func(context.Context) error {
+				_, err := leave()
+				if !errors.Is(err, ErrNavigation) {
+					t.Errorf("%s: %v", name, err)
+				}
+				return nil
+			}, (*Dialog).Dismiss)
+			if err != nil {
+				t.Fatalf("%s after a refused navigation: %v", name, err)
+			}
+		}
+	}
 	// BU-007: a reload by script that is refused does not hold back the next step.
 	script[any](t, p, "setTimeout(() => location.reload(), 0), 0")
 	time.Sleep(50 * time.Millisecond)
@@ -715,6 +733,7 @@ func TestLoggedObjectsAreReleased(t *testing.T) {
 // Chromium refuses the answer to a dialog that opens while the next document commits.
 // When both documents share a process, the page never answers again.
 func TestDialogWhileThePageIsLeft(t *testing.T) {
+	t.Parallel()
 	s := startServer(t)
 	b := launchBrowser(t)
 	const alerts = "() => { for (let i = 0; i < 20; i++) setTimeout(() => alert('session'), i) }"

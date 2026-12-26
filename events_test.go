@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -104,13 +105,13 @@ func TestFirstEventsOfANewObject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opener, err := c.NewPage(testContext(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	var first atomic.Pointer[Page]
 	var heard notes
 	watch := func(who string) func(*Page) {
 		return func(p *Page) {
+			if opener := first.Load(); p == opener || opener == nil {
+				return
+			}
 			heard.add(who)
 			p.OnConsole(func(m ConsoleMessage) { heard.add(who + ":" + m.Text) })
 			p.OnPageError(func(e PageError) { heard.add(who + ":" + e.Message) })
@@ -122,6 +123,11 @@ func TestFirstEventsOfANewObject(t *testing.T) {
 		}
 	}
 	c.OnPage(watch("page"))
+	opener, err := c.NewPage(testContext(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Store(opener)
 	opener.OnPopup(watch("popup"))
 	openAt(t, opener, s.Prefix+"/empty.html")
 	for range 5 {
@@ -239,7 +245,7 @@ func TestFunctionsThatDoNotReturn(t *testing.T) {
 // Every function may close what it belongs to.
 func TestCloseInsideAFunction(t *testing.T) {
 	for name, closing := range map[string]func(p *Page) error{
-		"page":    (*Page).Close,
+		"page":    func(p *Page) error { return p.Close() },
 		"context": func(p *Page) error { return p.Context().Close() },
 		"browser": func(p *Page) error { return p.Context().Browser().Close() },
 	} {
@@ -381,7 +387,7 @@ func TestConsoleMessageDetails(t *testing.T) {
 	if m.Time.Before(before) || m.Time.After(time.Now().Add(time.Second)) {
 		t.Errorf("time %v", m.Time)
 	}
-	m.Time = time.Time{}
+	m.Time, m.args = time.Time{}, nil
 	equal(t, "message", m, ConsoleMessage{Type: "log", Text: "here", URL: s.Prefix + "/log.html", Line: 2, Column: 11, Page: p})
 }
 

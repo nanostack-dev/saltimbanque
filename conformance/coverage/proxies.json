@@ -1,0 +1,13 @@
+{
+  "not_ported": {
+    "PRX-90": "The types of Go refuse most of them. TestProxyErrors and TestChainAddresses have the rest.",
+    "PRX-91": "Playwright skips this test.",
+    "PRX-92": "saltimbanque never needed the word per-context.",
+    "PRX-93": "saltimbanque logs in to a socks5 proxy itself, which Playwright refuses: TestChain. There is no socks4: TestProxyErrors.",
+    "PRX-94": "TestTwoContextsWithTwoProxyLogins has it.",
+    "PRX-95": "TestBypass has it.",
+    "PRX-96": "TestChain has it."
+  },
+  "partial": {},
+  "differences": {}
+}

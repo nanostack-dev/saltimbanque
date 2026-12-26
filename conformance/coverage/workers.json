@@ -1,0 +1,10 @@
+{
+  "partial": {
+    "WRK-04": "WO-005 is about the time of a message, see TestConsoleMessageDetails.",
+    "WRK-05": "The other cases of page-event-console.spec.ts are in EVT and in the tests of events.",
+    "WRK-10": "WO-018 does not work in Playwright with this browser either. WO-024 and WO-025 ask for all headers of the script in an iframe, as WRK-09 and NET do for other requests.",
+    "WRK-12": "The headers of WO-021 are in EMU.",
+    "SVW-01": "CR-002, CR-011 to CR-016, CR-018, CR-019 and CR-021 are about routes and headers of service workers, see ROU and NET. CR-004 is about a login, see LOG.",
+    "SVW-04": "CR-024 is about a variable of Playwright. CR-027 to CR-032 and CR-047 are about pages of the browser itself and about its windows."
+  }
+}

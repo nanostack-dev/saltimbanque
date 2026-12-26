@@ -77,9 +77,9 @@ func (o *remoteObject) value() driver.Value {
 	case v == "":
 		return driver.Value{JSON: o.Value}
 	case v == "-0":
-		return driver.Value{JSON: json.RawMessage("0")}
+		return driver.Value{JSON: json.RawMessage("0"), Number: v}
 	case strings.HasSuffix(v, "n"):
-		return driver.Value{JSON: json.RawMessage(strings.TrimSuffix(v, "n"))}
+		return driver.Value{JSON: json.RawMessage(strings.TrimSuffix(v, "n")), Number: v}
 	default:
 		return driver.Value{Number: v}
 	}

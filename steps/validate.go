@@ -411,6 +411,12 @@ func wrongOption(spec verbSpec, option string) string {
 		spec, option, strings.Join(others, ", "), spec, strings.Join(spec.options, ", "))
 }
 
+func (v *validator) pixels(path string, p Position) {
+	if !isPixels(p.X) || !isPixels(p.Y) {
+		v.report(path, "x and y go from -%d to %d", maxPixels, maxPixels)
+	}
+}
+
 func (v *validator) goTo(s *Step, path string) { v.address(path+".goto", s.Goto, false) }
 
 func (v *validator) press(s *Step, path string) {
@@ -470,12 +476,6 @@ func (v *validator) click(s *Step, path string) {
 		if !slices.Contains(modifiers, m) {
 			v.report(fmt.Sprintf("%s.modifiers[%d]", path, i), "%s", unknownError("modifier", m, modifiers, keyWords))
 		}
-	}
-	if s.Dialog != nil && s.Dialog.Text != nil {
-		if !s.Dialog.Accept {
-			v.report(path+".dialog", "only accept takes a text")
-		}
-		v.templates(path+".dialog", *s.Dialog.Text)
 	}
 	if s.Opens != "" && s.Downloads != "" {
 		v.reportKey(path+".downloads", "a click opens a page or downloads a file, not both")

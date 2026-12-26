@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,29 +32,14 @@ import (
 // memory for it is taken from this process.
 const maxPixels = driver.MaxPixels
 
-func newScreenshotConfig(opts []ScreenshotOption) screenshotConfig {
-	var cfg screenshotConfig
-	for _, o := range opts {
-		o.applyScreenshot(&cfg)
-	}
-	return cfg
-}
-
-func (c *screenshotConfig) check() error {
-	if c.isJPEG && (c.jpeg < 1 || c.jpeg > 100) {
-		return fmt.Errorf("%w: JPEG quality %d is not between 1 and 100", ErrInvalid, c.jpeg)
-	}
-	return nil
-}
-
 // The scripts of a screenshot run in the isolated world of every frame.
 //
-// Prepare hides the caret, which blinks, and finds what shows a secret: fields
-// that contain one of the values, and everything with a text that the expression finds,
-// see redact.Expression. It returns whether a font is loading. The style of a field
-// belongs to the element, so it holds even if the element moves.
+// Prepare hides the caret, which blinks, adds the style of the options, stops animations, and
+// finds what shows a secret: fields that contain one of the values, and everything with a
+// text that the expression finds, see redact.Expression. It returns whether a font is
+// loading. The style of a field belongs to the element, so it holds even if the element moves.
 const (
-	prepareCaptureJS = `function(values, expression, ...closedRoots) {
+	prepareCaptureJS = `function({ values, expression, style, keepCaret, stopAnimations }, ...closedRoots) {
 		globalThis.__saltimbanqueCapture?.();
 		const undo = [];
 		const findRoots = () => {
@@ -70,16 +56,57 @@ const (
 			closedRoots.forEach(collect);
 			return roots;
 		};
-		const sheet = new CSSStyleSheet();
+		const sheet = new CSSStyleSheet(), sheets = [sheet];
 		// The ids in :not() win over a rule of the page that is !important too. A layer
 		// would do this as well, but it costs a new style for every element.
 		const hidden = '[saltimbanque-hidden]:not(#_#_#_#_)';
-		sheet.replaceSync('input, textarea, [contenteditable] { caret-color: transparent !important; }' +
+		sheet.replaceSync((keepCaret ? '' : 'input, textarea, [contenteditable] { caret-color: transparent !important; }') +
 			hidden + '::before, ' + hidden + '::after { visibility: hidden !important; transition: none !important; }' +
 			hidden + '::placeholder, ' + hidden + '::marker { color: transparent !important; }');
-		for (const root of findRoots()) {
-			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-			undo.push(() => { root.adoptedStyleSheets = root.adoptedStyleSheets.filter(s => s !== sheet); });
+		if (style) {
+			sheets.unshift(new CSSStyleSheet());
+			sheets[0].replaceSync(style);
+		}
+		const allRoots = findRoots();
+		for (const root of allRoots) {
+			root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...sheets];
+			undo.push(() => { root.adoptedStyleSheets = root.adoptedStyleSheets.filter(s => !sheets.includes(s)); });
+		}
+
+		// Adapted from inPagePrepareForScreenshots of Playwright. One that stands still, because
+		// of its rate or because scrolling drives it, stays as it is.
+		if (stopAnimations) {
+			const endless = new Map(); // with the time of those that are paused
+			const stop = root => {
+				for (const animation of root.getAnimations()) {
+					const { effect, playbackRate, timeline } = animation;
+					if (!effect || !playbackRate || timeline && !(timeline instanceof DocumentTimeline) || endless.has(animation))
+						continue;
+					if (Number.isFinite(effect.getComputedTiming().endTime)) {
+						animation.finish();
+					} else {
+						endless.set(animation, animation.playState === 'paused' ? animation.currentTime : null);
+						animation.cancel();
+					}
+				}
+			};
+			for (const root of allRoots) {
+				const stopHere = () => stop(root);
+				stopHere();
+				for (const event of ['transitionrun', 'animationstart']) {
+					root.addEventListener(event, stopHere, true);
+					undo.push(() => root.removeEventListener(event, stopHere, true));
+				}
+			}
+			undo.push(() => {
+				for (const [animation, pausedAt] of endless) {
+					animation.play();
+					if (pausedAt !== null) {
+						animation.pause();
+						animation.currentTime = pausedAt;
+					}
+				}
+			});
 		}
 
 		// The page may break a text over lines and elements, so white space does not count.
@@ -230,7 +257,7 @@ const (
 	// The picture of an iframe in another process is the last one that this process has
 	// drawn, so there the answer comes only after a frame with the boxes. An iframe
 	// outside of the viewport draws none, and has none that the picture could show.
-	maskJS = `function(ownProcess, ...elements) {
+	maskJS = `function(ownProcess, colour, ...elements) {
 		globalThis.__saltimbanqueMask?.();
 		const covered = globalThis.__saltimbanqueCovered;
 		// The document can be a picture or other XML.
@@ -264,9 +291,11 @@ const (
 		};
 		const draw = rects => {
 			drawn = rects;
-			shadow.replaceChildren(...drawn.map(r => {
+			shadow.replaceChildren(...drawn.map((r, i) => {
 				const box = create('div');
 				box.style.cssText = 'position: absolute; background: #f0f;';
+				if (colour && i < elements.length)
+					box.style.background = colour;
 				Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
 				return box;
 			}));
@@ -283,9 +312,20 @@ const (
 		if (ownProcess) {
 			return Promise.race([
 				new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))),
-				new Promise(done => setTimeout(done, 250)),
+				new Promise(done => { AbortSignal.timeout(250).onabort = done; }), // a timer needs the scripts of the page
 			]);
 		}
+	}`
+
+	// isColourJS tells whether a box can have this colour. A box with a word such as inherit, or
+	// with var(), covers nothing. A canvas takes neither, and keeps the colour before.
+	isColourJS = `function(colour) {
+		const context = new OffscreenCanvas(1, 1).getContext('2d');
+		return ['#010203', '#030201'].map(before => {
+			context.fillStyle = before;
+			context.fillStyle = colour;
+			return context.fillStyle;
+		}).every((text, i, all) => text === all[0]);
 	}`
 
 	// exposedJS runs after the capture. A document that came meanwhile has no function.
@@ -313,45 +353,97 @@ func (h *handle) markSecret(ctx context.Context, value string) error {
 	return h.call(ctx, "function() { (globalThis.__saltimbanqueSecrets ??= []).push(new WeakRef(this)); }", nil)
 }
 
+// cut is the part of a page that a picture shows.
+type cut struct {
+	region Rect // in main viewport coordinates
+	beyond bool // it reaches out of the viewport
+	zoom   float64
+}
+
 func (p *Page) screenshotPage(ctx context.Context, cfg screenshotConfig) ([]byte, error) {
-	return p.captureWith(ctx, cfg, func(ctx context.Context) (Rect, bool, error) {
+	return p.captureWith(ctx, cfg, func(ctx context.Context) (cut, error) {
 		width, height, err := p.viewport(ctx)
 		if err != nil {
-			return Rect{}, false, err
+			return cut{}, err
 		}
 		if !cfg.fullPage {
-			return Rect{Width: width, Height: height}, false, nil
+			if p.config().page.Mobile {
+				return p.screenCut(ctx, cfg)
+			}
+			region, err := cfg.clipped(Rect{Width: width, Height: height})
+			return cut{region: region, zoom: 1}, err
 		}
 		var size struct{ W, H float64 }
 		if err := p.mainFrame().eval(ctx, utilityWorld, pageSizeJS, &size); err != nil {
-			return Rect{}, false, err
+			return cut{}, err
 		}
 		scroll, err := p.scrollOffset(ctx)
 		if err != nil {
-			return Rect{}, false, err
+			return cut{}, err
 		}
-		return Rect{-scroll.X, -scroll.Y, size.W, size.H}, size.W > width || size.H > height, nil
+		region, err := cfg.clipped(Rect{Width: size.W, Height: size.H})
+		region.X, region.Y = region.X-scroll.X, region.Y-scroll.Y
+		return cut{region, size.W > width || size.H > height, 1}, err
 	})
 }
 
+// screenCut is what the screen of a phone shows. It draws a page that is too wide for it
+// smaller, and the picture has the size of the screen.
+func (p *Page) screenCut(ctx context.Context, cfg screenshotConfig) (cut, error) {
+	var zoom float64
+	if err := p.mainFrame().eval(ctx, utilityWorld, "visualViewport.scale", &zoom); err != nil {
+		return cut{}, err
+	}
+	width, height := p.ViewportSize()
+	part, err := cfg.clipped(Rect{Width: float64(width), Height: float64(height)})
+	size := func(pixels float64) float64 { return math.Ceil(pixels/zoom - 1e-3) }
+	return cut{region: Rect{part.X / zoom, part.Y / zoom, size(part.Width), size(part.Height)}, zoom: zoom}, err
+}
+
+// clipped returns the part of a picture that the option Clip asks for.
+func (c *screenshotConfig) clipped(whole Rect) (Rect, error) {
+	if c.clip == nil {
+		return whole, nil
+	}
+	left, top := max(0, c.clip.X), max(0, c.clip.Y)
+	right, bottom := min(whole.Width, c.clip.X+c.clip.Width), min(whole.Height, c.clip.Y+c.clip.Height)
+	if left >= right || top >= bottom {
+		return whole, &outsideError{*c.clip, whole}
+	}
+	return Rect{left, top, right - left, bottom - top}, nil
+}
+
+// outsideError tells that nothing is left of a clip. The page can still grow.
+type outsideError struct{ clip, whole Rect }
+
+func (e *outsideError) Error() string {
+	return fmt.Sprintf("Clip asks for %gx%g at %g,%g, and all of that is outside of the picture, which has %gx%g",
+		e.clip.Width, e.clip.Height, e.clip.X, e.clip.Y, e.whole.Width, e.whole.Height)
+}
+
+func (e *outsideError) Unwrap() error { return ErrInvalid }
+
 // screenshot captures the element. Wait until it is visible first; screenshot
-// scrolls it into view.
-func (h *handle) screenshot(ctx context.Context, opts ...ScreenshotOption) ([]byte, error) {
+// scrolls it into view. rest waits until it stands still, once the page is prepared.
+func (h *handle) screenshot(ctx context.Context, cfg screenshotConfig, rest func(context.Context) error) ([]byte, error) {
 	p := h.frame().page
-	return p.captureWith(ctx, newScreenshotConfig(opts), func(ctx context.Context) (Rect, bool, error) {
+	return p.captureWith(ctx, cfg, func(ctx context.Context) (cut, error) {
+		if err := rest(ctx); err != nil {
+			return cut{}, err
+		}
 		if err := h.scrollIntoView(ctx); err != nil {
-			return Rect{}, false, err
+			return cut{}, err
 		}
 		box, err := h.box(ctx)
 		if err != nil {
-			return Rect{}, false, err
+			return cut{}, err
 		}
 		r := outward(box.bounds())
 		if r.Width <= 0 || r.Height <= 0 {
-			return Rect{}, false, errNoLayout
+			return cut{}, errNoLayout
 		}
 		width, height, err := p.viewport(ctx)
-		return r, r.Width > width || r.Height > height, err
+		return cut{r, r.Width > width || r.Height > height, 1}, err
 	})
 }
 
@@ -365,17 +457,13 @@ func outward(r Rect) Rect {
 
 func (p *Page) scrollOffset(ctx context.Context) (point, error) {
 	var at point
-	err := p.mainFrame().eval(ctx, utilityWorld, "({X: scrollX, Y: scrollY})", &at)
+	err := p.mainFrame().eval(ctx, utilityWorld, "({X: visualViewport.pageLeft, Y: visualViewport.pageTop})", &at)
 	return at, err
 }
 
-// captureWith prepares the page, takes the region that locate returns, in main
-// viewport coordinates, and puts everything back. A page that navigates in the
-// middle is tried again.
-func (p *Page) captureWith(ctx context.Context, cfg screenshotConfig, locate func(context.Context) (region Rect, beyond bool, err error)) ([]byte, error) {
-	if err := cfg.check(); err != nil {
-		return nil, err
-	}
+// captureWith prepares the page, takes the part that locate returns, and puts everything
+// back. A page that navigates in the middle is tried again.
+func (p *Page) captureWith(ctx context.Context, cfg screenshotConfig, locate func(context.Context) (cut, error)) ([]byte, error) {
 	if err := p.capture.take(ctx); err != nil {
 		return nil, err
 	}
@@ -408,7 +496,7 @@ func (p *Page) captureAgain(err error, before *document) bool {
 	return retriable(err) || errors.Is(err, errNotCovered) || errors.Is(err, errExposed)
 }
 
-func (p *Page) captureOnce(ctx context.Context, cfg screenshotConfig, locate func(context.Context) (Rect, bool, error)) ([]byte, error) {
+func (p *Page) captureOnce(ctx context.Context, cfg screenshotConfig, locate func(context.Context) (cut, error)) ([]byte, error) {
 	defer p.uncover()
 	values := append(slices.Clone(cfg.texts), p.context.secrets.Secrets()...)
 	found, err := p.cover(ctx, cfg, values)
@@ -418,12 +506,21 @@ func (p *Page) captureOnce(ctx context.Context, cfg screenshotConfig, locate fun
 	if err := p.awaitFonts(ctx, found.fontLoads); err != nil {
 		return nil, err
 	}
-	region, beyond, err := locate(ctx)
+	if cfg.maskColor != "" {
+		var ok bool
+		if err := p.mainFrame().evalFunc(ctx, utilityWorld, isColourJS, &ok, cfg.maskColor); err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, fmt.Errorf("%w: MaskColor: %q is not a colour, such as #00FF00 or rgb(0, 0, 0)", ErrInvalid, cfg.maskColor)
+		}
+	}
+	part, err := locate(ctx)
 	if err != nil {
 		return nil, err
 	}
 	runHook(p.hooks.beforeScreenshot)
-	image, err := p.grab(ctx, cfg, region, beyond)
+	image, err := p.grab(ctx, cfg, part)
 	if err == nil && len(values) > 0 && p.exposed(ctx, found) {
 		return nil, errExposed
 	}
@@ -475,17 +572,20 @@ func (p *Page) cover(ctx context.Context, cfg screenshotConfig, values []string)
 	}
 	secret := len(values) > 0
 	var closed map[driver.World][]driver.Object
-	if secret {
+	if secret { // for a style and for animations it costs too much: 450 ms with 50,000 elements
 		closed = p.closedRoots(ctx)
 	}
 	masks := map[*Frame][]any{}
-	for _, r := range p.inFrames(ctx, secret, func(ctx context.Context, x *execContext) (driver.Value, error) {
+	for _, r := range p.inFrames(ctx, secret || cfg.style != "" || cfg.stopAnimations, func(ctx context.Context, x *execContext) (driver.Value, error) {
 		roots, searched := closed[x.js]
 		if secret && !searched {
 			return driver.Value{}, errNotCovered
 		}
 		defer x.js.Release(roots...)
-		args := []any{append([]string{}, values...), expression}
+		args := []any{map[string]any{
+			"values": append([]string{}, values...), "expression": expression,
+			"style": cfg.style, "keepCaret": cfg.keepCaret, "stopAnimations": cfg.stopAnimations,
+		}}
 		for _, root := range roots {
 			args = append(args, &handle{ctx: x, object: root})
 		}
@@ -533,7 +633,7 @@ func (p *Page) cover(ctx context.Context, cfg screenshotConfig, values []string)
 		p.browser.mu.Lock()
 		ownProcess := f.viewportRoot() != p.main
 		p.browser.mu.Unlock()
-		if err := f.evalFunc(ctx, utilityWorld, maskJS, nil, append([]any{ownProcess}, elements...)...); err != nil {
+		if err := f.evalFunc(ctx, utilityWorld, maskJS, nil, append([]any{ownProcess, cfg.maskColor}, elements...)...); err != nil {
 			return c, err
 		}
 	}
@@ -582,14 +682,23 @@ func (p *Page) awaitFonts(ctx context.Context, loading bool) error {
 	return phase("a web font does not load", err)
 }
 
-func (p *Page) grab(ctx context.Context, cfg screenshotConfig, region Rect, beyond bool) ([]byte, error) {
-	if pixels := region.Width * region.Height; pixels > maxPixels {
-		return nil, fmt.Errorf("%w: a picture of %.0fx%.0f has %.0f million pixels, and the limit is %d million: take one of an element, or not of the full page",
-			ErrInvalid, region.Width, region.Height, pixels/1e6, maxPixels/1_000_000)
+func (p *Page) grab(ctx context.Context, cfg screenshotConfig, part cut) ([]byte, error) {
+	if cfg.cssScale {
+		var pixels float64
+		if err := p.mainFrame().eval(ctx, utilityWorld, "devicePixelRatio", &pixels); err != nil {
+			return nil, err
+		}
+		part.zoom /= pixels
 	}
-	shot := driver.Shot{Region: driver.Rect(region), BeyondWindow: beyond, Format: "png"}
-	if cfg.jpeg > 0 {
-		shot.Format, shot.Quality = "jpeg", cfg.jpeg
+	factor := part.zoom * cmp.Or(p.config().page.Scale, 1)
+	width, height := part.region.Width*factor, part.region.Height*factor
+	if pixels := width * height; pixels > maxPixels {
+		return nil, fmt.Errorf("%w: a picture of %.0fx%.0f has %.0f million pixels, and the limit is %d million: take one of an element, or not of the full page",
+			ErrInvalid, width, height, pixels/1e6, maxPixels/1_000_000)
+	}
+	shot := driver.Shot{
+		Region: driver.Rect(part.region), Zoom: part.zoom, BeyondWindow: part.beyond,
+		Format: cmp.Or(cfg.format, "png"), Quality: cfg.quality, Transparent: cfg.transparent,
 	}
 	start := time.Now()
 	ctx, cancel := p.untilReplaced(ctx)

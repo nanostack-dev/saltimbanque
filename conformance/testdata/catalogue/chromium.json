@@ -1,0 +1,176 @@
+[
+ {
+  "id": "CDP-01",
+  "priority": "P0",
+  "title": "A session changes the page",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-037, CD-044"
+ },
+ {
+  "id": "CDP-02",
+  "priority": "P0",
+  "title": "A command ends with its time",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-038"
+ },
+ {
+  "id": "CDP-03",
+  "priority": "P0",
+  "title": "Events, one kind or all",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-039, CD-049"
+ },
+ {
+  "id": "CDP-04",
+  "priority": "P0",
+  "title": "What the library turns off stays on for others",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-041"
+ },
+ {
+  "id": "CDP-05",
+  "priority": "P0",
+  "title": "A session that was ended",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-042, CD-046, CD-050"
+ },
+ {
+  "id": "CDP-06",
+  "priority": "P0",
+  "title": "The browser refuses a command",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-043"
+ },
+ {
+  "id": "CDP-07",
+  "priority": "P0",
+  "title": "An iframe in the process of the page",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-045"
+ },
+ {
+  "id": "CDP-08",
+  "priority": "P0",
+  "title": "An iframe with a process of its own",
+  "upstream": "playwright tests/library/chromium/oopif.spec.ts OO-022"
+ },
+ {
+  "id": "CDP-09",
+  "priority": "P0",
+  "title": "The page closes before the session",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-047, CD-048, CD-051"
+ },
+ {
+  "id": "CDP-10",
+  "priority": "P0",
+  "title": "A session of the browser",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-052"
+ },
+ {
+  "id": "COV-01",
+  "priority": "P0",
+  "title": "Scripts and how often their functions ran",
+  "upstream": "playwright tests/library/chromium/js-coverage.spec.ts CV-001"
+ },
+ {
+  "id": "COV-02",
+  "priority": "P0",
+  "title": "The names that scripts and style sheets give themselves",
+  "upstream": "playwright tests/library/chromium/js-coverage.spec.ts CV-002, css-coverage.spec.ts CV-009"
+ },
+ {
+  "id": "COV-03",
+  "priority": "P0",
+  "title": "Scripts of eval",
+  "upstream": "playwright tests/library/chromium/js-coverage.spec.ts CV-003, CV-004"
+ },
+ {
+  "id": "COV-04",
+  "priority": "P0",
+  "title": "Several files",
+  "upstream": "playwright tests/library/chromium/js-coverage.spec.ts CV-005, css-coverage.spec.ts CV-010"
+ },
+ {
+  "id": "COV-05",
+  "priority": "P0",
+  "title": "The documents before",
+  "upstream": "playwright tests/library/chromium/js-coverage.spec.ts CV-006, css-coverage.spec.ts CV-016"
+ },
+ {
+  "id": "COV-06",
+  "priority": "P0",
+  "title": "A debugger statement stops nothing",
+  "upstream": "playwright tests/library/chromium/js-coverage.spec.ts CV-007"
+ },
+ {
+  "id": "COV-07",
+  "priority": "P0",
+  "title": "The rules that apply",
+  "upstream": "playwright tests/library/chromium/css-coverage.spec.ts CV-008, CV-011, CV-012, CV-013"
+ },
+ {
+  "id": "COV-08",
+  "priority": "P0",
+  "title": "Style sheets that a script adds",
+  "upstream": "playwright tests/library/chromium/css-coverage.spec.ts CV-014, CV-017"
+ },
+ {
+  "id": "PRF-01",
+  "priority": "P0",
+  "title": "A performance trace of a page",
+  "upstream": "playwright tests/library/chromium/tracing.spec.ts TR-043, TR-048, TR-049"
+ },
+ {
+  "id": "PRF-02",
+  "priority": "P1",
+  "title": "Other categories",
+  "upstream": "playwright tests/library/chromium/tracing.spec.ts TR-045"
+ },
+ {
+  "id": "PRF-03",
+  "priority": "P0",
+  "title": "One trace at a time",
+  "upstream": "playwright tests/library/chromium/tracing.spec.ts TR-046"
+ },
+ {
+  "id": "WMC-01",
+  "priority": "P1",
+  "title": "The tools of a page, and a call",
+  "upstream": "playwright tests/library/webmcp.spec.ts:78 WM-001, WM-002, WM-003, WM-004, WM-006, WM-008, WM-009"
+ },
+ {
+  "id": "WMC-02",
+  "priority": "P1",
+  "title": "Tools that throw or do not end",
+  "upstream": "playwright tests/library/webmcp.spec.ts:145 WM-005, WM-007, WM-010"
+ },
+ {
+  "id": "WMC-03",
+  "priority": "P2",
+  "title": "A form is a tool",
+  "upstream": "playwright tests/library/webmcp.spec.ts:221 WM-011"
+ },
+ {
+  "id": "WMC-04",
+  "priority": "P1",
+  "title": "Each frame has its own",
+  "upstream": "playwright tests/library/webmcp.spec.ts:243 WM-012, WM-013, WM-014"
+ },
+ {
+  "id": "WMC-05",
+  "priority": "P1",
+  "title": "A browser without WebMCP",
+  "upstream": "playwright tests/library/webmcp-disabled.spec.ts:22 WM-015"
+ },
+ {
+  "id": "CDP-30",
+  "priority": "P2",
+  "title": "A session is of a page or a frame",
+  "upstream": "playwright tests/library/chromium/session.spec.ts CD-040"
+ },
+ {
+  "id": "PRF-30",
+  "priority": "P2",
+  "title": "Where a performance trace goes",
+  "upstream": "playwright tests/library/chromium/tracing.spec.ts TR-044, TR-047"
+ },
+ {
+  "id": "COV-30",
+  "priority": "P2",
+  "title": "Coverage across navigations",
+  "upstream": "playwright tests/library/chromium/css-coverage.spec.ts CV-015"
+ }
+]

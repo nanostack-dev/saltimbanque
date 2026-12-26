@@ -1,0 +1,921 @@
+=== ROU-01 P0 A route sees a navigation, and passes it on
+# playwright tests/page/page-route.spec.ts RO-001, tests/page/page-request-continue.spec.ts RO-057, tests/page/interception.spec.ts RO-151 (Apache-2.0)
+mock page **/empty.html <<
+  is {"method": "GET", "type": "document", "navigation": true, "body": null, "answered": false}
+  note once
+  continue
+>>
+goto /empty.html status=200
+events ["once"]
+
+=== ROU-02 P0 The route that came last is asked, until it is taken away
+# playwright tests/page/page-route.spec.ts RO-002 (Apache-2.0)
+mock page **/* <<
+  note 1
+  continue
+>>
+repeat n=2,3,4 <<
+mock page **/empty.html <<<
+  note {n}
+  continue
+>>>
+>>
+goto /empty.html
+events ["4"]
+forget
+remove 3
+goto /empty.html
+events ["3"]
+forget
+remove 2
+remove 1
+goto /empty.html
+events ["1"]
+
+=== ROU-03 P1 A question mark in a glob is only itself
+# playwright tests/page/page-route.spec.ts RO-003 (Apache-2.0)
+goto /empty.html
+mock page **/echo?a fulfill {"body": "glob"}
+mock page regex:/\/echo\?b/ fulfill {"body": "regex"}
+want "glob" fetch('/echo?a').then(r => r.text())
+want "regex" fetch('/echo?b').then(r => r.text())
+want "GET" fetch('/echoxa').then(r => r.json()).then(r => r.method)
+
+=== ROU-04 P0 An address, a glob and a regular expression find a request
+# playwright tests/page/interception.spec.ts RO-153, RO-156, RO-160, RO-161 (Apache-2.0)
+goto /empty.html
+mock page /one.css fulfill {"body": "address"}
+mock page **/*.{png,jpg} fulfill {"body": "glob"}
+mock page regex:/api\/v\d+/g fulfill {"body": "regex"}
+want ["address", "glob", "glob", "regex", "regex", "regex"] <<
+  Promise.all(['/one.css', '/a.png', '/b/c.jpg', '/api/v1', '/api/v2', '/api/v33'].map(u => fetch(u).then(r => r.text())))
+>>
+
+=== ROU-05 P1 A glob with a brace too many is refused
+# playwright tests/page/interception.spec.ts RO-154, RO-155 (Apache-2.0)
+fails invalid|any mock page **/*.{png,jpg fulfill
+fails invalid|any mock page **/*.png} fulfill
+
+=== ROU-06 P0 Redirects of a document go on without a route
+# playwright tests/page/page-route.spec.ts RO-004, RO-020 (Apache-2.0)
+redirect /one /two
+redirect /two /empty.html
+mock page **/* <<
+  note asked
+  is {"type": "document", "navigation": true, "from": null}
+  continue
+>>
+listen page response
+goto /one status=200 at={PREFIX}/empty.html
+soon-events ["asked", "response 302 /one", "response 302 /two", "response 200 /empty.html"]
+request /empty.html {"from": "/two"}
+request /two {"from": "/one", "to": "/empty.html"}
+
+=== ROU-07 P0 Redirects of what a document loads go on without a route
+# playwright tests/page/page-route.spec.ts RO-022, RO-011 (Apache-2.0)
+goto /empty.html
+redirect /one.css /two.css
+route /two.css body="body { color: red }" "Content-Type: text/css"
+mock page **/* <<
+  note asked
+  continue
+>>
+want "body { color: red }" fetch('/one.css').then(r => r.text())
+want "body { color: red }" () => { const r = new XMLHttpRequest(); r.open('GET', '/one.css', false); r.send(); return r.responseText }
+events ["asked", "asked"]
+
+=== ROU-08 P0 A form that is posted and redirected
+# playwright tests/page/page-route.spec.ts RO-004 (Apache-2.0)
+redirect /send /empty.html
+goto /empty.html
+mock page **/* continue
+content <form action={PREFIX}/send method=post><input name=foo value=bar></form>
+eval document.querySelector('form').submit()
+wait-url {PREFIX}/empty.html
+
+=== ROU-09 P0 Headers that change, also with a redirect
+# playwright tests/page/page-route.spec.ts RO-005, tests/page/page-request-continue.spec.ts RO-058, RO-083, RO-087 (Apache-2.0)
+redirect /there /echo
+goto /empty.html
+mock page **/* continue {"add": {"foo": "bar"}}
+want "bar" fetch('/echo').then(r => r.json()).then(r => r.headers.foo)
+want "bar" fetch('/there').then(r => r.json()).then(r => r.headers.foo)
+
+=== ROU-10 P0 A header that is taken away, also with a redirect
+# playwright tests/page/page-route.spec.ts RO-006, tests/page/page-request-continue.spec.ts RO-060, RO-086 (Apache-2.0)
+redirect /there /echo
+goto /empty.html
+mock page **/* <<
+  is {"headers": {"foo": "a", "bar": "b"}}
+  continue {"add": {"foo": null}}
+>>
+want [null, "b"] fetch('/echo', {headers: {foo: 'a', bar: 'b'}}).then(r => r.json()).then(r => [r.headers.foo ?? null, r.headers.bar])
+want [null, "b"] fetch('/there', {headers: {foo: 'a', bar: 'b'}}).then(r => r.json()).then(r => [r.headers.foo ?? null, r.headers.bar])
+events []
+
+=== ROU-11 P0 A route knows the referer and the headers of the fetch
+# playwright tests/page/page-route.spec.ts RO-007, RO-018, RO-050 (Apache-2.0)
+goto /one-style.html
+mock page **/echo <<
+  is {"headers": {"referer": "{PREFIX}/one-style.html", "x-own": "yes"}, "type": "fetch", "navigation": false}
+  continue
+>>
+want ["{PREFIX}/one-style.html", "same-origin"] fetch('/echo', {headers: {'x-own': 'yes'}}).then(r => r.json()).then(r => [r.headers.referer, r.headers['sec-fetch-site']])
+events []
+
+=== ROU-12 P0 The browser adds its cookies to a request that goes on
+# playwright tests/page/page-route.spec.ts RO-008, RO-009, tests/page/page-request-continue.spec.ts RO-079, RO-080 (Apache-2.0)
+goto /empty.html
+eval document.cookie = 'foo=bar'
+mock page **/* continue {"add": {"cookie": "overridden=1", "custom": "1"}}
+want ["foo=bar", "1"] fetch('/echo').then(r => r.json()).then(r => [r.headers.cookie, r.headers.custom])
+goto /empty.html status=200
+
+=== ROU-13 P1 The cookie that a redirect sets is sent
+# playwright tests/page/page-request-continue.spec.ts RO-077, RO-081, RO-078 (Apache-2.0)
+goto /empty.html
+route /there status=302 "Location: /echo" "Set-Cookie: foo=bar;"
+mock page **/there continue {"add": {"cookie": "a=b", "custom": "1"}}
+want ["foo=bar", "1"] fetch('/there').then(r => r.json()).then(r => [r.headers.cookie, r.headers.custom])
+
+=== ROU-14 P0 What belongs to the browser stays
+# playwright tests/page/page-request-continue.spec.ts RO-059, RO-075 (Apache-2.0)
+goto /empty.html
+mock page **/echo* continue {"add": {"host": "elsewhere.test", "referer": "http://elsewhere.test/", "origin": "http://elsewhere.test", "content-length": "999", "x-own": "yes"}}
+want ["{PREFIX}/empty.html", "{PREFIX}", "2", "yes", true] <<
+  fetch('/echo', {method: 'POST', body: 'hi'}).then(r => r.json()).then(r =>
+    [r.headers.referer, r.headers.origin, r.headers['content-length'], r.headers['x-own'], r.headers.host === location.host])
+>>
+
+=== ROU-15 P0 A script waits until its route has decided
+# playwright tests/page/page-route.spec.ts RO-012, RO-013 (Apache-2.0)
+goto /empty.html
+mock page **/digits/0.png <<
+  note asked
+  wait go
+  continue
+>>
+start want 200 fetch('/digits/0.png').then(r => r.status)
+soon-events ["asked"]
+pending
+let go
+finish
+
+=== ROU-16 P0 A route aborts what a document loads
+# playwright tests/page/page-route.spec.ts RO-015 (Apache-2.0)
+mock page regex:/\.css$/ abort
+listen page failed
+goto /one-style.html status=200
+soon-events ["failed /one-style.css net::ERR_FAILED"]
+request /one-style.css {"failure": "net::ERR_FAILED", "response": false}
+
+=== ROU-17 P0 The reason of an abort
+# playwright tests/page/page-route.spec.ts RO-016, RO-019 (Apache-2.0)
+goto /empty.html
+listen page failed
+mock page **/one abort internetdisconnected
+mock page **/two abort timedout
+mock page **/document abort failed
+want "TypeError" fetch('/one').catch(e => e.name)
+want "TypeError" fetch('/two').catch(e => e.name)
+fails navigation text=net::ERR_FAILED goto /document
+soon-events ["failed /one net::ERR_INTERNET_DISCONNECTED", "failed /two net::ERR_TIMED_OUT", "failed /document net::ERR_FAILED"]
+
+=== ROU-18 P0 The page gives up while the route decides
+# playwright tests/page/page-route.spec.ts RO-017, RO-030, tests/page/page-request-continue.spec.ts RO-064, tests/page/page-request-fulfill.spec.ts RO-100 (Apache-2.0)
+repeat what=continue,fulfill,abort <<
+content <iframe></iframe>
+mock page **/{what} <<<
+  note asked
+  wait {what}
+  {what}
+  note told
+>>>
+eval document.querySelector('iframe').src = '{PREFIX}/{what}'
+soon-events ["asked"]
+eval document.querySelector('iframe').remove()
+let {what}
+soon-events ["asked", "told"]
+forget
+>>
+
+=== ROU-19 P0 Equal requests are asked about one by one
+# playwright tests/page/page-route.spec.ts RO-023 (Apache-2.0)
+goto /empty.html
+route /zzz body=server
+mock page **/* continue
+mock page **/zzz times=1 fulfill {"body": "first"}
+want ["first", "server", "server"] <<
+  (async () => {
+    const all = [];
+    for (let i = 0; i < 3; i++)
+      all.push(await fetch('/zzz').then(r => r.text()));
+    return all;
+  })()
+>>
+
+=== ROU-20 P1 An address that is its own content has no route
+# playwright tests/page/page-route.spec.ts RO-024, RO-025 (Apache-2.0)
+mock page **/* <<
+  note asked
+  continue
+>>
+goto data:text/html,<div>yo</div>
+want "yo" document.body.textContent
+want "text" fetch('data:text/plain,text').then(r => r.text())
+events []
+
+=== ROU-21 P1 A route gets the address without its fragment
+# playwright tests/page/page-route.spec.ts RO-026 (Apache-2.0)
+mock page **/* <<
+  is {"method": "GET"}
+  continue
+>>
+goto /empty.html#hash status=200 at={PREFIX}/empty.html
+request /empty.html {"navigation": true}
+
+=== ROU-22 P1 Addresses that are encoded, well or not
+# playwright tests/page/page-route.spec.ts RO-027, RO-028, RO-029 (Apache-2.0)
+goto /empty.html
+mock page **/* continue
+goto /some%20nonexisting%20page status=404
+goto /malformed?rnd=%911 status=404
+want 404 fetch('/some nonexisting page').then(r => r.status)
+want 404 fetch('/style%20of.css?x=%zz').then(r => r.status)
+
+=== ROU-23 P0 The first request of another process has a route
+# playwright tests/page/page-route.spec.ts RO-031 (Apache-2.0)
+goto /empty.html
+mock page {CROSS}/empty.html fulfill {"type": "text/html", "body": "<title>ours</title>"}
+goto {CROSS}/empty.html status=200
+title ours
+
+=== ROU-24 P0 An answer that is a redirect
+# playwright tests/page/page-route.spec.ts RO-032 (Apache-2.0)
+goto /title.html
+route /final body=foo
+mock page **/there fulfill {"status": 301, "headers": {"location": "/final"}}
+want ["foo", "{PREFIX}/final"] fetch('/there').then(async r => [await r.text(), r.url])
+
+=== ROU-25 P0 An answer is open to the page of another site
+# playwright tests/page/page-route.spec.ts RO-034, RO-035 (Apache-2.0)
+goto /empty.html
+mock page **/cars* fulfill {"json": ["electric", "gas"]}
+want [["electric", "gas"], "{PREFIX}"] <<
+  fetch('{CROSS}/cars', {credentials: 'include', headers: {'x-own': 'yes'}}).then(async r => [await r.json(), location.origin])
+>>
+
+=== ROU-26 P1 An answer to a page without an address
+# playwright tests/page/page-route.spec.ts RO-036 (Apache-2.0)
+goto about:blank
+mock page {PREFIX}/something fulfill {"body": "done"}
+want "done" fetch('{PREFIX}/something').then(r => r.text())
+
+=== ROU-27 P0 The answer itself says which site may read it
+# playwright tests/page/page-route.spec.ts RO-037, RO-043 (Apache-2.0)
+goto /empty.html
+mock page **/none fulfill {"headers": {"access-control-allow-origin": "http://elsewhere.test"}, "json": 1}
+mock page **/star fulfill {"headers": {"access-control-allow-origin": "*"}, "json": 1}
+want "TypeError" fetch('{CROSS}/none').catch(e => e.name)
+want 1 fetch('{CROSS}/star').then(r => r.json())
+want "TypeError" fetch('{CROSS}/star', {credentials: 'include'}).catch(e => e.name)
+
+=== ROU-28 P0 Requests of all methods to another site
+# playwright tests/page/page-route.spec.ts RO-040, RO-041, RO-044 (Apache-2.0)
+goto /empty.html
+mock page **/cars <<
+  note asked
+  fulfill {"json": ["DELETE", "is", "fine"]}
+>>
+want [200, 200, 200, 200] <<
+  Promise.all(['GET', 'POST', 'PUT', 'DELETE'].map(method => fetch('{CROSS}/cars', {
+    method, headers: {'Content-Type': 'application/json', 'X-Custom': 'yes'}, credentials: 'include',
+    body: method === 'GET' ? undefined : '{}' }).then(r => r.status)))
+>>
+events ["asked", "asked", "asked", "asked"]
+
+=== ROU-29 P1 A request with the method OPTIONS is one like others
+# playwright tests/page/page-route.spec.ts RO-038, RO-039 (Apache-2.0)
+goto /empty.html
+want "OPTIONS" fetch('/echo', {method: 'OPTIONS'}).then(r => r.json()).then(r => r.method)
+mock page **/echo <<
+  note asked
+  continue
+>>
+want "OPTIONS" fetch('/echo', {method: 'OPTIONS'}).then(r => r.json()).then(r => r.method)
+events ["asked"]
+
+=== ROU-30 P0 A route for a number of requests
+# playwright tests/page/page-route.spec.ts RO-045, RO-047, tests/library/browsercontext-route.spec.ts RO-173, RO-175 (Apache-2.0)
+goto /empty.html
+repeat who=page,context <<
+forget
+mock {who} **/empty.html times=2 <<<
+  note {who}
+  continue
+>>>
+goto /empty.html
+goto /empty.html
+goto /empty.html
+events ["{who}", "{who}"]
+>>
+
+=== ROU-31 P1 A route with a number is taken away by another one
+# playwright tests/page/page-route.spec.ts RO-046, tests/library/browsercontext-route.spec.ts RO-174 (Apache-2.0)
+goto /empty.html
+mock page **/* times=1 <<
+  note first
+  continue
+>>
+mock page **/* <<
+  note second
+  remove 0
+  continue
+>>
+goto /empty.html
+remove 1
+goto /empty.html
+events ["second"]
+
+=== ROU-32 P0 The second request does not feel the route of the first
+# playwright tests/page/page-route.spec.ts RO-048 (Apache-2.0)
+goto /empty.html
+mock page **/echo times=1 abort
+want ["TypeError", "GET"] <<
+  (async () => [await fetch('/echo').catch(e => e.name), await fetch('/echo').then(r => r.json()).then(r => r.method)])()
+>>
+
+=== ROU-33 P0 All headers can be read while the request waits
+# playwright tests/page/page-route.spec.ts RO-049 (Apache-2.0)
+goto /empty.html
+mock page **/echo <<
+  is {"allHeaders": {"x-own": "yes"}}
+  continue
+>>
+want "yes" fetch('/echo', {headers: {'X-Own': 'yes'}}).then(r => r.json()).then(r => r.headers['x-own'])
+events []
+
+=== ROU-34 P1 The headers of a response with a route
+# playwright tests/page/page-route.spec.ts RO-051, RO-052 (Apache-2.0)
+goto /empty.html
+mock page **/through continue
+mock page **/ours fulfill {"headers": {"a": "b"}}
+route /through "X-Own: yes"
+wait-response /through eval fetch('/through')
+request /through {"allResponseHeaders": {"x-own": "yes"}}
+wait-response /ours eval fetch('/ours')
+request /ours {"allResponseHeaders": {"a": "b"}}
+
+=== ROU-35 P0 A route decides once
+# playwright tests/page/page-route.spec.ts RO-053 (Apache-2.0)
+goto /empty.html
+repeat first=continue,fulfill,abort <<
+mock page **/echo{first} <<<
+  {first}
+  fails "is handled already|already handled" abort
+  fails "is handled already|already handled" continue
+  fails "is handled already|already handled" fulfill
+  fails "is handled already|already handled" fallback
+  note {first}
+>>>
+eval fetch('/echo{first}').catch(() => {})
+soon-events ["{first}"]
+forget
+>>
+
+=== ROU-36 P0 A long body
+# playwright tests/page/page-route.spec.ts RO-054, tests/page/page-request-continue.spec.ts RO-071 (Apache-2.0)
+goto /empty.html
+mock page **/echo <<
+  is {"bodySize": 2097152}
+  continue
+>>
+mock page **/echo <<
+  note asked
+  continue
+>>
+want 2097152 fetch('/echo', {method: 'POST', body: 'x'.repeat(2 * 1024 * 1024)}).then(r => r.json()).then(r => r.body.length)
+events ["asked"]
+
+=== ROU-37 P0 The page of a service worker
+# playwright tests/page/page-route.spec.ts RO-055, tests/page/interception.spec.ts RO-152 (Apache-2.0)
+route /sw.js "Content-Type: text/javascript" <<
+  self.oninstall = () => self.skipWaiting();
+  self.onactivate = e => e.waitUntil(self.clients.claim());
+  self.onfetch = e => {
+    if (e.request.url.endsWith('/foo'))
+      e.respondWith(new Response('from the worker'));
+  };
+>>
+goto /empty.html
+eval navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.controller || new Promise(done => navigator.serviceWorker.oncontrollerchange = done)).then(() => 0)
+want "from the worker" fetch('/foo').then(r => r.text())
+mock page **/foo <<
+  note asked
+  fulfill {"body": "ours"}
+>>
+want "from the worker" fetch('/foo').then(r => r.text())
+events []
+mock page **/other fulfill {"body": "ours"}
+want "ours" fetch('/other').then(r => r.text())
+mock page **/empty.html <<
+  note document
+  continue
+>>
+reload status=200
+goto /empty.html status=200
+events ["document", "document"]
+want "from the worker" fetch('/foo').then(r => r.text())
+
+=== ROU-38 P0 Another method
+# playwright tests/page/page-request-continue.spec.ts RO-061, RO-066 (Apache-2.0)
+goto /empty.html
+mock page **/echo* continue {"method": "POST"}
+want "POST" fetch('/echo').then(r => r.json()).then(r => r.method)
+goto /echo
+want "POST" JSON.parse(document.body.textContent).method
+
+=== ROU-39 P0 Another address
+# playwright tests/page/page-request-continue.spec.ts RO-062, RO-065 (Apache-2.0)
+goto /global-var.html
+mock page **/foo continue {"url": "/echo?other", "method": "POST"}
+listen page response
+want ["POST", "/echo?other", "{PREFIX}/foo"] fetch('/foo').then(async r => [r.url, await r.json()]).then(([u, r]) => [r.method, r.url, u])
+soon-events ["response 200 /echo?other"]
+goto /foo
+url {PREFIX}/foo
+request /echo?other {"method": "POST", "navigation": true, "status": 200}
+
+=== ROU-40 P0 The protocol of an address stays
+# playwright tests/page/page-request-continue.spec.ts RO-063 (Apache-2.0)
+goto /empty.html
+mock page **/echo <<
+  fails protocol continue {"url": "file:///tmp/foo"}
+  note refused
+>>
+eval void fetch('/echo').catch(() => {})
+soon-events ["refused"]
+
+=== ROU-41 P0 Another body
+# playwright tests/page/page-request-continue.spec.ts RO-067, RO-068, RO-069, RO-070, RO-073 (Apache-2.0)
+goto /empty.html
+mock page **/echo continue {"body": "пушкин"}
+want ["пушкин", "12", "text/x-own"] fetch('/echo', {method: 'POST', headers: {'content-type': 'text/x-own'}, body: 'birdy'}).then(r => r.json()).then(r => [r.body, r.headers['content-length'], r.headers['content-type']])
+
+=== ROU-42 P0 A body that is made empty
+# playwright tests/library/browsercontext-route.spec.ts RO-176, tests/page/page-request-continue.spec.ts RO-095 (Apache-2.0)
+goto /empty.html
+mock context **/echo continue {"body": ""}
+want "" fetch('/echo', {method: 'POST', body: 'original'}).then(r => r.json()).then(r => r.body)
+
+=== ROU-43 P1 A redirect to another site keeps the headers of the route
+# playwright tests/page/page-request-continue.spec.ts RO-088, RO-089, RO-090, RO-094 (Apache-2.0)
+goto /empty.html
+route /there status=302 "Location: {CROSS}/echo" "Access-Control-Allow-Origin: *"
+mock page **/there continue {"add": {"foo": "bar", "host": "elsewhere.test"}}
+want ["bar", true] fetch('/there').then(r => r.json()).then(r => [r.headers.foo, '{CROSS}'.endsWith(r.headers.host)])
+
+=== ROU-44 P1 A redirect that keeps method and body
+# playwright tests/page/page-request-continue.spec.ts RO-091 (Apache-2.0)
+goto /empty.html
+route /there status=307 "Location: {CROSS}/echo" "Access-Control-Allow-Origin: *"
+mock page **/there continue {"add": {"foo": "bar"}}
+want ["POST", "text", "bar"] fetch('/there', {method: 'POST', body: 'text'}).then(r => r.json()).then(r => [r.method, r.body, r.headers.foo])
+
+=== ROU-45 P1 Redirected requests report the headers of the route
+# playwright tests/page/page-request-continue.spec.ts RO-085, RO-084 (Apache-2.0)
+redirect /one /empty.html
+mock page **/one fallback {"add": {"custom": "value"}}
+listen page request
+goto /one
+request /empty.html {"headers": {"custom": "value"}}
+request /one {"headers": {"custom": "value"}}
+
+=== ROU-46 P1 What a style sheet loads
+# playwright tests/page/page-request-continue.spec.ts RO-092, RO-076 (Apache-2.0)
+goto /empty.html
+mock page **/pptr.png <<
+  note asked
+  continue
+>>
+eval () => <<
+  { document.head.innerHTML = '<style>div { --background-image: url(/pptr.png); }</style>';
+  document.body.innerHTML = '<div style="background-image: var(--background-image); width: 9px; height: 9px">x</div>' }
+>>
+soon-events ["asked"]
+
+=== ROU-47 P1 Files of a form are not touched
+# playwright tests/page/page-request-continue.spec.ts RO-093 (Apache-2.0)
+goto /empty.html
+mock page **/echo continue
+want true <<
+  (async () => {
+    const form = new FormData();
+    form.set('file', new File(['file content'], 'file.txt'));
+    const got = await fetch('/echo', {method: 'POST', body: form}).then(r => r.json());
+    return got.body.includes('file content') && got.body.includes('filename="file.txt"');
+  })()
+>>
+
+=== ROU-48 P0 An answer with a status, headers and a body
+# playwright tests/page/page-request-fulfill.spec.ts RO-096, RO-097, RO-104 (Apache-2.0)
+mock page **/* fulfill {"status": 201, "headers": {"foo": "bar"}, "type": "text/html", "body": "Yo, page!"}
+goto /empty.html status=201
+want "Yo, page!" document.body.textContent
+request /empty.html {"responseHeaders": {"foo": "bar", "content-type": "text/html"}, "statusText": "Created"}
+
+=== ROU-49 P1 A status without a name
+# playwright tests/page/page-request-fulfill.spec.ts RO-098, RO-099 (Apache-2.0)
+mock page **/* fulfill {"status": 430, "body": "Yo, page!"}
+goto /empty.html status=430
+request /empty.html {"statusText": "Unknown"}
+unroute-all page
+mock page **/* fulfill {"status": 422, "body": "Yo, page!"}
+goto /empty.html status=422
+request /empty.html {"statusText": "Unprocessable Entity"}
+
+=== ROU-50 P0 An answer from a file
+# playwright tests/page/page-request-fulfill.spec.ts RO-101, RO-103 (Apache-2.0)
+goto /empty.html
+mock page **/some.png fulfill {"file": "pptr.png"}
+mock page **/other.png fulfill {"file": "pptr.png", "type": "shiny/png"}
+want ["image/png", 200] fetch('/some.png').then(r => [r.headers.get('content-type'), r.status])
+want ["shiny/png", 200] fetch('/other.png').then(r => [r.headers.get('content-type'), r.status])
+want 105 createImageBitmap(document.createElement('canvas')).then(() => fetch('/some.png')).then(r => r.blob()).then(b => b.size > 1000 ? 105 : b.size)
+
+=== ROU-51 P1 A picture that is text
+# playwright tests/page/page-request-fulfill.spec.ts RO-102 (Apache-2.0)
+goto /empty.html
+mock page **/some.svg fulfill {"type": "image/svg+xml ; charset=utf-8", "body": "<svg width=\"50\" height=\"50\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"25\" cy=\"25\" r=\"20\"/></svg>"}
+want 50 new Promise(done => { const image = new Image(); image.onload = () => done(image.naturalWidth); image.src = '/some.svg' })
+
+=== ROU-52 P1 A route changes no header of its own
+# playwright tests/page/page-request-fulfill.spec.ts RO-105, RO-106 (Apache-2.0)
+goto /empty.html
+want true <<
+  (async () => {
+    const clean = r => { const h = {...r.headers}; delete h['cache-control']; delete h.pragma; return JSON.stringify(Object.entries(h).sort()); };
+    window.before = clean(await fetch('{CROSS}/echo').then(r => r.json()));
+    return before.includes('origin');
+  })()
+>>
+mock page **/echo <<
+  is {"headers": {"origin": "{PREFIX}"}}
+  continue
+>>
+want true <<
+  (async () => {
+    const clean = r => { const h = {...r.headers}; delete h['cache-control']; delete h.pragma; return JSON.stringify(Object.entries(h).sort()); };
+    return clean(await fetch('{CROSS}/echo').then(r => r.json())) === before;
+  })()
+>>
+events []
+
+=== ROU-53 P0 The cookies of an answer
+# playwright tests/page/page-request-fulfill.spec.ts RO-111, RO-113, tests/library/browsercontext-route.spec.ts RO-169, RO-171 (Apache-2.0)
+goto /empty.html
+mock context **/multiple fulfill {"headers": {"X-Header-1": "v1", "Set-Cookie": "a=b\nc=d", "X-Header-2": "v2"}}
+want ["a=b; c=d", "v1", "v2"] fetch('/multiple').then(r => [document.cookie, r.headers.get('X-Header-1'), r.headers.get('X-Header-2')])
+want "a=b; c=d" fetch('/echo').then(r => r.json()).then(r => r.headers.cookie)
+
+=== ROU-54 P1 A secure cookie needs a secure answer
+# playwright tests/library/browsercontext-route.spec.ts RO-170 (Apache-2.0)
+mock context **/* fulfill {"headers": {"Set-Cookie": "name=value; Secure"}, "type": "text/html"}
+goto http://example.test/
+want "" document.cookie
+
+=== ROU-55 P0 An answer that is JSON
+# playwright tests/page/page-request-fulfill.spec.ts RO-116 (Apache-2.0)
+mock page **/* fulfill {"status": 201, "headers": {"foo": "bar"}, "json": {"bar": "baz"}}
+goto /empty.html status=201 keep
+request /empty.html {"responseHeaders": {"content-type": "application/json", "content-length": "13", "foo": "bar"}, "json": {"bar": "baz"}}
+
+=== ROU-56 P0 The content of an answer with an error
+# playwright tests/page/page-request-fulfill.spec.ts RO-118, RO-119 (Apache-2.0)
+goto /empty.html
+mock page **/missing fulfill {"status": 404, "body": "Not here"}
+wait-response /missing eval fetch('/missing')
+request /missing {"status": 404, "text": "Not here"}
+requests /missing 0
+
+=== ROU-57 P0 Routes pass a request on, the last one first
+# playwright tests/page/page-request-fallback.spec.ts RO-120, RO-121, RO-122 (Apache-2.0)
+repeat n=1,2,3 <<
+mock page **/empty.html <<<
+  note {n}
+  fallback
+>>>
+>>
+goto /empty.html status=200
+events ["3", "2", "1"]
+
+=== ROU-58 P0 What is decided goes to no other route
+# playwright tests/page/page-request-fallback.spec.ts RO-123, RO-124, tests/library/browsercontext-route.spec.ts RO-179, RO-180 (Apache-2.0)
+goto /empty.html
+repeat who=page,context <<
+repeat what=fulfill,abort <<<
+forget
+mock {who} **/{who}{what} note never
+mock {who} **/{who}{what} <<<<
+  note {what}
+  {what}
+>>>>
+mock {who} **/{who}{what} <<<<
+  note passes
+  fallback
+>>>>
+eval fetch('/{who}{what}').catch(() => {})
+events ["passes", "{what}"]
+>>>
+>>
+
+=== ROU-59 P1 A route that is asked once passes on once
+# playwright tests/page/page-request-fallback.spec.ts RO-126 (Apache-2.0)
+goto /empty.html
+mock page **/madeup.txt times=1 fulfill {"status": 200, "body": "fulfilled one"}
+mock page **/madeup.txt times=1 fallback
+want "fulfilled one" fetch('/madeup.txt').then(r => r.text())
+
+=== ROU-60 P0 The next route sees what changed
+# playwright tests/page/page-request-fallback.spec.ts RO-127, RO-128, RO-129, RO-130, RO-131, RO-132, RO-133 (Apache-2.0)
+goto /empty.html
+mock page **/echo?new <<
+  is {"method": "POST", "headers": {"foo": "bar", "gone": null}, "body": "{\"foo\":\"bar\"}"}
+  continue
+>>
+mock page **/echo?old fallback {"url": "/echo?new", "method": "POST", "add": {"foo": "bar", "gone": null}, "body": "{\"foo\":\"bar\"}"}
+want ["POST", "/echo?new", "bar", null, "{\"foo\":\"bar\"}"] <<
+  fetch('/echo?old', {method: 'PUT', headers: {gone: 'x'}, body: 'old'}).then(r => r.json()).then(r => [r.method, r.url, r.headers.foo, r.headers.gone ?? null, r.body])
+>>
+events []
+
+=== ROU-61 P0 A changed address chooses the next route
+# playwright tests/page/page-route.spec.ts RO-021, tests/library/browsercontext-route.spec.ts RO-178 (Apache-2.0)
+mock page **/foo <<
+  note foo
+  fallback {"url": "/bar"}
+>>
+mock page **/bar <<
+  note bar
+  is {"method": "GET"}
+  continue
+>>
+mock page **/foo <<
+  note first
+  fallback
+>>
+mock page **/empty.html <<
+  note empty
+  fallback {"url": "/foo"}
+>>
+goto /empty.html
+events ["empty", "first", "foo"]
+
+=== ROU-62 P0 The routes of a page come before those of its context
+# playwright tests/library/browsercontext-route.spec.ts RO-165, RO-167, RO-168, RO-177, RO-181, RO-182 (Apache-2.0)
+goto /empty.html
+mock context **/echo* <<
+  note context
+  is {"method": "GET", "type": "fetch"}
+  fulfill {"body": "context"}
+>>
+mock page **/echo?page fulfill {"body": "page"}
+mock page **/echo?both <<
+  note page
+  fallback
+>>
+want "page" fetch('/echo?page').then(r => r.text())
+want "context" fetch('/echo?both').then(r => r.text())
+want "context" fetch('/echo?other').then(r => r.text())
+events ["page", "context", "context"]
+
+=== ROU-63 P0 The first request of a popup has the routes of the context
+# playwright tests/library/browsercontext-route.spec.ts RO-184 (Apache-2.0)
+goto /empty.html
+mock context **/title.html fulfill {"type": "text/html", "body": "<title>ours</title>hello"}
+popup eval void window.open('/title.html')
+soon "ours" document.title
+want "hello" document.body.textContent
+
+=== ROU-64 P0 Requests of a worker
+# playwright tests/page/interception.spec.ts RO-157, RO-158, RO-159 (Apache-2.0)
+goto /empty.html
+route /w.js "Content-Type: text/javascript" body="onmessage = e => fetch(e.data).then(r => r.text()).then(postMessage)"
+eval () => { window.old = new Worker('/w.js'); window.ask = (w, u) => new Promise(done => { w.onmessage = e => done(e.data); w.postMessage(u) }); return ask(old, '/echo').then(() => 0) }
+mock page **/data.json fulfill {"body": "ours"}
+want "ours" ask(old, '{PREFIX}/data.json')
+want "ours" ask(new Worker('/w.js'), '{PREFIX}/data.json')
+mock page **/w.js fulfill {"type": "text/javascript", "body": "onmessage = () => postMessage('our worker')"}
+want "our worker" ask(new Worker('/w.js'), 'x')
+
+=== ROU-65 P1 A worker of another site loads its scripts
+# playwright tests/page/interception.spec.ts RO-162 (Apache-2.0)
+goto /empty.html
+route /lib.js "Content-Type: text/javascript" body="self.lib = 'loaded'"
+mock page **/* continue
+want "loaded" <<
+  new Promise(done => {
+    const source = new Blob(["importScripts('{CROSS}/lib.js'); postMessage(self.lib)"], {type: 'text/javascript'});
+    new Worker(URL.createObjectURL(source)).onmessage = e => done(e.data);
+  })
+>>
+
+=== ROU-66 P1 There is no cache while there is a route
+# playwright tests/page/interception.spec.ts RO-163, tests/library/browsercontext-route.spec.ts RO-183 (Apache-2.0)
+route /kept "Cache-Control: public, max-age=100000" "Access-Control-Allow-Origin: *" body=hello
+goto /empty.html
+eval fetch('/kept').then(r => r.text())
+eval fetch('/kept').then(r => r.text())
+requests /kept 1
+mock context **/kept <<
+  note asked
+  continue
+>>
+eval fetch('/kept').then(r => r.text())
+eval fetch('/kept').then(r => r.text())
+events ["asked", "asked"]
+requests /kept 3
+remove 0
+eval fetch('/kept').then(r => r.text())
+requests /kept 3
+
+=== ROU-67 P1 A document in an iframe of another process
+# playwright tests/page/page-route.spec.ts RO-031, tests/page/interception.spec.ts RO-151 (Apache-2.0)
+options args=--site-per-process
+goto /empty.html
+mock page {CROSS}/frame.html fulfill {"type": "text/html", "body": "<script>fetch('/inside').then(r => r.text()).then(t => document.body.textContent = t)</script>"}
+mock page {CROSS}/inside fulfill {"body": "from inside"}
+eval document.body.innerHTML = '<iframe src="{CROSS}/frame.html"></iframe>'
+expect frameLocator("iframe").locator("body") text "from inside"
+
+=== ROU-68 P0 A route that is taken away still decides what it has
+# playwright tests/library/unroute-behavior.spec.ts RO-186, RO-192 (Apache-2.0)
+goto /empty.html
+repeat who=page/1,context/3 <<
+forget
+mock {who.0} **/echo{who.0} <<<
+  note next
+  fulfill {"body": "next"}
+>>>
+mock {who.0} **/echo{who.0} <<<
+  note asked
+  wait {who.0}
+  fallback
+>>>
+start want "next" fetch('/echo{who.0}').then(r => r.text())
+soon-events ["asked"]
+remove {who.1}
+pending
+let {who.0}
+finish
+events ["asked", "next"]
+>>
+
+=== ROU-69 P0 All routes go away, and those that run are waited for
+# playwright tests/library/unroute-behavior.spec.ts RO-187, RO-188, RO-193, RO-194 (Apache-2.0)
+goto /empty.html
+repeat who=page,context <<
+forget
+mock {who} **/echo{who} note never
+mock {who} **/echo{who} <<<
+  note asked
+  wait {who}
+  note done
+  fallback
+>>>
+start eval fetch('/echo{who}').then(r => r.text())
+soon-events ["asked"]
+start unroute-all {who}
+pending
+let {who}
+finish
+events ["asked", "done"]
+eval fetch('/echo{who}').then(r => r.text())
+events ["asked", "done"]
+>>
+
+=== ROU-70 P0 A page closes while a route decides
+# playwright tests/library/unroute-behavior.spec.ts RO-190, RO-191, RO-196, RO-197, RO-198, RO-199 (Apache-2.0)
+goto /empty.html
+mock page **/echo <<
+  note asked
+  wait never
+>>
+eval void fetch('/echo')
+soon-events ["asked"]
+close page
+closed true
+
+=== ROU-71 P1 The routes of a page ask about its icon nobody
+# playwright tests/page/page-request-intercept.spec.ts RO-148 (Apache-2.0)
+goto /empty.html
+mock page **/* <<
+  note asked
+  continue
+>>
+eval new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = '/favicon.ico' })
+events []
+requests /favicon.ico 0
+
+=== ROU-72 P1 Requests of a page with a policy for its opener
+# playwright tests/page/page-request-continue.spec.ts RO-074 (Apache-2.0)
+route /strict "Cross-Origin-Opener-Policy: same-origin" "Cross-Origin-Embedder-Policy: require-corp" body=strict
+listen page request
+mock page **/* continue
+goto /strict status=200
+goto /empty.html
+goto /strict status=200
+soon-events ["request GET /strict", "request GET /empty.html", "request GET /strict"]
+
+=== ROU-73 P0 Requests of a service worker reach the routes of the context
+# playwright tests/library/chromium/chromium.spec.ts and docs/src/service-workers-experimental-network-events-js.md (Apache-2.0)
+goto /serviceworkers/fetch/sw.html
+eval window.activationPromise
+mock context **/style.css <<
+  is {"worker": true}
+  fulfill {"type": "text/css", "body": "ours"}
+>>
+want "ours" fetch('./style.css').then(r => r.text())
+events []
+
+=== ROU-74 P0 A redirect to another site that the browser asks about first
+# playwright tests/page/page-route.spec.ts RO-042 (Apache-2.0)
+goto /empty.html
+route /download status=302 "Location: {PREFIX}/file" "Access-Control-Allow-Origin: {PREFIX}" "Access-Control-Allow-Credentials: true"
+route /file body="file contents" "Access-Control-Allow-Origin: null" "Access-Control-Allow-Credentials: true"
+mock page **/never-matches continue
+want "file contents" fetch('{CROSS}/download', {credentials: 'include', headers: {'X-App-Version': '1.2.3'}}).then(r => r.text())
+
+=== ROU-75 P1 A request that was told of before there was a route
+# playwright tests/page/page-route.spec.ts RO-202 (Apache-2.0)
+route /sw.js "Content-Type: text/javascript" <<
+  self.oninstall = () => self.skipWaiting();
+  self.onactivate = e => e.waitUntil(self.clients.claim());
+  let go;
+  const wait = new Promise(done => go = done);
+  self.onmessage = () => go();
+  self.onfetch = e => {
+    if (e.request.url.endsWith('/echo'))
+      e.respondWith(wait.then(() => fetch(e.request)));
+  };
+>>
+goto /empty.html
+eval navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.controller || new Promise(done => navigator.serviceWorker.oncontrollerchange = done)).then(() => 0)
+mock page **/never-requested abort
+remove 0
+listen page request
+start want "GET" fetch('/echo').then(r => r.json()).then(r => r.method)
+soon-events ["request GET /echo"]
+mock page **/never-requested abort
+eval navigator.serviceWorker.controller.postMessage('go')
+finish
+
+=== ROU-76 P1 A redirect takes a cookie away
+# playwright tests/page/page-request-continue.spec.ts RO-082 (Apache-2.0)
+goto /empty.html
+eval document.cookie = 'foo=bar'
+route /there status=302 "Location: /delete-cookie"
+route /delete-cookie "Set-Cookie: foo=bar; expires=Thu, 01 Jan 1970 00:00:00 GMT"
+mock page **/there continue {"add": {}}
+goto /there
+goto /echo
+want true !JSON.parse(document.body.textContent).headers.cookie
+
+=== ROU-77 P1 An answer for what is loaded ahead
+# playwright tests/page/page-request-fulfill.spec.ts RO-115 (Apache-2.0)
+route /preload.html <<
+  <link rel="preload" href="/one-style.css" as="style" onload="this.rel = 'stylesheet'; window.preloaded = true">
+>>
+mock page **/one-style.css fulfill {"headers": {"custom": "value", "cache-control": "no-store"}, "type": "text/css; charset=utf-8", "body": "body { background-color: green; }"}
+wait-response /one-style.css goto /preload.html
+request /one-style.css {"responseHeaders": {"custom": "value"}}
+soon true window.preloaded
+soon "rgb(0, 128, 0)" getComputedStyle(document.body).backgroundColor
+
+=== ROU-78 P0 The body of a form with a file
+# playwright tests/page/page-request-intercept.spec.ts RO-147 (Apache-2.0)
+goto /empty.html
+mock page **/upload <<
+  is {"method": "POST", "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"blob\"\r\n\r\nhello\r\n--b--\r\n"}
+  fulfill {"body": "ok"}
+>>
+want "ok" fetch('/upload', {method: 'POST', headers: {'content-type': 'multipart/form-data; boundary=b'}, body: new Blob(['--b\r\nContent-Disposition: form-data; name="file"; filename="blob"\r\n\r\nhello\r\n--b--\r\n'])}).then(r => r.text())
+events []
+
+=== ROU-79 P1 A body that is no text
+# playwright tests/page/page-request-continue.spec.ts RO-072, tests/page/page-request-fallback.spec.ts RO-132 (Apache-2.0)
+goto /empty.html
+mock page **/echo <<
+  is {"bytes": [0, 1, 2, 255, 128]}
+  continue
+>>
+want 5 <<
+  fetch('/echo', {method: 'POST', body: new Uint8Array([0, 1, 2, 255, 128])}).then(r => r.json()).then(r => +r.headers['content-length'])
+>>
+events []
+
+=== ROU-80 P0 A server with a certificate that nobody trusts
+# playwright tests/library/browsercontext-route.spec.ts RO-172 (Apache-2.0)
+options insecure
+mock context **/* continue
+goto {HTTPS}/empty.html status=200

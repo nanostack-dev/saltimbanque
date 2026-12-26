@@ -223,7 +223,13 @@ func TestTooLongMessages(t *testing.T) {
 	c, b := connect(t)
 	log := make(chan string, 9)
 	s := c.Session("AB12")
-	s.Handle(func(method string, params json.RawMessage) { log <- fmt.Sprint(method, " ", len(params) > 0) })
+	s.Handle(func(method string, params json.RawMessage) {
+		text := string(params)
+		if len(text) > 100 {
+			text = "whole"
+		}
+		log <- method + " " + text
+	})
 	// send writes a message with a text of n bytes that is never whole in memory.
 	send := func(head string, n int, tail string) {
 		_, _ = io.WriteString(b.out, head)
@@ -241,9 +247,14 @@ func TestTooLongMessages(t *testing.T) {
 	}
 	send(`{"method":"E.fits","params":{"text":"`, maxEvent/2, `"},"sessionId":"AB12"}`)
 	send(`{"method":"E.request","params":{"requestId":"7.1","text":"`, 2*maxEvent, `"},"sessionId":"AB12"}`)
+	send(`{"method":"Fetch.requestPaused","params":{"requestId":"job-1.0","request":{"url":"`, maxEvent+1, `"},"frameId":"F0","resourceType":"Fetch","networkId":"8.2"},"sessionId":"AB12"}`)
+	send(`{"method":"Fetch.requestPaused","params":{"requestId":"job-1.0","request":{"url":"`, maxRequest+1, `"},"frameId":"F0","resourceType":"Fetch","networkId":"8.2"},"sessionId":"AB12"}`)
 	send(`{"garbage":"`, 2*maxEvent, `"}`)
 	b.send(`{"method":"E.last","params":{},"sessionId":"AB12"}`)
-	for _, want := range []string{"E.long false", "E.fits true", "E.request true", "E.last true"} {
+	for _, want := range []string{
+		"E.long ", "E.fits whole", `E.request {"requestId":"7.1"}`,
+		"Fetch.requestPaused whole", `Fetch.requestPaused {"requestId":"job-1.0","networkId":"8.2"}`, "E.last {}",
+	} {
 		if got := <-log; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}

@@ -1,0 +1,326 @@
+[
+ {
+  "id": "HAR-01",
+  "priority": "P0",
+  "title": "A recording answers by address and method, and its redirects are followed",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-068, HA-069, HA-078"
+ },
+ {
+  "id": "HAR-02",
+  "priority": "P0",
+  "title": "A recording answers all pages of a context",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-068"
+ },
+ {
+  "id": "HAR-03",
+  "priority": "P0",
+  "title": "What is not in the recording fails, or goes on",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-070, HA-071"
+ },
+ {
+  "id": "HAR-04",
+  "priority": "P1",
+  "title": "A recording without entries answers nothing",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-072"
+ },
+ {
+  "id": "HAR-05",
+  "priority": "P0",
+  "title": "A pattern keeps the other requests away from the recording",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-073, HA-074, HA-075"
+ },
+ {
+  "id": "HAR-06",
+  "priority": "P1",
+  "title": "A regular expression chooses the requests",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-077"
+ },
+ {
+  "id": "HAR-07",
+  "priority": "P1",
+  "title": "A route before the recording can change the address",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-076"
+ },
+ {
+  "id": "HAR-08",
+  "priority": "P0",
+  "title": "A page moves to where a recorded redirect ends",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-079"
+ },
+ {
+  "id": "HAR-09",
+  "priority": "P1",
+  "title": "A click follows a recorded redirect",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-080"
+ },
+ {
+  "id": "HAR-10",
+  "priority": "P1",
+  "title": "Back, forward and reload find the end of a recorded redirect",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-081, HA-082, HA-083"
+ },
+ {
+  "id": "HAR-11",
+  "priority": "P1",
+  "title": "A content can be in a file beside the recording",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-084"
+ },
+ {
+  "id": "HAR-12",
+  "priority": "P1",
+  "title": "Removing the routes stops a recording",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-098, HA-099"
+ },
+ {
+  "id": "HAR-13",
+  "priority": "P1",
+  "title": "The entry with the most equal headers answers",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-090"
+ },
+ {
+  "id": "HAR-14",
+  "priority": "P1",
+  "title": "A request without an answer in the recording gets none",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-100"
+ },
+ {
+  "id": "HAR-15",
+  "priority": "P1",
+  "title": "Recorded redirects that go round in a circle fail",
+  "upstream": "playwright server/harBackend.ts, no test"
+ },
+ {
+  "id": "HAR-16",
+  "priority": "P1",
+  "title": "Cookies of a recording are set",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-093, HA-094"
+ },
+ {
+  "id": "HAR-20",
+  "priority": "P0",
+  "title": "A recording has the browser, the pages and the requests",
+  "upstream": "playwright tests/library/har.spec.ts HA-001, HA-002, HA-003, HA-005, HA-007, HA-030, HA-031, HA-041, HA-062"
+ },
+ {
+  "id": "HAR-21",
+  "priority": "P0",
+  "title": "Redirects, and the parts of an address",
+  "upstream": "playwright tests/library/har.spec.ts HA-008, HA-009, HA-043"
+ },
+ {
+  "id": "HAR-22",
+  "priority": "P0",
+  "title": "The body of a request",
+  "upstream": "playwright tests/library/har.spec.ts HA-010, HA-011, HA-012, HA-036, HA-037"
+ },
+ {
+  "id": "HAR-23",
+  "priority": "P1",
+  "title": "The cookies of requests and answers",
+  "upstream": "playwright tests/library/har.spec.ts HA-013, HA-014, HA-015, HA-016, HA-017, HA-018"
+ },
+ {
+  "id": "HAR-24",
+  "priority": "P1",
+  "title": "What a route has changed, and requests that failed",
+  "upstream": "playwright tests/library/har.spec.ts HA-020, HA-033, HA-034, HA-035, HA-044"
+ },
+ {
+  "id": "HAR-25",
+  "priority": "P0",
+  "title": "The contents of a page, with their sizes",
+  "upstream": "playwright tests/library/har.spec.ts HA-021, HA-028, HA-029, HA-032, HA-038, HA-113"
+ },
+ {
+  "id": "HAR-26",
+  "priority": "P0",
+  "title": "An archive has the contents in files",
+  "upstream": "playwright tests/library/har.spec.ts HA-022, HA-025"
+ },
+ {
+  "id": "HAR-27",
+  "priority": "P1",
+  "title": "A recording without contents",
+  "upstream": "playwright tests/library/har.spec.ts HA-023, HA-024"
+ },
+ {
+  "id": "HAR-28",
+  "priority": "P0",
+  "title": "A pattern chooses what is recorded",
+  "upstream": "playwright tests/library/har.spec.ts HA-026, HA-027, HA-060"
+ },
+ {
+  "id": "HAR-29",
+  "priority": "P1",
+  "title": "The requests of a popup name its page",
+  "upstream": "playwright tests/library/har.spec.ts HA-039, HA-040"
+ },
+ {
+  "id": "HAR-30",
+  "priority": "P1",
+  "title": "The certificate of the server",
+  "upstream": "playwright tests/library/har.spec.ts HA-019, HA-042"
+ },
+ {
+  "id": "HAR-31",
+  "priority": "P1",
+  "title": "Requests of the client of a page",
+  "upstream": "playwright tests/library/har.spec.ts HA-050, HA-061"
+ },
+ {
+  "id": "HAR-32",
+  "priority": "P1",
+  "title": "Requests of a client without a browser",
+  "upstream": "playwright tests/library/har.spec.ts HA-051, HA-052, HA-053, HA-054, HA-063, HA-064, HA-065"
+ },
+ {
+  "id": "HAR-33",
+  "priority": "P1",
+  "title": "A recording does not wait for what never ends",
+  "upstream": "playwright tests/library/har.spec.ts HA-055, HA-056"
+ },
+ {
+  "id": "HAR-34",
+  "priority": "P2",
+  "title": "The type of each request",
+  "upstream": "playwright tests/library/har.spec.ts HA-059"
+ },
+ {
+  "id": "HAR-40",
+  "priority": "P0",
+  "title": "A recording answers what it has recorded",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-085, HA-086, HA-087, HA-091, HA-095, HA-096, HA-097"
+ },
+ {
+  "id": "HAR-41",
+  "priority": "P0",
+  "title": "A body chooses the entry",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-088"
+ },
+ {
+  "id": "HAR-42",
+  "priority": "P1",
+  "title": "A recording has the changes of the routes",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-089"
+ },
+ {
+  "id": "HAR-43",
+  "priority": "P1",
+  "title": "The boundary of a form does not count",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-092"
+ },
+ {
+  "id": "HAR-44",
+  "priority": "P1",
+  "title": "A recording has all cookies that an answer sets",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-093, HA-094"
+ },
+ {
+  "id": "HAR-45",
+  "priority": "P1",
+  "title": "A request that failed fails again",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-100"
+ },
+ {
+  "id": "HAR-50",
+  "priority": "P0",
+  "title": "A WebSocket has one entry, with its handshake and its messages",
+  "upstream": "playwright tests/library/har-websocket.spec.ts HA-101, HA-102, HA-103"
+ },
+ {
+  "id": "HAR-51",
+  "priority": "P1",
+  "title": "The messages of a WebSocket that is still open are in a file of their own",
+  "upstream": "playwright tests/library/har-websocket.spec.ts HA-104, HA-105"
+ },
+ {
+  "id": "HAR-52",
+  "priority": "P1",
+  "title": "A recording without contents has none of the messages",
+  "upstream": "playwright tests/library/har-websocket.spec.ts HA-106"
+ },
+ {
+  "id": "HAR-53",
+  "priority": "P1",
+  "title": "A WebSocket that fails has a reason",
+  "upstream": "playwright tests/library/har-websocket.spec.ts HA-107, HA-108"
+ },
+ {
+  "id": "HAR-54",
+  "priority": "P1",
+  "title": "A recording has what goes over the network beside a route",
+  "upstream": "playwright tests/library/har-websocket.spec.ts HA-109, HA-110, HA-111"
+ },
+ {
+  "id": "HAR-55",
+  "priority": "P1",
+  "title": "A small recording has the messages, without their times",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "HAR-90",
+  "priority": "P2",
+  "title": "An archive with a path out of its directory is refused",
+  "upstream": "playwright tests/library/browsercontext-har.spec.ts HA-114"
+ },
+ {
+  "id": "HAR-91",
+  "priority": "P2",
+  "title": "The time of an entry is that of the browser",
+  "upstream": "playwright tests/library/har.spec.ts HA-006"
+ },
+ {
+  "id": "HAR-92",
+  "priority": "P1",
+  "title": "A recording of a persistent context",
+  "upstream": "playwright tests/library/har.spec.ts HA-004"
+ },
+ {
+  "id": "HAR-93",
+  "priority": "P2",
+  "title": "The address and the certificate of an answer, HTTP/2 included",
+  "upstream": "playwright tests/library/har.spec.ts HA-045, HA-046, HA-047"
+ },
+ {
+  "id": "HAR-94",
+  "priority": "P2",
+  "title": "No entry for the icon of a page",
+  "upstream": "playwright tests/library/har.spec.ts HA-048"
+ },
+ {
+  "id": "HAR-95",
+  "priority": "P1",
+  "title": "Two contexts write two files",
+  "upstream": "playwright tests/library/har.spec.ts HA-049"
+ },
+ {
+  "id": "HAR-96",
+  "priority": "P1",
+  "title": "A context closes although its file cannot be written",
+  "upstream": "playwright tests/library/har.spec.ts HA-057"
+ },
+ {
+  "id": "HAR-97",
+  "priority": "P2",
+  "title": "A file of more than 512 MB",
+  "upstream": "playwright tests/library/har.spec.ts HA-058"
+ },
+ {
+  "id": "HAR-98",
+  "priority": "P2",
+  "title": "A directory of its own for the contents",
+  "upstream": "playwright tests/library/har.spec.ts HA-066, HA-067"
+ },
+ {
+  "id": "HAR-99",
+  "priority": "P2",
+  "title": "Contents that come while the file is written",
+  "upstream": "playwright tests/library/har.spec.ts HA-115"
+ },
+ {
+  "id": "HAR-89",
+  "priority": "P2",
+  "title": "An environment variable leaves the messages of WebSockets out",
+  "upstream": "playwright tests/library/har-websocket.spec.ts HA-112"
+ }
+]

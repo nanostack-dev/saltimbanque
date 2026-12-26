@@ -22,13 +22,21 @@ func (l *Locator) Uncheck(ctx context.Context, opts ...ActionOption) error {
 	return l.setChecked(ctx, "uncheck", false, opts)
 }
 
+// SetChecked is Check or Uncheck.
+func (l *Locator) SetChecked(ctx context.Context, checked bool, opts ...ActionOption) error {
+	if checked {
+		return l.Check(ctx, opts...)
+	}
+	return l.Uncheck(ctx, opts...)
+}
+
 func (l *Locator) setChecked(ctx context.Context, op string, want bool, opts []ActionOption) error {
 	cfg, err := newActionConfig(op, opts)
 	if err != nil {
 		return l.invalidOption(op, err)
 	}
 	g := &pointer{cfg: cfg}
-	return l.gesture(ctx, op, func(ctx context.Context, s *spot) error {
+	return l.gesture(ctx, op, cfg.force, func(ctx context.Context, s *spot) error {
 		state := injected.ReadChecked
 		if !want {
 			state = injected.ReadUnchecked

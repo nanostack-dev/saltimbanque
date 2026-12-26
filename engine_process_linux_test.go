@@ -58,7 +58,7 @@ func TestHelpersAreCollected(t *testing.T) {
 		}
 		content(t, pageOf(t, b), "<p>x")
 		if i%2 == 0 {
-			killTree(b.proc.cmd.Process)
+			killTree(processOf(b).cmd.Process)
 		}
 		if err := b.Close(); err != nil {
 			t.Error(err)

@@ -42,14 +42,19 @@ func (r *runner) pageOf(s *Step) (page, error) {
 
 // pathTo lists the hops to the element: iframes, then within, then the target.
 func pathTo(s *Step) []lookup {
-	var path []lookup
-	for _, f := range s.Frame {
-		path = append(path, lookup{target: f, frame: true})
-	}
+	path := framesOf(s.Frame)
 	if s.Within != nil {
 		path = append(path, lookup{target: *s.Within})
 	}
 	return append(path, lookup{target: *s.target()})
+}
+
+func framesOf(frames Frames) []lookup {
+	var path []lookup
+	for _, f := range frames {
+		path = append(path, lookup{target: f, frame: true})
+	}
+	return path
 }
 
 func (r *runner) open(ctx context.Context, p page, a *action) error {
@@ -57,18 +62,24 @@ func (r *runner) open(ctx context.Context, p page, a *action) error {
 	if err != nil {
 		return err
 	}
-	status, err := p.open(ctx, address)
-	if err == nil && status >= 400 {
-		r.warn(a.result, fmt.Sprintf("the server answered with status %d", status))
-	}
-	return err
+	return r.expecting(p, a, r.withDialog(a, func(ctx context.Context) error {
+		status, err := p.open(ctx, address)
+		if err != nil && r.refusedToLeave() && ctx.Err() == nil {
+			return nil // as the step asks
+		}
+		if err == nil && status >= 400 {
+			r.warn(a.result, fmt.Sprintf("the server answered with status %d", status))
+		}
+		return err
+	}))(ctx)
 }
 
 func (r *runner) press(ctx context.Context, p page, a *action) error {
-	if a.On == nil {
-		return p.press(ctx, a.Press)
+	press := p.press
+	if a.On != nil {
+		press = p.find(pathTo(&a.Step)).press
 	}
-	return p.find(pathTo(&a.Step)).press(ctx, a.Press)
+	return r.expecting(p, a, r.withDialog(a, func(ctx context.Context) error { return press(ctx, a.Press) }))(ctx)
 }
 
 func (r *runner) setChecked(ctx context.Context, p page, a *action) error {
@@ -232,10 +243,7 @@ func (r *runner) click(ctx context.Context, p page, a *action) error {
 		how.count = *a.Count
 	}
 	element := p.find(pathTo(&a.Step))
-	click := func(ctx context.Context) error { return element.click(ctx, how) }
-	if a.Dialog != nil {
-		click = r.withDialog(*a.Dialog, click)
-	}
+	click := r.expecting(p, a, r.withDialog(a, func(ctx context.Context) error { return element.click(ctx, how) }))
 	switch {
 	case a.Opens != "":
 		opened, err := p.popup(ctx, click)
@@ -296,33 +304,13 @@ func (c *countingReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// withDialog runs action and waits for the dialog that it must open.
-func (r *runner) withDialog(answer Answer, action func(context.Context) error) func(context.Context) error {
-	return func(ctx context.Context) error {
-		awaited := &awaitedDialog{answer: answer, opened: make(chan struct{})}
-		r.setAwaited(awaited)
-		defer r.setAwaited(nil)
-		if err := action(ctx); err != nil {
-			return err
-		}
-		select {
-		case <-awaited.opened:
-			return nil
-		case <-ctx.Done():
-			return &saltimbanque.Error{Op: "click", Kind: saltimbanque.ErrExpectation, Reason: "the click opened no dialog", Err: ctx.Err()}
-		}
-	}
-}
-
-func (r *runner) setAwaited(d *awaitedDialog) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.awaited = d
-}
-
 // meet prepares a page before the next step: the page of the run, and each page that opens.
 func (r *runner) meet(p page) {
 	r.stops = append(r.stops, p.watch(r.answerDialog, r.noteRefused))
+	for i := range r.script.Overlays {
+		o := &r.script.Overlays[i]
+		r.stops = append(r.stops, p.closeOverlay(o.pathTo(o.When), o.pathTo(o.Click)))
+	}
 }
 
 // noteRefused runs on a goroutine of the engine and must not block.
@@ -334,40 +322,6 @@ func (r *runner) noteRefused(name string) {
 		return
 	}
 	r.refused = append(r.refused, refusal{r.cause, r.short(name, longestQuote)})
-}
-
-// answerDialog runs on a goroutine of the engine and must not block.
-func (r *runner) answerDialog(d dialog) (err error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	leaving := d.Type() == "beforeunload"
-	if awaited := r.awaited; awaited != nil && !leaving {
-		r.awaited = nil // the next dialog of the same click is not declared
-		switch {
-		case !awaited.answer.Accept:
-			err = d.Dismiss()
-		case awaited.answer.Text != nil:
-			err = d.Accept(*awaited.answer.Text)
-		default:
-			err = d.Accept()
-		}
-		close(awaited.opened)
-		return err
-	}
-	seen := Dialog{Step: r.cause, Type: d.Type(), Answer: "dismissed"}
-	if leaving {
-		seen.Answer = "accepted"
-		err = d.Accept()
-	} else {
-		err = d.Dismiss()
-	}
-	if len(r.dialogs) == maxKept {
-		r.leftDialogs++
-		return err
-	}
-	seen.Message = r.short(d.Message(), maxShown)
-	r.dialogs = append(r.dialogs, seen)
-	return err
 }
 
 // notice reports the dialogs, downloads and pages that no step declared, at the step that caused
@@ -387,11 +341,12 @@ func (r *runner) notice(last bool) {
 		}
 		r.warn(res, text)
 	}
+	r.tellNotes()
 	for _, d := range dialogs {
 		res := &r.result.Steps[d.Step]
 		text := fmt.Sprintf("a dialog that the step does not declare was %s: %s %s", d.Answer, d.Type, quote(r.short(d.Message, longestQuote)))
-		if d.Type != "beforeunload" && res.Verb == Click {
-			text += "; to answer it, add dialog to the click"
+		if slices.Contains(res.Verb.options(), "dialog") {
+			text += fmt.Sprintf("; to answer it, add dialog to the %s", res.Verb)
 		}
 		r.warn(res, text)
 	}

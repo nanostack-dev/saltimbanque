@@ -45,6 +45,7 @@ func TestDocumentLeavesBeforeTheText(t *testing.T) {
 // A form that saves when the focus leaves a field can lock the next one for that time. A date
 // field locks itself when it gets the focus, and takes the keys all the same.
 func TestTypingWaitsForALockedField(t *testing.T) {
+	t.Parallel()
 	p := openPage(t)
 	const page = `<input id=a><input id=b><script>window.keys = '';
 		window.lock = () => { b.readOnly = true; setTimeout(() => { b.readOnly = false }, 150) }</script>`
@@ -144,6 +145,7 @@ func TestKeyboardWaitsForTheNavigation(t *testing.T) {
 	for name, act := range map[string]func() error{
 		"press": func() error { return p.Keyboard().Press(testContext(t), "Enter") },
 		"type":  func() error { return p.Keyboard().Type(testContext(t), "a\n") },
+		"down":  func() error { return p.Keyboard().Down(testContext(t), "Enter") },
 	} {
 		openAt(t, p, srv.Prefix+"/form.html")
 		do(t, p.Locator("input").Focus(testContext(t)))

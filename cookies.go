@@ -11,16 +11,21 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
 
-// StorageState holds cookies and local storage, in Playwright's JSON format.
+// StorageState is what a context keeps: cookies, local storage, and with options databases,
+// files and passkeys. It has Playwright's JSON format.
 //
 //saltimbanquetest:plain
 type StorageState struct {
 	Cookies []Cookie        `json:"cookies"`
 	Origins []OriginStorage `json:"origins"`
+
+	// Passkeys come with IncludePasskeys. A context that gets some has them installed.
+	Passkeys []Passkey `json:"credentials,omitempty"`
 }
 
 // Cookie is a browser cookie.
@@ -43,10 +48,17 @@ type Cookie struct {
 	URL string `json:"-"`
 }
 
-// OriginStorage is the local storage of one origin.
+// OriginStorage is what one origin keeps. The databases and the files are as Playwright writes
+// them.
 type OriginStorage struct {
-	Origin       string      `json:"origin"`
-	LocalStorage []NameValue `json:"localStorage"`
+	Origin       string          `json:"origin"`
+	LocalStorage []NameValue     `json:"localStorage"`
+	IndexedDB    json.RawMessage `json:"indexedDB,omitempty"` // see IncludeIndexedDB
+	OPFS         json.RawMessage `json:"opfs,omitempty"`      // see IncludeOPFS
+}
+
+func (o *OriginStorage) empty() bool {
+	return len(o.LocalStorage) == 0 && len(o.IndexedDB) <= len("[]") && len(o.OPFS) <= len("[]")
 }
 
 // NameValue is one entry of local storage.
@@ -87,7 +99,7 @@ func LoadStorageState(path string) (*StorageState, error) {
 	d.DisallowUnknownFields()
 	var s StorageState
 	if err := d.Decode(&s); err != nil {
-		return fail(ErrInvalid, fmt.Errorf("the file holds something else than cookies and local storage: %w", err))
+		return fail(ErrInvalid, fmt.Errorf("the file holds something else than cookies, the storage of origins and passkeys: %w", err))
 	}
 	return &s, nil
 }
@@ -185,6 +197,13 @@ func (c *BrowserContext) contextError(err error) error {
 }
 
 func (c *BrowserContext) cookies(ctx context.Context) ([]Cookie, error) {
+	// A cookie that a script has just set can still be on its way. To read them there goes the
+	// same way, behind it.
+	var pages sync.WaitGroup
+	for _, p := range c.Pages() {
+		pages.Go(func() { p.evalInFrames(ctx, "() => { document.cookie; }") })
+	}
+	pages.Wait()
 	jar, err := c.driver.Cookies(ctx)
 	if err != nil {
 		return nil, c.contextError(err)

@@ -1,0 +1,207 @@
+=== PER-01 P0 Cookies of a browser with a profile
+# playwright tests/library/defaultbrowsercontext-1.spec.ts:26 DC-001, DC-002, DC-003, DC-028 (Apache-2.0)
+persistent temporary
+pages 1
+url about:blank
+goto /empty.html
+want "username=John Doe" () => { document.cookie = 'username=John Doe'; return document.cookie; }
+cookies [{"name":"username","value":"John Doe","domain":"localhost","path":"/","expires":"session","httpOnly":false,"secure":false}]
+clear-cookies
+add-cookies [{"url":"{PREFIX}/empty.html","name":"cookie1","value":"1","sameSite":"Lax"},{"url":"{PREFIX}/empty.html","name":"cookie2","value":"2"}]
+want "cookie1=1; cookie2=2" document.cookie
+clear-cookies
+reload
+cookies []
+want "" document.cookie
+
+=== PER-02 P0 Size and user agent, in each page
+# playwright tests/library/defaultbrowsercontext-1.spec.ts:92 DC-004, DC-005, DC-006 (Apache-2.0)
+persistent temporary viewport=456x789 scale=3 agent=foobar
+viewport-size 456x789
+want [456,789,3,"foobar"] [innerWidth, innerHeight, devicePixelRatio, navigator.userAgent]
+goto /empty.html
+sent /empty.html {"user-agent":"foobar"}
+new-page
+viewport-size 456x789
+want [456,789,3,"foobar"] [innerWidth, innerHeight, devicePixelRatio, navigator.userAgent]
+
+=== PER-03 P0 A phone
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:24 DC-012, DC-013 (Apache-2.0)
+persistent temporary viewport=320x480 mobile touch
+goto /empty.html
+want 980 innerWidth
+goto /mobile.html
+want true 'ontouchstart' in window
+
+=== PER-04 P0 Scripts and their policy
+# playwright tests/library/defaultbrowsercontext-1.spec.ts:116 DC-007, DC-008 (Apache-2.0)
+persistent temporary csp
+goto /csp.html
+script-tag content window.__injected = 42;
+want [42,42] [__injected, __inlineScriptValue]
+persistent temporary noscript
+goto data:text/html,<script>something='forbidden'</script>
+fails any text="something is not defined" eval something
+
+=== PER-05 P0 Media, language and time zone
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:36 DC-014, DC-015, DC-016, DC-017, DC-018, DC-019 (Apache-2.0)
+persistent temporary color=dark motion=reduce colors=active contrast=more locale=fr-FR timezone=America/Jamaica
+matches false (prefers-color-scheme: light)
+matches true (prefers-color-scheme: dark)
+matches true (prefers-reduced-motion: reduce)
+matches false (prefers-reduced-motion: no-preference)
+matches true (forced-colors: active)
+matches false (forced-colors: none)
+matches true (prefers-contrast: more)
+matches false (prefers-contrast: no-preference)
+want ["fr-FR","Sat Nov 19 2016 13:12:34 GMT-0500"] [navigator.language, new Date(1479579154987).toString().slice(0, 33)]
+
+=== PER-06 P0 Position, permissions, headers and certificates
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:77 DC-020, DC-021, DC-022 (Apache-2.0)
+persistent temporary position=10,10 permissions=geolocation headers={"foo":"bar"} insecure
+goto /empty.html
+sent /empty.html {"foo":"bar"}
+want [10,10] () => new Promise(done => navigator.geolocation.getCurrentPosition(p => done([p.coords.latitude, p.coords.longitude])))
+goto {HTTPS}/empty.html
+
+=== PER-07 P0 Without a network, and a download
+# playwright tests/library/defaultbrowsercontext-1.spec.ts:149 DC-010, DC-011 (Apache-2.0)
+persistent temporary offline
+fails navigation goto /empty.html
+persistent temporary downloads
+route /download "Content-Type: application/octet-stream" "Content-Disposition: attachment" body="Hello world"
+content <a href="{PREFIX}/download">download</a>
+download click a
+downloaded body="Hello world"
+
+=== PER-08 P0 What the profile keeps
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:127 DC-023, DC-025, DC-026, DC-027 (Apache-2.0)
+persistent mine
+goto /empty.html
+eval () => { localStorage.hey = 'hello'; document.cookie = 'kept=yes; max-age=3600'; document.cookie = 'lost=yes'; }
+goto /empty.html
+close context
+persistent mine
+pages 1
+goto about:blank
+url about:blank
+goto /empty.html
+want ["hello","kept=yes"] [localStorage.hey, document.cookie]
+persistent yours
+goto /empty.html
+want [null,""] [localStorage.hey ?? null, document.cookie]
+
+=== PER-09 P0 An address among the arguments, and spaces in one
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:189 DC-029, playwright tests/library/chromium/chromium.spec.ts:149 CR-009 (Apache-2.0)
+fails any text="is not a switch|can not specify page" persistent temporary arg={PREFIX}/empty.html
+persistent temporary arg="--user-agent=I am Foo"
+want "I am Foo" navigator.userAgent
+
+=== PER-10 P0 The end of the context, and another context of the browser
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:237 DC-033, DC-039, DC-041 (Apache-2.0)
+persistent temporary
+goto /empty.html
+eval () => { document.cookie = 'a=1'; }
+dialog accept
+content <button onclick="alert('Alert')">Button</button>
+click button
+soon-dialogs ["alert: Alert"]
+listen context close
+close context
+soon-events ["first close"]
+pages 0
+persistent temporary
+other-context
+goto data:text/html,<title>Title</title>
+title Title
+close browser
+pages 0
+close context
+
+=== PER-11 P0 Storage that a private window does not have
+# playwright tests/library/defaultbrowsercontext-2.spec.ts:317 DC-040, DC-042 (Apache-2.0)
+persistent temporary
+goto /empty.html
+eval async () => { await (await caches.open('cache')).put('/meta', new Response('payload')); }
+reload
+want "payload" async () => (await (await (await caches.open('cache')).match('/meta')).text())
+want "" async () => (await navigator.storage.getDirectory()).name
+
+=== PER-12 P0 The background script of an extension
+# playwright tests/library/chromium/extensions.spec.ts:101 CR-037 (Apache-2.0)
+persistent temporary extension=simple timezone=Asia/Tokyo
+service-workers ["index.js"]
+hear-workers running
+worker 0 soon 42 () => self.MAGIC
+worker 0 want {"timezone":"Asia/Tokyo","localDate":"2030-01-01T14:00:00.000Z"} () => self.initialTimezone
+
+=== PER-13 P0 What the content script of an extension writes
+# playwright tests/library/chromium/extensions.spec.ts:178 CR-040 (Apache-2.0)
+persistent temporary extension=with-logging
+listen page console
+goto /empty.html
+soon-events ["console log Test console log from a third-party execution context"]
+
+=== PER-14 P0 Requests of the background script
+# playwright tests/library/chromium/extensions.spec.ts:134 CR-039, CR-041 (Apache-2.0)
+persistent temporary extension=simple agent=MyTestAgent/1.0
+service-workers ["index.js"]
+hear-workers running
+listen context request-worker response
+worker 0 soon 42 () => self.MAGIC
+worker 0 want 200 async () => (await fetch('{PREFIX}/empty.html', { method: 'POST', body: 'foobar', headers: { 'X-FOOBAR': 'KEKBAR' } })).status
+sent /empty.html {"user-agent":"MyTestAgent/1.0","x-foobar":"KEKBAR"}
+soon-events ["started index.js","worker request-worker /empty.html index.js","worker response 200 /empty.html"]
+
+=== PER-15 P0 A login, routes and a recording in a profile
+# playwright tests/library/defaultbrowsercontext-1.spec.ts:130 DC-009, playwright tests/library/defaultbrowsercontext-2.spec.ts:252 DC-037 (Apache-2.0)
+persistent temporary login={"user": "ada", "password": "secret"}
+route /closed auth=ada:secret body="<title>Inside</title>"
+goto /closed status=200
+title "Inside"
+mock context **/api fulfill {"body": "from the route"}
+want "from the route" fetch('/api').then(r => r.text())
+fetch GET /closed
+answer {"status": 200}
+new-page
+goto /empty.html
+want "from the route" fetch('/api').then(r => r.text())
+replay page har-fulfill.har
+goto http://no.playwright/
+want "foo" window.value
+want-on body "rgb(255, 0, 0)" e => getComputedStyle(e).backgroundColor
+
+=== PER-16 P0 A login and routes for the service worker of a profile
+# saltimbanque, measured on Playwright 1.66.1
+persistent temporary login={"user": "ada", "password": "secret"}
+route /closed auth=ada:secret body=inside
+mock context **/api fulfill {"body": "from the route"}
+route /sw.js "Content-Type: text/javascript" <<
+onmessage = e => e.waitUntil((async () => {
+  const text = async path => (await fetch(path)).text();
+  e.source.postMessage([await text('/closed'), await text('/api')]);
+})());
+>>
+goto /empty.html
+want ["inside", "from the route"] <<
+async () => {
+  const answer = new Promise(done => navigator.serviceWorker.onmessage = e => done(e.data));
+  await navigator.serviceWorker.register('/sw.js');
+  (await navigator.serviceWorker.ready).active.postMessage('');
+  return answer;
+}
+>>
+
+=== PER-17 P0 A profile goes through a proxy
+# saltimbanque, measured on Playwright 1.66.1
+proxy-login ada:secret
+persistent temporary proxy={"server": "{PREFIX}", "user": "ada", "password": "secret", "bypass": ["localhost"]}
+goto http://one.test/title.html status=200
+title "Woof-Woof"
+goto /title.html
+fetch GET http://two.test/title.html
+answer {"status": 200}
+proxied ["one.test:80", "two.test:80"]
+other-context
+goto http://three.test/title.html
+proxied ["three.test:80"]

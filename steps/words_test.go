@@ -13,13 +13,17 @@ func TestWordsGiveUsefulAdvice(t *testing.T) {
 		words map[string]string
 		known []string
 	}{
-		"verb":   {verbWords, verbNames()},
-		"option": {optionWords, names(stepFields)},
-		"target": {targetWords, names(targetFields)},
-		"top":    {scriptWords, append(names(scriptFields), "steps")},
-		"role":   {roleWords, roles},
-		"state":  {stateWords, states},
-		"key":    {keyWords, namedKeys},
+		"verb":    {verbWords, verbNames()},
+		"option":  {optionWords, names(stepFields)},
+		"target":  {targetWords, names(targetFields)},
+		"overlay": {overlayWords, names(overlayFields)},
+		"top":     {scriptWords, append(names(scriptFields), "steps")},
+		"role":    {roleWords, roles},
+		"state":   {stateWords, states},
+		"clock":   {clockWords, names(clockKeys)},
+		"key":     {keyWords, namedKeys},
+
+		"credential": {credentialWords, names(credentialKeys)},
 	} {
 		for word, advice := range tt.words {
 			if bare(word) != word {
@@ -52,7 +56,7 @@ func TestWordsOfOtherToolsGetHelp(t *testing.T) {
 			back forward maximize_window close quit submit save_screenshot get_text is_displayed
 			find_by_text query_by_role get_all_by_role find_by_label_text get_by_placeholder_text get_by_display_value keyboard
 			triple_click tab select_options unhover paste to_be_in_the_document to_have_text_content wait_for_element_to_be_removed
-			if loop repeat sleep pause scroll drag swipe`,
+			if loop repeat sleep pause scroll drop drag_by swipe`,
 		"option": `timeout force has_text regex equals not visible iframe in inside file download popup alert as into if_exists times
 			description with label wait`,
 		"target": `id class_name xpath css_selector tag_name link_text aria_label data_testid data_cy test_id alt_text level index

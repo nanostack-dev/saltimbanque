@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 type actionConfig struct {
@@ -17,6 +18,9 @@ type actionConfig struct {
 	trial     bool
 	noWait    bool
 	secret    bool
+	noScroll  bool
+	delay     time.Duration
+	steps     int // 0: not given
 }
 
 // ActionOption configures an action. An action refuses an option that it cannot use,
@@ -41,17 +45,29 @@ func (o actionOption) applySelect(c *selectConfig) { o.applyAction(&c.actionConf
 // optionsOf tells which options an action takes. No option may be ignored in silence, so
 // an action refuses all others.
 var optionsOf = map[string][]string{
-	"click":        {"Button", "ClickCount", "Modifiers", "At", "Force", "Trial", "NoWait"},
-	"double click": {"Button", "Modifiers", "At", "Force", "Trial", "NoWait"},
-	"hover":        {"Modifiers", "At", "Force", "Trial"},
-	"check":        {"At", "Force", "Trial", "NoWait"},
-	"uncheck":      {"At", "Force", "Trial", "NoWait"},
-	"drag":         {"From", "At", "Force", "Trial", "NoWait"},
+	"click":        {"Button", "ClickCount", "Modifiers", "At", "Delay", "Steps", "Force", "Trial", "NoWait", "NoScroll"},
+	"double click": {"Button", "Modifiers", "At", "Delay", "Steps", "Force", "Trial", "NoWait", "NoScroll"},
+	"tap":          {"Modifiers", "At", "Force", "Trial", "NoWait", "NoScroll"},
+	"hover":        {"Modifiers", "At", "Force", "Trial", "NoScroll"},
+	"check":        {"At", "Force", "Trial", "NoWait", "NoScroll"},
+	"uncheck":      {"At", "Force", "Trial", "NoWait", "NoScroll"},
+	"drag":         {"From", "At", "Steps", "Force", "Trial", "NoWait", "NoScroll"},
+	"drag by":      {"From", "Steps", "Force", "Trial", "NoWait", "NoScroll"},
 	"fill":         {"Force", "Trial", "NoWait", "Secret"},
 	"clear":        {"Force", "Trial", "NoWait"},
-	"type":         {"Trial", "NoWait", "Secret"},
-	"press":        {"Trial", "NoWait"},
+	"type":         {"Delay", "Trial", "NoWait", "Secret"},
+	"press":        {"Delay", "Trial", "NoWait"},
 	"select":       {"Force", "Trial", "NoWait"},
+	"select text":  {"Force"},
+	"drop":         {"At", "Trial"},
+
+	"keyboard press":     {"Delay"},
+	"keyboard type":      {"Delay"},
+	"mouse click":        {"Button", "ClickCount", "Delay"},
+	"mouse double click": {"Button", "Delay"},
+	"mouse down":         {"Button", "ClickCount"},
+	"mouse up":           {"Button", "ClickCount"},
+	"mouse move":         {"Steps"},
 }
 
 func newActionConfig(op string, opts []ActionOption) (actionConfig, error) {
@@ -72,6 +88,12 @@ func (c *actionConfig) check(op string) error {
 	}
 	if c.count < 0 {
 		return fmt.Errorf("%w: a click count of %d", ErrInvalid, c.count)
+	}
+	if c.delay < 0 {
+		return fmt.Errorf("%w: a delay of %v", ErrInvalid, c.delay)
+	}
+	if slices.Contains(c.given, "Steps") && c.steps < 1 {
+		return fmt.Errorf("%w: a mouse that moves in %d steps", ErrInvalid, c.steps)
 	}
 	if c.button == "" {
 		c.button = "left"
@@ -119,6 +141,25 @@ func Trial() ActionOption {
 	return actionOption{"Trial", func(c *actionConfig) { c.trial = true }}
 }
 
+// Delay is the time between the press and the release of a button or a key. In a double
+// click and in a text it also passes before the next press. A page that leaves meanwhile has
+// got the press, so the click counts.
+//
+//	err := page.GetByText("Hold me").Click(ctx, saltimbanque.Delay(time.Second))
+func Delay(d time.Duration) ActionOption {
+	return actionOption{"Delay", func(c *actionConfig) { c.delay = d }}
+}
+
+// Steps is the number of mouse moves on the way, for a page that follows the mouse.
+func Steps(n int) ActionOption {
+	return actionOption{"Steps", func(c *actionConfig) { c.steps = n }}
+}
+
+// NoScroll does not scroll to the element: the action fails when it stays out of view.
+func NoScroll() ActionOption {
+	return actionOption{"NoScroll", func(c *actionConfig) { c.noScroll = true }}
+}
+
 // NoWait returns before a navigation that the action started has committed. The
 // click itself is still verified, unless a navigation starts before the page can tell.
 func NoWait() ActionOption {
@@ -139,19 +180,27 @@ type selectConfig struct {
 // SelectArg is an argument of SelectOption: a Choice or an ActionOption.
 type SelectArg interface{ applySelect(*selectConfig) }
 
-// Choice picks an option of a select element: set exactly one field.
+// Choice picks an option of a select element. All fields that are set must match.
 type Choice struct {
-	Label string
-	Value *string
-	Index *int
+	Option string // the value or the visible label
+	Label  string
+	Value  *string
+	Index  *int
 }
 
 func (c Choice) applySelect(cfg *selectConfig) { cfg.choices = append(cfg.choices, c) }
 
-// Label, Value and Index build a Choice.
+// Option picks by the value or by the visible label, whichever fits first.
+func Option(valueOrLabel string) Choice { return Choice{Option: valueOrLabel} }
+
+// Label picks by the visible label.
 func Label(s string) Choice { return Choice{Label: s} }
+
+// Value picks by the attribute value.
 func Value(s string) Choice { return Choice{Value: &s} }
-func Index(i int) Choice    { return Choice{Index: &i} }
+
+// Index picks by the place in the list, counted from 0.
+func Index(i int) Choice { return Choice{Index: &i} }
 
 func newSelectConfig(op string, args []SelectArg) (selectConfig, error) {
 	var cfg selectConfig

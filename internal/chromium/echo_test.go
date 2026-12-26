@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,8 +16,9 @@ import (
 )
 
 // answeringBrowser returns a page of a browser that is only an echo: each command gets the
-// answer true, and no event ever comes.
-func answeringBrowser(t *testing.T) *Page {
+// answer true, and no event ever comes. It refuses each command of notYet once, as while a
+// document commits.
+func answeringBrowser(t *testing.T, notYet ...string) *Page {
 	t.Helper()
 	messages, theirs := io.Pipe()
 	commands, ours := io.Pipe()
@@ -30,10 +32,16 @@ func answeringBrowser(t *testing.T) *Page {
 			var c struct {
 				ID        int64  `json:"id"`
 				SessionID string `json:"sessionId"`
+				Method    string `json:"method"`
 			}
 			if err := json.Unmarshal(raw[:len(raw)-1], &c); err != nil {
 				t.Error(err)
 				return
+			}
+			if i := slices.Index(notYet, c.Method); i >= 0 {
+				notYet = slices.Delete(notYet, i, i+1)
+				fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"error":{"code":-32000,"message":"Not attached to an active page"}}`+"\x00", c.ID, c.SessionID)
+				continue
 			}
 			fmt.Fprintf(theirs, `{"id":%d,"sessionId":%q,"result":{"result":{"type":"boolean","value":true}}}`+"\x00", c.ID, c.SessionID)
 		}
@@ -90,5 +98,19 @@ func TestDownloadOfADiscardedPage(t *testing.T) {
 	p.browser.onDownloadBegin(downloadBeginEvent{FrameID: p.main.id, GUID: "b"})
 	if files := p.context.files; len(files) != 1 || !files["a"] {
 		t.Errorf("files that stay: %v", files)
+	}
+}
+
+// On a busy machine, the first document of a new page can still commit when the video begins.
+func TestVideoBeginsWhileADocumentCommits(t *testing.T) {
+	const start = "Page.startScreenRecording"
+	p := answeringBrowser(t, start, start)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	p.recordings = []*recording{{root: p.browser.root, page: p, begun: make(chan struct{})}}
+	r := p.recordings[0]
+	r.begin(p, func() {})
+	if err := r.ready(ctx); err != nil {
+		t.Error(err)
 	}
 }

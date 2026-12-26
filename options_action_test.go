@@ -17,11 +17,12 @@ import (
 // Every action takes the options that it can use and refuses the others. The table is
 // written again here, by the names of the methods.
 func TestOptionsOfActions(t *testing.T) {
-	p := openPage(t)
+	p := openPage(t, Touch())
 	missing := p.Locator("#missing")
 	options := map[string]ActionOption{
 		"Button": Button("right"), "ClickCount": ClickCount(2), "Modifiers": Modifiers("Shift"), "At": At(1, 1), "From": From(1, 1),
 		"Force": Force(), "Trial": Trial(), "NoWait": NoWait(), "Secret": Secret(),
+		"Delay": Delay(time.Millisecond), "Steps": Steps(2), "NoScroll": NoScroll(),
 	}
 	var known []string
 	files, err := filepath.Glob("*.go")
@@ -40,20 +41,29 @@ func TestOptionsOfActions(t *testing.T) {
 		run   func(context.Context, ...ActionOption) error
 		takes string
 	}{
-		"Click":    {missing.Click, "Button ClickCount Modifiers At Force Trial NoWait"},
-		"DblClick": {missing.DblClick, "Button Modifiers At Force Trial NoWait"},
-		"Hover":    {missing.Hover, "Modifiers At Force Trial"},
-		"Check":    {missing.Check, "At Force Trial NoWait"},
-		"Uncheck":  {missing.Uncheck, "At Force Trial NoWait"},
-		"Clear":    {missing.Clear, "Force Trial NoWait"},
+		"Click":    {missing.Click, "Button ClickCount Modifiers At Delay Steps Force Trial NoWait NoScroll"},
+		"DblClick": {missing.DblClick, "Button Modifiers At Delay Steps Force Trial NoWait NoScroll"},
+		"Tap":      {missing.Tap, "Modifiers At Force Trial NoWait NoScroll"},
+		"Hover":    {missing.Hover, "Modifiers At Force Trial NoScroll"},
+		"Check":    {missing.Check, "At Force Trial NoWait NoScroll"},
+		"Uncheck":  {missing.Uncheck, "At Force Trial NoWait NoScroll"},
+		"SetChecked": {func(ctx context.Context, o ...ActionOption) error { return missing.SetChecked(ctx, true, o...) },
+			"At Force Trial NoWait NoScroll"},
+		"SelectText": {missing.SelectText, "Force"},
+		"Drop": {func(ctx context.Context, o ...ActionOption) error {
+			return missing.Drop(ctx, DropData{Text: map[string]string{"text/plain": "x"}}, o...)
+		}, "At Trial"},
+		"Clear": {missing.Clear, "Force Trial NoWait"},
 		"DragTo": {func(ctx context.Context, o ...ActionOption) error { return missing.DragTo(ctx, missing, o...) },
-			"From At Force Trial NoWait"},
+			"From At Steps Force Trial NoWait NoScroll"},
+		"DragBy": {func(ctx context.Context, o ...ActionOption) error { return missing.DragBy(ctx, 1, 1, o...) },
+			"From Steps Force Trial NoWait NoScroll"},
 		"Fill": {func(ctx context.Context, o ...ActionOption) error { return missing.Fill(ctx, "x", o...) },
 			"Force Trial NoWait Secret"},
 		"PressSequentially": {func(ctx context.Context, o ...ActionOption) error { return missing.PressSequentially(ctx, "x", o...) },
-			"Trial NoWait Secret"},
+			"Delay Trial NoWait Secret"},
 		"Press": {func(ctx context.Context, o ...ActionOption) error { return missing.Press(ctx, "x", o...) },
-			"Trial NoWait"},
+			"Delay Trial NoWait"},
 		"SelectOption": {func(ctx context.Context, o ...ActionOption) error {
 			args := []SelectArg{Label("x")}
 			for _, option := range o {
@@ -76,7 +86,32 @@ func TestOptionsOfActions(t *testing.T) {
 			}
 		}
 	}
-	failsWith(t, missing.Press(testContext(t), "x", Force()), ErrInvalid, "Force does not work with press, which takes Trial, NoWait")
+	// The keyboard and the mouse look for no element.
+	keyboard, mouse := p.Keyboard(), p.Mouse()
+	for name, action := range map[string]struct {
+		run   func(context.Context, ...ActionOption) error
+		takes string
+	}{
+		"Keyboard.Press": {func(ctx context.Context, o ...ActionOption) error { return keyboard.Press(ctx, "x", o...) }, "Delay"},
+		"Keyboard.Type":  {func(ctx context.Context, o ...ActionOption) error { return keyboard.Type(ctx, "x", o...) }, "Delay"},
+		"Mouse.Click":    {func(ctx context.Context, o ...ActionOption) error { return mouse.Click(ctx, 1, 1, o...) }, "Button ClickCount Delay"},
+		"Mouse.DblClick": {func(ctx context.Context, o ...ActionOption) error { return mouse.DblClick(ctx, 1, 1, o...) }, "Button Delay"},
+		"Mouse.Move":     {func(ctx context.Context, o ...ActionOption) error { return mouse.Move(ctx, 1, 1, o...) }, "Steps"},
+		"Mouse.Down":     {mouse.Down, "Button ClickCount"},
+		"Mouse.Up":       {mouse.Up, "Button ClickCount"},
+	} {
+		for given, option := range options {
+			err := action.run(testContext(t), option)
+			if !slices.Contains(strings.Fields(action.takes), given) {
+				failsWith(t, err, ErrInvalid, given+" does not work with")
+			} else if err != nil {
+				t.Errorf("%s with %s: %v", name, given, err)
+			}
+		}
+	}
+	failsWith(t, missing.Click(testContext(t), Steps(0)), ErrInvalid, "a mouse that moves in 0 steps")
+	failsWith(t, missing.Click(testContext(t), Delay(-1)), ErrInvalid, "a delay of -1ns")
+	failsWith(t, missing.Press(testContext(t), "x", Force()), ErrInvalid, "Force does not work with press, which takes Delay, Trial, NoWait")
 }
 
 func TestSelectWithOptions(t *testing.T) {
@@ -114,6 +149,7 @@ func TestTrialByForce(t *testing.T) {
 // The browser holds back the answers of a page while a navigation waits for its server.
 // NoWait does not wait for them either.
 func TestNoWaitWithAServerThatDoesNotAnswer(t *testing.T) {
+	t.Parallel()
 	srv := startServer(t)
 	srv.Handle("/slow.html", testserver.Route{Stall: true})
 	b := launchBrowser(t)

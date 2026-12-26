@@ -1,0 +1,191 @@
+=== MIX-01 P0 The client of a page sends the headers that the context has got since
+# playwright tests/library/browsercontext-fetch.spec.ts FE-135 (Apache-2.0)
+options headers={"x-mine": "first"}
+route /one status=302 "Location: /two"
+route /two status=302 "Location: /simple.json"
+set-headers context {"My-Secret": "Value"}
+fetch GET /one
+answer {"status": 200}
+sent /one {"my-secret": "Value"}
+sent /two {"my-secret": "Value"}
+sent /simple.json {"my-secret": "Value"}
+
+=== MIX-02 P0 A route answers without a network
+# saltimbanque, measured on Playwright 1.66.1
+mock context **/api/** fulfill {"body": "from the route"}
+mock context **/page.html fulfill {"type": "text/html", "body": "<title>Mocked</title>"}
+goto /empty.html
+offline true
+want "from the route" fetch('/api/one').then(r => r.text())
+want "no answer" fetch('/simple.json').then(r => r.text(), () => 'no answer')
+goto /page.html status=200
+title "Mocked"
+want false navigator.onLine
+fails navigation goto /empty.html
+offline false
+goto /empty.html status=200
+
+=== MIX-03 P0 A route that asks the server itself, without a network
+# saltimbanque, measured on Playwright 1.66.1
+mock context **/simple.json <<
+  fetch
+  fulfill {"from": true}
+>>
+goto /empty.html
+offline true
+want {"foo": "bar"} fetch('/simple.json').then(r => r.json())
+fetch GET /simple.json
+answer {"status": 200}
+
+=== MIX-04 P0 Routes and WebSockets while the clock stands still
+# saltimbanque, measured on Playwright 1.66.1
+clock pause 1000
+mock page **/api fulfill {"json": {"ok": true}}
+mock-socket page **/mock-ws messages page {"*": "page answer"}
+goto /sockets.html
+want {"ok": true} fetch('/api').then(r => r.json())
+eval open('/mock-ws')
+soon ["open"] log
+eval ws.send('question')
+soon ["open", "answer"] log
+eval open('/ws')
+soon ["open", "incoming"] log
+want 1000 Date.now()
+
+=== MIX-05 P0 Scripts, the clock, passkeys and WebSocket routes in one page
+# saltimbanque, measured on Playwright 1.66.1
+passkey KEY new localhost
+passkey KEY add
+passkeys install
+init-script context window.before = typeof Date.now();
+clock install 5000
+clock pause 6000
+init-script context window.after = Date.now();
+mock-socket context **/mock-ws messages page {"*": "page answer"}
+repeat 2 <<
+goto /sockets.html
+want ["number", 6000, 6000] [before, after, Date.now()]
+want 1 <<<
+() => navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), rpId: 'localhost', userVerification: 'preferred' } })
+  .then(k => new DataView(k.response.authenticatorData).getUint32(33) > 0 ? 1 : 0)
+>>>
+eval open('/mock-ws')
+soon ["open"] log
+eval ws.send('question')
+soon ["open", "answer"] log
+>>
+
+=== MIX-06 P0 An overlay that comes, and the clock stands still
+# saltimbanque, measured on Playwright 1.66.1
+clock install 0
+goto /empty.html
+content <<
+<div id=banner style="position: fixed; inset: 0; background: white" hidden>Cookies <button id=close onclick="banner.hidden = true">Close</button></div>
+<button id=target onclick="window.clicked = Date.now()">Go</button><input>
+<script>setTimeout(() => banner.hidden = false, 5000)</script>
+>>
+overlay #banner do click #close
+clock pause 1000
+click #target
+overlay-calls 0
+clock run 5s
+click #target
+overlay-calls 1
+want 6000 clicked
+fill input text
+expect input value text
+
+=== MIX-07 P0 Pictures while the clock stands still
+# saltimbanque, measured on Playwright 1.66.1
+options viewport=300x200
+clock install 0
+goto /empty.html
+content <<
+<style>body { margin: 0; caret-color: red } @keyframes turn { from { margin-left: 100px } } div { width: 50px; height: 50px; background: rgb(1, 2, 3); animation: turn 30s } </style>
+<div></div><input autofocus>
+>>
+clock pause 1000
+picture pixel=10,10,#010203 animations=off save=page
+looks page page animations=off
+looks div not page
+picture mask=div pixel=10,10,#ff00ff animations=off
+want 1000 Date.now()
+
+=== MIX-08 P0 Files and pictures on a phone
+# saltimbanque, measured on Playwright 1.66.1
+options device="Pixel 7"
+goto /empty.html
+content <<
+<meta name=viewport content="width=device-width"><style>body { margin: 0 } input { position: absolute } div { width: 100px; height: 4000px; background: rgb(1, 2, 3) }</style>
+<input type=file onchange="window.name = this.files[0].name"><div></div>
+>>
+chooser one do click input
+choose one path=file-to-upload.txt
+want "file-to-upload.txt" window.name
+picture css size=412x839 pixel=50,300,#010203
+picture css clip=50,300,40,30 size=40x30 pixel=1,1,#010203 pixel=38,28,#010203
+picture css full mask=div size=412x4000 pixel=50,3900,#ff00ff
+want true matchMedia('(pointer: coarse)').matches
+
+=== MIX-09 P1 Drags and drops while the clock stands still
+# saltimbanque, measured on Playwright 1.66.1
+clock install 0
+goto /empty.html
+content <<
+<div id=from draggable=true style="width: 50px; height: 50px; background: red"></div>
+<div id=to style="width: 50px; height: 50px; background: blue" ondragover="event.preventDefault()" ondrop="this.textContent = event.dataTransfer.getData('text/plain') + event.dataTransfer.files.length"></div>
+<script>document.querySelector('#from').ondragstart = e => e.dataTransfer.setData('text/plain', 'moved')</script>
+>>
+clock pause 1000
+drag #from #to
+expect #to text moved0
+drop #to file=a.txt:text/plain:AAA
+expect #to text 1
+want 1000 Date.now()
+
+=== MIX-10 P0 Taps in a trace
+# saltimbanque, measured on Playwright 1.66.1
+options touch
+goto /empty.html
+content <body style="margin:0"><button style="position:absolute;left:100px;top:100px;width:100px;height:100px" onclick="window.clicks = (window.clicks || 0) + 1">b</button>
+trace page start
+act tap button
+touch-tap 150,150
+mouse move 140 140
+mouse-down
+mouse-up
+trace page stop a.zip
+want 3 window.clicks
+traced a.zip actions ["tap", "touchscreenTap", "mouseMove", "mouseDown", "mouseUp"]
+traced a.zip input [{"point": {"x": 150, "y": 150}}, {"point": {"x": 150, "y": 150}}, {"point": {"x": 140, "y": 140}}, {"point": {"x": 140, "y": 140}}, {"point": {"x": 140, "y": 140}}]
+snapshot a.zip tap action b
+snapshot a.zip touchscreenTap action b
+snapshot a.zip mouseDown action b
+
+=== MIX-11 P0 Taps are shown before they happen
+# saltimbanque, measured on Playwright 1.66.1
+options touch viewport=400x300
+content <body style="margin:0"><button style="position:absolute;left:100px;top:100px;width:100px;height:100px;border:0;background:white" onclick="window.clicked = true"></button>
+cast actions {"duration": 2500, "noCursor": true, "title": "top: 100px; width: 200px; height: 40px; background: rgb(255, 0, 0); color: transparent", "highlight": "animation: none; background: rgb(0, 255, 0)", "point": "animation: none; width: 20px; height: 20px; background: rgb(0, 0, 255)"}
+start act tap button
+soon-picture pixel=388,40,#ff0000 pixel=110,110,#00ff00 pixel=150,150,#0000ff pixel=90,110,#ffffff
+want true window.clicked === undefined
+finish
+want true window.clicked
+eval delete window.clicked
+start touch-tap 150,150
+soon-picture pixel=388,40,#ff0000 pixel=110,110,#ffffff pixel=150,150,#0000ff
+want true window.clicked === undefined
+finish
+want true window.clicked
+
+=== MIX-12 P1 A cursor on a phone that shows a wide page
+# saltimbanque, measured on Playwright 1.66.1
+options device="Pixel 7"
+goto /empty.html
+content <body style="margin:0"><button style="position:absolute;left:600px;top:400px;width:200px;height:200px;border:0;background:rgb(0, 255, 0)" onclick="window.clicked = true"></button><div style="width:980px;height:1800px"></div>
+cast actions {"duration": 2500, "noCursor": true, "title": "display: none", "point": "animation: none; width: 40px; height: 40px; background: rgb(0, 0, 255)"}
+start act tap button
+soon-picture css pixel=294,210,#0000ff
+finish
+want true window.clicked

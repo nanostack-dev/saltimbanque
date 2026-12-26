@@ -1,0 +1,179 @@
+=== PDF-01 P0 A PDF has the pages of the document, on the paper Letter
+# playwright tests/library/pdf.spec.ts PD-001 (Apache-2.0)
+content <style>p { break-after: page }</style><p>One<p>Two<p>Three
+pdf a
+printed a {"pages": 3, "width": 8.5, "height": 11}
+
+=== PDF-02 P0 The outline and the tags make the file larger
+# playwright tests/library/pdf.spec.ts PD-002 (Apache-2.0)
+content <h1>One</h1><h2>Two</h2><h3>Three</h3><h1>Four</h1><h2>Five</h2>
+pdf plain
+pdf tagged {"tagged": true}
+pdf outline {"tagged": true, "outline": true}
+larger tagged plain
+larger outline tagged
+
+=== PDF-03 P0 Format, size, direction and range of the pages
+# playwright-core types: Page.pdf (Apache-2.0)
+content <style>p { break-after: page }</style><p>One<p>Two<p>Three
+pdf a {"format": "Legal"}
+printed a {"pages": 3, "width": 8.5, "height": 14}
+pdf a {"format": "ledger", "width": "1in", "height": "1in"}
+printed a {"pages": 3, "width": 17, "height": 11}
+pdf a {"width": "480px", "height": "10in", "pageRanges": "1, 3"}
+printed a {"pages": 2, "width": 5, "height": 10}
+pdf a {"width": "480", "height": "960", "margin": {"top": "1in", "left": "10mm"}, "scale": 0.5, "printBackground": true}
+printed a {"pages": 3, "width": 5, "height": 10}
+content <p>One
+pdf a {"format": "Tabloid", "landscape": true}
+printed a {"pages": 1, "width": 17, "height": 11}
+
+=== PDF-04 P1 The size that the document asks for
+# playwright-core types: Page.pdf (Apache-2.0)
+content <style>@page { size: 5in 6in }</style><p>One
+pdf a
+printed a {"pages": 1, "width": 8.5, "height": 11}
+pdf a {"preferCSSPageSize": true}
+printed a {"pages": 1, "width": 5, "height": 6}
+
+=== PDF-05 P1 Templates of the header and the footer
+# playwright-core types: Page.pdf (Apache-2.0)
+content <p>One
+pdf plain {"margin": {"top": "1in", "bottom": "1in"}}
+pdf a {"margin": {"top": "1in", "bottom": "1in"}, "displayHeaderFooter": true, "headerTemplate": "<b style='font-size:20px'>Header</b>", "footerTemplate": "<b style='font-size:20px' class=pageNumber></b>"}
+larger a plain
+
+=== PDF-06 P1 A paper or a length that does not exist
+# playwright-core lib/server/chromium/crPdf.ts (Apache-2.0)
+content <p>One
+fails any pdf a {"format": "A9"}
+fails any pdf a {"width": "wide"}
+fails any pdf a {"pageRanges": "one"}
+
+=== CLO-01 P0 Close does not ask a page that wants to stay
+# playwright tests/library/beforeunload.spec.ts BU-002, BU-004 (Apache-2.0)
+goto /beforeunload.html
+click body
+dialog dismiss
+close page
+closed true
+dialogs []
+
+=== CLO-02 P0 Close that asks: the page closes when the dialog is accepted
+# playwright tests/library/beforeunload.spec.ts BU-005 (Apache-2.0)
+goto /beforeunload.html
+click body
+dialog accept
+listen page close
+ask-close
+soon-events ["close"]
+dialogs ["beforeunload: "]
+closed true
+
+=== CLO-03 P0 The page works on after its dialog is dismissed
+# playwright tests/library/beforeunload.spec.ts BU-006, BU-009, BU-010 (Apache-2.0)
+goto /beforeunload.html
+click body
+dialog dismiss
+ask-close
+soon-dialogs ["beforeunload: "]
+want "" document.title
+closed false
+ask-close
+soon-dialogs ["beforeunload: ", "beforeunload: "]
+want 2 1 + 1
+close page
+closed true
+
+=== CLO-04 P0 The page closes at the second time
+# playwright tests/library/beforeunload.spec.ts BU-011 (Apache-2.0)
+goto /beforeunload.html
+click body
+dialog dismiss
+ask-close
+soon-dialogs ["beforeunload: "]
+dialog accept
+listen page close
+ask-close
+soon-events ["close"]
+closed true
+
+=== CLO-05 P1 A page that has no wish closes at once
+# playwright tests/library/beforeunload.spec.ts BU-005 (Apache-2.0)
+goto /empty.html
+listen page close
+ask-close
+soon-events ["close"]
+closed true
+
+=== CLO-06 P1 A click that is dismissed does not stop the next one
+# playwright tests/library/beforeunload.spec.ts BU-008 (Apache-2.0)
+goto /empty.html
+content <a href="{PREFIX}/frames/one-frame.html">click me</a>
+eval () => { window.onbeforeunload = () => false }
+dialog dismiss
+click a
+soon-dialogs ["beforeunload: "]
+eval () => { window.onbeforeunload = null }
+click a timeout=5s
+wait-url {PREFIX}/frames/one-frame.html
+
+=== CLO-07 P1 Requests of a page that stays are answered
+# playwright tests/library/beforeunload.spec.ts BU-012 (Apache-2.0)
+goto /empty.html
+eval () => window.addEventListener('beforeunload', event => { event.preventDefault() })
+dialog dismiss
+click body
+route /api "Content-Type: text/plain" body=ok
+want "ok" fetch('/api').then(r => r.text())
+ask-close
+want "ok" fetch('/api').then(r => r.text())
+
+=== CLO-08 P1 A page that wants to stay can be left with goto
+# playwright tests/library/beforeunload.spec.ts BU-003 (Apache-2.0)
+goto /beforeunload.html
+click body
+dialog accept
+goto /empty.html
+url {PREFIX}/empty.html
+
+=== FRO-01 P1 Pages in front and behind are visible
+# playwright tests/library/headful.spec.ts HE-012 (Apache-2.0)
+content Page1
+new-page
+content Page2
+tab 0
+front
+want "visible" document.visibilityState
+tab 1
+want "visible" document.visibilityState
+front
+want "visible" document.visibilityState
+tab 0
+want "visible" document.visibilityState
+
+=== SLO-01 P1 Each action of a person waits
+# playwright tests/library/slowmo.spec.ts SL-001 to SL-014 (Apache-2.0)
+options slowmo=300ms
+content <button>a</button><input type=checkbox class=check><input type=checkbox checked class=uncheck><input class=fill><select><option>foo</option></select><input type=file class=file>
+slow 300ms check .check
+slow 300ms click button
+slow 300ms mouse-dblclick 5,5
+slow 300ms dispatch button click
+slow 300ms fill .fill "foo"
+slow 300ms focus button
+slow 300ms goto /empty.html
+content <button>a</button><input type=checkbox checked class=uncheck><input class=fill><select><option>foo</option></select>
+slow 300ms hover button
+slow 300ms press button Enter
+slow 300ms select select label=foo
+slow 300ms type .fill "a"
+slow 300ms uncheck .uncheck
+slow 300ms reload
+
+=== SLO-02 P1 An action in an iframe waits too
+# playwright tests/library/slowmo.spec.ts SL-015 to SL-027 (Apache-2.0)
+options slowmo=300ms
+goto /empty.html
+content <iframe src="/input/button.html"></iframe>
+slow 300ms click frameLocator("iframe").locator("button")

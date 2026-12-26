@@ -1,0 +1,286 @@
+=== SCN-01 P0 Pictures of a page while it works
+# playwright tests/library/screencast.spec.ts SC-001, SC-003, SC-006 (Apache-2.0)
+options viewport=1000x400
+cast start pictures size=500x400
+goto /empty.html
+paint red
+cast stop
+cast seen {"count": "above:0", "width": 500, "height": 200, "page": [1000, 400], "color": "red"}
+paint blue
+cast seen {"color": "red"}
+
+=== SCN-02 P0 A function that has not ended gets no more pictures
+# playwright tests/library/screencast.spec.ts SC-002 (Apache-2.0)
+options viewport=500x400
+cast start pictures held
+goto /empty.html
+eval () => { const next = () => { document.body.style.background = document.body.style.background === 'red' ? 'blue' : 'red'; requestAnimationFrame(next); }; next(); }
+cast quiet
+cast seen {"count": "above:0"}
+cast release
+cast more
+cast more
+cast stop
+
+=== SCN-03 P0 One screencast at a time
+# playwright tests/library/screencast.spec.ts SC-004, SC-005, SC-011, SC-012 (Apache-2.0)
+options viewport=500x400
+cast stop
+cast start pictures
+fails any cast start pictures
+fails any cast start file=a
+cast stop
+cast start pictures size=320x240
+cast stop
+cast stop
+
+=== SCN-04 P0 Each recording has its file
+# playwright tests/library/screencast.spec.ts SC-007, SC-015 (Apache-2.0)
+options viewport=320x240
+cast start file=a size=320x240
+paint red
+cast stop
+cast start file=b size=320x240
+paint blue
+cast stop
+played a {"width": 320, "height": 240, "seconds": "above:0", "end": "red", "corner": "red"}
+played b {"width": 320, "height": 240, "end": "blue", "corner": "blue"}
+
+=== SCN-05 P0 Beside the video of the page
+# playwright tests/library/screencast.spec.ts SC-008 (Apache-2.0)
+# The first red is not asked for: a browser on a busy machine can begin to film late.
+open video=320x240 viewport=320x240
+paint red
+cast start file=a size=320x240
+paint blue
+cast stop
+paint red
+close page
+video save b
+played a {"end": "blue"}
+played b {"colors": {"some": ["blue"]}, "end": "red"}
+
+=== SCN-06 P1 Pictures and a file at once, as mp4
+# playwright tests/library/screencast.spec.ts SC-039 (Apache-2.0)
+options viewport=1000x400
+cast start file=a mp4 pictures size=500x400
+paint red
+cast stop
+cast seen {"count": "above:0", "color": "red"}
+played a {"width": 500, "height": 200, "seconds": "above:0", "end": "red"}
+
+=== SCN-07 P1 How often
+# playwright tests/library/screencast.spec.ts SC-009, SC-010 (Apache-2.0)
+options viewport=320x240
+fails any cast start file=a fps=-1
+cast start file=a fps=60 size=320x240
+paint red
+cast stop
+played a {"end": "red"}
+
+=== SCN-08 P1 A page that has not changed
+# playwright tests/library/screencast.spec.ts SC-014 (Apache-2.0)
+options viewport=320x240
+goto /empty.html
+cast start file=a size=320x240
+cast stop
+close context
+played a {"width": 320, "height": 240, "end": "white"}
+
+=== SCN-09 P1 The page is closed before Stop
+# playwright tests/library/screencast.spec.ts SC-013 (Apache-2.0)
+options viewport=320x240
+cast start file=a size=320x240
+paint red
+close page
+playwright fails any cast stop
+saltimbanque cast stop
+saltimbanque played a {"end": "red"}
+
+=== SCN-10 P1 A tab in the background
+# playwright tests/library/screencast.spec.ts SC-040 (Apache-2.0)
+options viewport=320x240
+new-page background
+cast start file=a size=320x240
+paint red
+cast stop
+played a {"end": "red", "corner": "red"}
+
+=== SCN-11 P0 A click is shown before it happens
+# playwright tests/library/screencast-actions.spec.ts SC-016, SC-017, SC-019 (Apache-2.0)
+options viewport=400x300
+content <body style="margin:0"><button style="position:absolute;left:100px;top:100px;width:100px;height:100px;border:0;background:white" onclick="window.clicked = true"></button>
+cast actions {"duration": 2500, "noCursor": true, "title": "top: 100px; width: 200px; height: 40px; background: rgb(255, 0, 0); color: transparent", "highlight": "animation: none; background: rgb(0, 255, 0)", "point": "animation: none; width: 20px; height: 20px; background: rgb(0, 0, 255)"}
+start click button
+soon-picture pixel=388,40,#ff0000 pixel=110,110,#00ff00 pixel=150,150,#0000ff pixel=165,150,#00ff00 pixel=90,110,#ffffff
+want true window.clicked === undefined
+finish
+want true window.clicked
+picture pixel=388,40,#ffffff pixel=110,110,#ffffff pixel=150,150,#ffffff
+
+=== SCN-12 P1 The words stand where they should
+# playwright tests/library/screencast-actions.spec.ts SC-018 (Apache-2.0)
+options viewport=400x300
+content <body style="margin:0"><button style="position:absolute;left:180px;top:130px;width:40px;height:40px;border:0;background:white"></button>
+cast actions {"duration": 1000, "noCursor": true, "position": "top-left", "title": "box-sizing: border-box; width: 60px; height: 40px; background: rgb(255, 0, 0); color: transparent; overflow: hidden"}
+start click button
+soon-picture pixel=10,20,#ff0000 pixel=200,20,#ffffff pixel=390,20,#ffffff pixel=10,280,#ffffff
+finish
+cast remove actions
+cast actions {"duration": 1000, "noCursor": true, "position": "top", "title": "box-sizing: border-box; width: 60px; height: 40px; background: rgb(255, 0, 0); color: transparent; overflow: hidden"}
+start click button
+soon-picture pixel=10,20,#ffffff pixel=200,20,#ff0000 pixel=390,20,#ffffff pixel=200,280,#ffffff
+finish
+cast remove actions
+cast actions {"duration": 1000, "noCursor": true, "position": "bottom-left", "title": "box-sizing: border-box; width: 60px; height: 40px; background: rgb(255, 0, 0); color: transparent; overflow: hidden"}
+start click button
+soon-picture pixel=10,280,#ff0000 pixel=200,280,#ffffff pixel=390,280,#ffffff pixel=10,20,#ffffff
+finish
+cast remove actions
+cast actions {"duration": 1000, "noCursor": true, "position": "bottom", "title": "box-sizing: border-box; width: 60px; height: 40px; background: rgb(255, 0, 0); color: transparent; overflow: hidden"}
+start click button
+soon-picture pixel=10,280,#ffffff pixel=200,280,#ff0000 pixel=390,280,#ffffff pixel=200,20,#ffffff
+finish
+cast remove actions
+cast actions {"duration": 1000, "noCursor": true, "position": "bottom-right", "title": "box-sizing: border-box; width: 60px; height: 40px; background: rgb(255, 0, 0); color: transparent; overflow: hidden"}
+start click button
+soon-picture pixel=10,280,#ffffff pixel=200,280,#ffffff pixel=390,280,#ff0000 pixel=390,20,#ffffff
+finish
+fails any cast actions {"position": "middle"}
+
+=== SCN-13 P0 What needs no mouse is shown too
+# playwright tests/library/screencast-actions.spec.ts SC-020 (Apache-2.0)
+options viewport=400x300
+content <body style="margin:0"><input style="position:absolute;left:100px;top:100px;width:100px;height:100px;border:0;box-sizing:border-box">
+cast actions {"duration": 1500, "title": "background: rgb(255, 0, 0); width: 200px; height: 40px; color: transparent", "highlight": "animation: none; background: rgb(0, 255, 0)"}
+start fill input "hello"
+soon-picture pixel=388,40,#ff0000 pixel=110,110,#00ff00
+want "" document.querySelector("input").value
+finish
+want "hello" document.querySelector("input").value
+start press input End
+soon-picture pixel=388,40,#ff0000 pixel=110,110,#00ff00
+finish
+start key a
+soon-picture pixel=388,40,#ff0000 pixel=110,110,#ffffff
+finish
+want "helloa" document.querySelector("input").value
+
+=== SCN-14 P0 It ends, and goes on in a new document
+# playwright tests/library/screencast-actions.spec.ts SC-021, SC-022, SC-027 (Apache-2.0)
+options viewport=400x300
+goto /input/button.html
+cast actions {"duration": 1000, "title": "background: rgb(255, 0, 0); width: 200px; height: 40px; color: transparent"}
+start click button
+soon-picture pixel=388,40,#ff0000
+finish
+goto /input/button.html
+start click button
+soon-picture pixel=388,40,#ff0000
+finish
+cast remove actions
+cast actions {"duration": 1, "title": "background: rgb(255, 0, 0); width: 200px; height: 40px; color: transparent"}
+click button
+cast remove actions
+goto /input/button.html
+click button
+picture pixel=388,40,#ffffff
+
+=== SCN-15 P0 A cursor goes to the element and stays there
+# playwright tests/library/screencast-actions.spec.ts SC-023, SC-024, SC-025, SC-026 (Apache-2.0)
+options viewport=400x300
+content <body style="margin:0"><div id=a style="position:absolute;left:50px;top:50px;width:100px;height:100px"></div><div id=b style="position:absolute;left:250px;top:150px;width:100px;height:100px"></div>
+cast actions {"duration": 100, "title": "display: none"}
+click "#a"
+soon-picture pixel=102,109,#000000 pixel=302,209,#ffffff
+click "#b"
+soon-picture pixel=102,109,#ffffff pixel=302,209,#000000
+goto /empty.html
+soon-picture pixel=302,209,#000000
+cast remove actions
+soon-picture pixel=302,209,#ffffff
+content <body style="margin:0"><div id=a style="position:absolute;left:50px;top:50px;width:100px;height:100px"></div>
+cast actions {"duration": 100, "title": "display: none", "noCursor": true}
+click "#a"
+picture pixel=102,109,#ffffff
+
+=== SCN-16 P0 Overlays come and go
+# playwright tests/library/screencast-overlay.spec.ts SC-028, SC-029, SC-030, SC-036 (Apache-2.0)
+options viewport=300x300
+goto /empty.html
+cast overlay one 0 <div style="position:absolute;left:0;top:0;width:100px;height:100px;background:rgb(255,0,0)"></div>
+cast overlay two 0 <style>.two { position: absolute; left: 200px; top: 0; width: 100px; height: 100px; background: rgb(0, 0, 255) }</style><div class="two"></div>
+picture pixel=50,50,#ff0000 pixel=250,50,#0000ff pixel=150,50,#ffffff
+cast hide
+picture pixel=50,50,#ffffff pixel=250,50,#ffffff
+cast show
+picture pixel=50,50,#ff0000 pixel=250,50,#0000ff
+cast remove one
+picture pixel=50,50,#ffffff pixel=250,50,#0000ff
+cast remove two
+picture pixel=50,50,#ffffff pixel=250,50,#ffffff
+
+=== SCN-17 P0 An overlay is there in the next document too
+# playwright tests/library/screencast-overlay.spec.ts SC-031, SC-032 (Apache-2.0)
+options viewport=300x300
+goto /empty.html
+cast overlay one 0 <div style="position:absolute;left:0;top:0;width:100px;height:100px;background:rgb(255,0,0)"></div>
+goto /empty.html
+soon-picture pixel=50,50,#ff0000
+reload
+soon-picture pixel=50,50,#ff0000
+goto {CROSS}/empty.html
+soon-picture pixel=50,50,#ff0000
+cast remove one
+reload
+picture pixel=50,50,#ffffff
+
+=== SCN-18 P0 Scripts in an overlay do not run
+# playwright tests/library/screencast-overlay.spec.ts SC-033, SC-034 (Apache-2.0)
+options viewport=300x300
+goto /empty.html
+cast overlay one 0 <div style="position:absolute;left:0;top:0;width:100px;height:100px;background:rgb(255,0,0)" onclick="window.ran = 1"></div><script>window.ran = 2</script><img src="data:x" onerror="window.ran = 3">
+picture pixel=50,50,#ff0000
+mouse-click 50,50
+frames 5
+want true window.ran === undefined
+
+=== SCN-19 P0 An overlay for some time
+# playwright tests/library/screencast-overlay.spec.ts SC-035 (Apache-2.0)
+options viewport=300x300
+goto /empty.html
+start cast overlay one 1500 <div style="position:absolute;left:0;top:0;width:100px;height:100px;background:rgb(255,0,0)"></div>
+soon-picture pixel=50,50,#ff0000
+finish
+soon-picture pixel=50,50,#ffffff
+
+=== SCN-20 P1 Overlays lie over dialogs and popovers
+# playwright tests/library/screencast-overlay.spec.ts SC-037, SC-038 (Apache-2.0)
+options viewport=300x300
+content <dialog id="target" style="position:fixed;inset:0;margin:0;width:100vw;height:100vh;padding:0;border:0;background:rgb(200,200,200)"></dialog>
+eval () => target.showModal()
+picture pixel=50,50,#c8c8c8
+cast overlay one 0 <div style="position:absolute;left:0;top:0;width:100px;height:100px;background:rgb(255,0,0)"></div>
+picture pixel=50,50,#ff0000 pixel=150,150,#c8c8c8
+eval () => { target.close(); target.showModal(); }
+soon-picture pixel=50,50,#ff0000 pixel=150,150,#c8c8c8
+content <div id="target" popover="manual" style="inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;background:rgb(200,200,200)"></div>
+eval () => target.showPopover()
+soon-picture pixel=50,50,#ff0000 pixel=150,150,#c8c8c8
+
+=== SCN-21 P1 A chapter
+# saltimbanque: Playwright has no test for it
+options viewport=600x400
+goto /empty.html
+start cast chapter 1500 "Sign <b>in</b>" "with a code"
+soon-picture pixel=270,170,#4c4c4c
+finish
+picture pixel=270,170,#ffffff
+
+=== SCN-22 P1 A file of the kind that Playwright makes
+# saltimbanque: Playwright makes it in all cases
+options viewport=320x240
+cast start file=a webm
+paint red
+cast stop
+played a {"width": 320, "height": 240, "end": "red", "corner": "red"}

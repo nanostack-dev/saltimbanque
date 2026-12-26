@@ -34,6 +34,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        # Half of the tests of the root package, the other half, and all other packages: a Mac of
+        # GitHub is slow with the race detector.
+        part: [root-0, root-1, others]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -43,8 +46,27 @@ jobs:
           go-version-file: go.mod
       - name: Install the pinned Chromium
         run: echo "SALTIMBANQUE_CHROMIUM=$(go run ./cmd/saltimbanque install)" >> "$GITHUB_ENV"
-      - run: go test -race -timeout 30m ./...
+      - name: Install the one with a window, for extensions too
+        run: go run ./cmd/saltimbanque install --headed
+      - name: Start a display, and get ffmpeg for the tests that convert videos
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg xvfb
+          Xvfb :99 -screen 0 1600x1200x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: Tests
+        run: |
+          if [[ $PART == others ]]; then
+            go test -race -p 2 -timeout 30m $(go list ./... | grep -vx "$(go list .)")
+          else
+            names=$(go test -race -list . . | grep -E '^(Test|Example|Fuzz)' | awk -v half="${PART#root-}" 'NR % 2 == half' | paste -sd '|' -)
+            go test -race -timeout 30m -run "^($names)$" .
+          fi
+        env:
+          PART: ${{ matrix.part }}
       - name: Time limits and exact counts, without the race detector
+        if: matrix.part == 'others'
         run: |
           go test ./steps ./internal/redact
           go test -run 'TestCommandsOfAScript|TestSearchesOfAnAction' .

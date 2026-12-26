@@ -5,6 +5,12 @@ locale: en-US
 timezone: Europe/Paris
 timeout_ms: 90000
 inputs: [shopUrl, email, password, runId]
+overlays:
+  - when: dialog "Cookies"
+    click: button "Reject all"
+  - when: {text: "Hello {{email}}"}
+    click: {css: ".close"}
+    frame: {title: Chat}
 steps:
   - goto: /login
   - fill: textbox "Email"
@@ -58,4 +64,16 @@ steps:
     name: The order is paid
   - expect: listitem
     count: 0
+  - expect: page
+    aria: |
+      - heading "Order {{steps.orderId}}" [level=1]
+      - list:
+          - /children: equal
+          - listitem: /Tea .*/
   - screenshot: paid
+  - clock: {fast_forward: 30m}
+  - drag: button "Move"
+    to: {role: listitem, has_text: Done}
+    within: listitem "Milk"
+  - drag: slider "Price"
+    by: {x: 120, y: -5.5}

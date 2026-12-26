@@ -3,8 +3,6 @@ package chromium
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -59,10 +57,13 @@ func (c *Context) SetDownloads(dir string, done func()) {
 }
 
 func (c *Context) downloads(dir string) params {
-	if dir == "" {
-		return params{"behavior": "deny", "browserContextId": c.id, "eventsEnabled": true}
+	if dir == "" && c.ofUser && c.browser.options.Shared {
+		return c.named(params{"behavior": "default", "eventsEnabled": true}) // they are those of its user
 	}
-	return params{"behavior": "allowAndName", "browserContextId": c.id, "downloadPath": dir, "eventsEnabled": true}
+	if dir == "" {
+		return c.named(params{"behavior": "deny", "eventsEnabled": true})
+	}
+	return c.named(params{"behavior": "allowAndName", "downloadPath": dir, "eventsEnabled": true})
 }
 
 // CancelDownload stops a download. The browser may have forgotten it already.
@@ -75,7 +76,7 @@ func (c *Context) CancelDownload(id driver.DownloadID) {
 // cancel runs with Browser.mu held.
 func (c *Context) cancel(id driver.DownloadID) {
 	delete(c.files, id)
-	c.browser.root.Send("Browser.cancelDownload", params{"guid": id, "browserContextId": c.id}, nil)
+	c.browser.root.Send("Browser.cancelDownload", c.named(params{"guid": id}), nil)
 }
 
 // sweepPause is how often the directory is searched while downloads are allowed. Chromium
@@ -92,7 +93,7 @@ func (c *Context) sweep(dir string) {
 		case <-b.conn.Done():
 			return
 		}
-		files, err := os.ReadDir(dir)
+		files, err := b.options.Files.List(dir)
 		if err != nil {
 			return // the context is closed
 		}
@@ -102,8 +103,8 @@ func (c *Context) sweep(dir string) {
 		}
 		b.mu.Lock()
 		idle++
-		files = slices.DeleteFunc(files, func(f os.DirEntry) bool {
-			name, _, _ := strings.Cut(f.Name(), ".") // .crdownload while it runs
+		files = slices.DeleteFunc(files, func(f string) bool {
+			name, _, _ := strings.Cut(f, ".") // .crdownload while it runs
 			id := driver.DownloadID(name)
 			if !c.files[id] {
 				c.cancel(id)
@@ -116,7 +117,7 @@ func (c *Context) sweep(dir string) {
 		c.sweeping = idle < 2
 		b.mu.Unlock()
 		for _, f := range files { // not under the lock, which other calls need
-			_ = os.Remove(filepath.Join(dir, f.Name()))
+			_ = b.options.Files.Remove(dir + "/" + f)
 		}
 	}
 }

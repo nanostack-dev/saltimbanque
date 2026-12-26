@@ -1,0 +1,116 @@
+[
+ {
+  "id": "EMU-01",
+  "priority": "P0",
+  "title": "A phone",
+  "upstream": "playwright tests/library/browsercontext-device.spec.ts:23 DV-001, DV-007, DV-008; browsercontext-viewport-mobile.spec.ts:62 DV-013, DV-015; browsercontext-viewport.spec.ts:213 VP-017"
+ },
+ {
+  "id": "EMU-02",
+  "priority": "P0",
+  "title": "Click and scroll on a phone",
+  "upstream": "playwright tests/library/browsercontext-device.spec.ts:33 DV-002, DV-003, DV-005, DV-006; browsercontext-viewport-mobile.spec.ts:190 DV-023, DV-024, DV-025"
+ },
+ {
+  "id": "EMU-03",
+  "priority": "P0",
+  "title": "A page that is larger than the screen of the phone",
+  "upstream": "playwright tests/library/browsercontext-viewport-mobile.spec.ts:157 DV-020, DV-021, DV-026"
+ },
+ {
+  "id": "EMU-04",
+  "priority": "P0",
+  "title": "Turn the phone",
+  "upstream": "playwright tests/library/browsercontext-viewport-mobile.spec.ts:26 DV-011, DV-016, DV-017, DV-018, DV-019"
+ },
+ {
+  "id": "EMU-05",
+  "priority": "P0",
+  "title": "Touch and mouse",
+  "upstream": "playwright tests/library/browsercontext-viewport-mobile.spec.ts:38 DV-012, DV-014, DV-022; browsercontext-viewport.spec.ts:103 VP-008, VP-010, VP-011"
+ },
+ {
+  "id": "EMU-06",
+  "priority": "P0",
+  "title": "The size of the page",
+  "upstream": "playwright tests/library/browsercontext-viewport.spec.ts:24 VP-001, VP-002, VP-003, VP-005, VP-006, VP-007, VP-012, VP-013, VP-016; browsercontext-basic.spec.ts:215 BC-006"
+ },
+ {
+  "id": "EMU-07",
+  "priority": "P0",
+  "title": "Pixels of the device",
+  "upstream": "playwright tests/library/browsercontext-dsf.spec.ts:20 DV-009; browsercontext-viewport.spec.ts:187 VP-014; browsercontext-basic.spec.ts:231 BC-008, BC-009, BC-010"
+ },
+ {
+  "id": "EMU-08",
+  "priority": "P0",
+  "title": "What style sheets ask for",
+  "upstream": "playwright tests/page/page-emulate-media.spec.ts:36 EM-001, EM-003, EM-004, EM-008, EM-010, EM-011, EM-012"
+ },
+ {
+  "id": "EMU-09",
+  "priority": "P1",
+  "title": "A feature that is not there",
+  "upstream": "playwright tests/page/page-emulate-media.spec.ts:51 EM-002, EM-005"
+ },
+ {
+  "id": "EMU-10",
+  "priority": "P0",
+  "title": "Media before, during and after a navigation",
+  "upstream": "playwright tests/page/page-emulate-media.spec.ts:84 EM-006, EM-007, EM-009"
+ },
+ {
+  "id": "EMU-11",
+  "priority": "P0",
+  "title": "Popups and iframes of other sites have the media from their first script on",
+  "upstream": "playwright tests/library/browsercontext-basic.spec.ts:487 BC-028, BC-029"
+ },
+ {
+  "id": "EMU-12",
+  "priority": "P0",
+  "title": "All pages are focused",
+  "upstream": "playwright tests/library/emulation-focus.spec.ts:21 EM-013, EM-014, EM-015, EM-016, EM-018, EM-020"
+ },
+ {
+  "id": "EMU-13",
+  "priority": "P0",
+  "title": "Limit of navigations",
+  "upstream": "playwright tests/page/page-goto.spec.ts:505 NA-031, NA-032, NA-035; page-set-content.spec.ts:75 PA-027"
+ },
+ {
+  "id": "EMU-14",
+  "priority": "P1",
+  "title": "Pictures for a screen of few pixels",
+  "upstream": "playwright tests/library/browsercontext-dsf.spec.ts:41 DV-010"
+ },
+ {
+  "id": "EMU-15",
+  "priority": "P1",
+  "title": "Drag on a screen of many pixels",
+  "upstream": "playwright tests/page/page-drag.spec.ts:30, with a device scale factor"
+ },
+ {
+  "id": "EMU-17",
+  "priority": "P0",
+  "title": "Language, time zone, user agent and headers of the context, from the first script on",
+  "upstream": "playwright tests/library/browsercontext-locale.spec.ts:20 LC-001, LC-002, LC-003, LC-005, LC-006, LC-010, LC-011; browsercontext-timezone-id.spec.ts:20 TZ-001, TZ-005, TZ-006; browsercontext-user-agent.spec.ts:20 UA-001, UA-002; browsercontext-set-extra-http-headers.spec.ts:20 NE-119"
+ },
+ {
+  "id": "EMU-18",
+  "priority": "P0",
+  "title": "Headers of the page and of the context",
+  "upstream": "playwright tests/page/page-set-extra-http-headers.spec.ts:20 NE-114, NE-115, NE-116, NE-118; browsercontext-set-extra-http-headers.spec.ts:20 NE-119"
+ },
+ {
+  "id": "EMU-19",
+  "priority": "P0",
+  "title": "Contexts do not share language and time zone",
+  "upstream": "playwright tests/library/browsercontext-locale.spec.ts:134 LC-007, LC-008, LC-009; browsercontext-timezone-id.spec.ts:50 TZ-002, TZ-003, TZ-004; browsercontext-user-agent.spec.ts:33 UA-003, UA-006"
+ },
+ {
+  "id": "EMU-20",
+  "priority": "P1",
+  "title": "The language in requests of scripts",
+  "upstream": "playwright tests/library/browsercontext-locale.spec.ts:196 LC-012, LC-013, LC-014"
+ }
+]

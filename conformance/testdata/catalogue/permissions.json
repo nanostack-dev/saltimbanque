@@ -1,0 +1,104 @@
+[
+ {
+  "id": "PRM-01",
+  "priority": "P0",
+  "title": "Permissions for an origin and for all",
+  "upstream": "playwright tests/library/permissions.spec.ts:27 PE-001, PE-002, PE-004, PE-005, PE-006, PE-007, PE-008, PE-009, PE-011"
+ },
+ {
+  "id": "PRM-02",
+  "priority": "P0",
+  "title": "Permissions that do not exist",
+  "upstream": "playwright tests/library/permissions.spec.ts:51 PE-003"
+ },
+ {
+  "id": "PRM-03",
+  "priority": "P0",
+  "title": "Permissions of the options, and each context has its own",
+  "upstream": "playwright tests/library/permissions.spec.ts:106 PE-010, PE-013"
+ },
+ {
+  "id": "PRM-04",
+  "priority": "P0",
+  "title": "A page hears of a permission",
+  "upstream": "playwright tests/library/permissions.spec.ts:122 PE-012"
+ },
+ {
+  "id": "PRM-05",
+  "priority": "P0",
+  "title": "The clipboard",
+  "upstream": "playwright tests/library/permissions.spec.ts:203 PE-014"
+ },
+ {
+  "id": "PRM-06",
+  "priority": "P1",
+  "title": "Storage access, fonts and the lock of the screen",
+  "upstream": "playwright tests/library/permissions.spec.ts:268 PE-016, PE-017, PE-019"
+ },
+ {
+  "id": "PRM-08",
+  "priority": "P0",
+  "title": "The position of the device",
+  "upstream": "playwright tests/library/geolocation.spec.ts:19 GE-001, GE-002, GE-003, GE-007"
+ },
+ {
+  "id": "PRM-09",
+  "priority": "P0",
+  "title": "A device that moves",
+  "upstream": "playwright tests/library/geolocation.spec.ts:155 GE-008, GE-009"
+ },
+ {
+  "id": "PRM-10",
+  "priority": "P0",
+  "title": "Offline",
+  "upstream": "playwright tests/library/browsercontext-basic.spec.ts:317 BC-023, BC-025, BC-026, BC-027"
+ },
+ {
+  "id": "PRM-11",
+  "priority": "P0",
+  "title": "Offline for iframes, popups, workers and requests that outlive the page",
+  "upstream": "playwright tests/library/browsercontext-basic.spec.ts:341 BC-024"
+ },
+ {
+  "id": "PRM-12",
+  "priority": "P0",
+  "title": "A service worker serves pages without a network",
+  "upstream": "playwright tests/library/browsercontext-service-worker-policy.spec.ts:36 WO-027, WO-028"
+ },
+ {
+  "id": "PRM-13",
+  "priority": "P0",
+  "title": "No service workers",
+  "upstream": "playwright tests/library/browsercontext-service-worker-policy.spec.ts:137 WO-029, WO-030, WO-031"
+ },
+ {
+  "id": "PRM-14",
+  "priority": "P0",
+  "title": "Without the content security policy",
+  "upstream": "playwright tests/library/browsercontext-csp.spec.ts:20 CS-001, CS-002, CS-003, CS-004, CS-005"
+ },
+ {
+  "id": "PRM-15",
+  "priority": "P0",
+  "title": "Pages without JavaScript",
+  "upstream": "playwright tests/library/browsercontext-basic.spec.ts:228 BC-018, BC-019, BC-020, BC-021, BC-022"
+ },
+ {
+  "id": "PRM-16",
+  "priority": "P0",
+  "title": "Actions and checks on pages without JavaScript",
+  "upstream": "playwright tests/library/browsercontext-basic.spec.ts:266 BC-022, with the other actions"
+ },
+ {
+  "id": "PRM-17",
+  "priority": "P0",
+  "title": "Drag on a page without JavaScript",
+  "upstream": "playwright tests/page/page-drag.spec.ts:30, with what the browser does by itself"
+ },
+ {
+  "id": "PRM-18",
+  "priority": "P0",
+  "title": "A button that copies needs clipboard-write, and that reads nothing",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1. The clipboard is that of the browser, so it needs its own."
+ }
+]

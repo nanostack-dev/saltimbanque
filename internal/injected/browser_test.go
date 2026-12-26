@@ -66,7 +66,7 @@ func runTests(m *testing.M) int {
 		_, _ = io.WriteString(w, html.(string))
 	}))
 	defer site.Close()
-	if path, err := (chromium.Kind{}).Find(false); err == nil && runtime.GOOS != "windows" {
+	if path, err := (chromium.Kind{}).Find(false, ""); err == nil && runtime.GOOS != "windows" {
 		if browser, err = launch(path); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -299,7 +299,7 @@ func (r *realm) use() string {
 	r.t.Helper()
 	if r.adapter == "" {
 		var res remote
-		r.send("Runtime.evaluate", dict{"expression": Source("chromium", "data-testid"), "contextId": r.context}, &res)
+		r.send("Runtime.evaluate", dict{"expression": Source(Options{Browser: "chromium", TestIDAttribute: "data-testid"}), "contextId": r.context}, &res)
 		r.finish("source", res)
 		r.adapter = res.Result.ObjectID
 	}

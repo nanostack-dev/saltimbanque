@@ -1,0 +1,8 @@
+{
+  "not_ported": {
+    "SCN-40": "There is no such directory. Stop writes the file of VideoFile, also when the page was closed before."
+  },
+  "differences": {
+    "SCN-09": "Playwright leaves the video of a page that was closed in artifactsDir. Here Stop writes it to its place."
+  }
+}

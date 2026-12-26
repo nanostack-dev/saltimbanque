@@ -15,6 +15,8 @@ type locatorState struct {
 	frames   []string // selectors of the iframes to enter, outermost first
 	selector string   // runs in the last of these frames; empty only for a scope
 	err      error    // the first mistake in how it was built
+
+	description string // of this locator, not of what is made of it
 }
 
 type frameLocatorState struct{ owner *Locator }
@@ -22,7 +24,17 @@ type frameLocatorState struct{ owner *Locator }
 // hops is how an action finds the element: each of frames finds one iframe in
 // the frame before it, the first one in root. selector then runs in
 // the last frame.
-func (l *Locator) hops() (frames []string, selector string) { return l.frames, l.selector }
+func (l *Locator) hops() (frames []string, selector string) {
+	if l.page == nil || !l.page.onlyVisible() {
+		return l.frames, l.selector
+	}
+	for _, frame := range l.frames {
+		frames = append(frames, onlyVisible(frame, false))
+	}
+	return frames, onlyVisible(l.selector, true)
+}
+
+func (p *Page) onlyVisible() bool { return p.context != nil && p.context.cfg.onlyVisible }
 
 // invalid returns a mistake that was made while the locator was built, such as a
 // Go regular expression. Every action and expectation has to return it first.
@@ -40,6 +52,7 @@ func (l *Locator) fullSelector() string {
 
 func (l *Locator) with(part string) *Locator {
 	next := *l
+	next.description = ""
 	if next.selector == "" {
 		next.selector = part
 	} else {

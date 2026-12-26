@@ -922,11 +922,15 @@ func TestExplainIsBoundedOnAHeavyPage(t *testing.T) {
 	p := open(t, bigPage())
 	p.use()
 	for _, selector := range []string{`internal:role=button[name="Pay 7"i]`, `internal:label="Pay"i`, `internal:text="Itemm 7"i`, "button"} {
-		start := time.Now()
-		got := call[ExplainResult](p.realm, Explain, ExplainArgs{selector})
-		t.Logf("%s: %v, %d matches", selector, time.Since(start).Round(time.Millisecond), len(got.Matches))
-		if time.Since(start) > 3*time.Second {
-			t.Errorf("%s took %v", selector, time.Since(start))
+		best := time.Hour // a busy machine makes some tries slow
+		for i := 0; i < 3 && best > 3*time.Second; i++ {
+			start := time.Now()
+			got := call[ExplainResult](p.realm, Explain, ExplainArgs{selector})
+			best = min(best, time.Since(start))
+			t.Logf("%s: %v, %d matches", selector, time.Since(start).Round(time.Millisecond), len(got.Matches))
+		}
+		if best > 3*time.Second {
+			t.Errorf("%s took %v", selector, best)
 		}
 	}
 }

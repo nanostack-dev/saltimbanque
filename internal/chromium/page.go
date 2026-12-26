@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"maps"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/nanostack-dev/saltimbanque/internal/chromium/cdp"
 	"github.com/nanostack-dev/saltimbanque/internal/driver"
@@ -18,7 +20,6 @@ type Page struct {
 	id      driver.PageID // of the target
 	world   string        // name of the isolated world
 	hidden  bool          // answer each request with an empty document
-	asked   size          // by the page that opened it
 	top     *session
 	crash   chan struct{} // closed when PageCrashed was delivered
 	closed  chan struct{} // closed when PageClosed was delivered
@@ -35,22 +36,33 @@ type Page struct {
 	sessions   map[string]*session // by target id; the page itself included
 	net        network
 	watch      driver.Watch
+	settings   driver.Settings
 	scripts    []driver.InitScript
-	unanswered int         // commands of SetWatch and SetScripts
-	applied    []func()    // to call when all of them have an answer
-	popupSize  size        // asked by the last window.open, until its popup is there
-	dialog     *openDialog // nil without one
-	dialogs    int         // so far
-	failure    error       // the first one of the set-up
-	ready      bool        // PageReady was sent
-	gone       bool        // closed or crashed
+	film       *driver.Film // nil when nobody wants pictures
+	unanswered int          // commands of Apply, SetWatch and SetScripts
+	applied    []func()     // to call when all of them have an answer
+	popupSize  driver.Size  // asked by the last window.open, until its popup is there
+	dialog     *openDialog  // nil without one
+	dialogs    int          // so far
+	failure    error        // the first one of the set-up
+	ready      bool         // PageReady was sent
+	gone       bool         // closed or crashed
 	discarded  bool
+	recordings []*recording // to begin before the page runs
+	documentAt time.Time    // when the last document came, see pictureDelay
 
 	events []driver.Event  // that this change has caused
 	ended  []chan struct{} // to close when the engine knows them
 }
 
-var _ driver.Page = (*Page)(nil)
+var (
+	_ driver.Page      = (*Page)(nil)
+	_ driver.Recorder  = (*Page)(nil)
+	_ driver.Printer   = (*Page)(nil)
+	_ driver.Remote    = (*Page)(nil)
+	_ driver.Coverer   = (*Page)(nil)
+	_ driver.Watchable = (*Page)(nil)
+)
 
 // newPage returns the page of a target that waits for its debugger.
 func newPage(c *Context, top *cdp.Session, targetID string) *Page {
@@ -69,6 +81,12 @@ func newPage(c *Context, top *cdp.Session, targetID string) *Page {
 
 // Close does not run beforeunload handlers.
 func (p *Page) Close(ctx context.Context) error { return p.browser.closeTarget(ctx, p.id, p.closed) }
+
+// AskToClose is a part of driver.Page.
+func (p *Page) AskToClose(ctx context.Context) error { return p.call(ctx, "Page.close", nil, nil) }
+
+// Activate is a part of driver.Page.
+func (p *Page) Activate(ctx context.Context) error { return p.call(ctx, "Page.bringToFront", nil, nil) }
 
 // Discard closes the page without waiting.
 func (p *Page) Discard() {
@@ -133,6 +151,9 @@ func (p *Page) SetWatch(w driver.Watch, done func()) {
 	for _, s := range p.sessions {
 		if s.net.on {
 			p.adjust(&s.net, old)
+			if now := p.choosers(w); now != p.choosers(old) {
+				p.ask(s.cdp, interceptChoosers, params{"enabled": now}, nil)
+			}
 		}
 		for _, worker := range s.workers {
 			p.adjust(worker, old)
@@ -142,13 +163,13 @@ func (p *Page) SetWatch(w driver.Watch, done func()) {
 }
 
 // ask sends a command for which the next done waits. then runs with the lock held.
-func (p *Page) ask(to *cdp.Session, method string, args any, then func(json.RawMessage)) {
+func (p *Page) ask(to *cdp.Session, method string, args any, then func(json.RawMessage, error)) {
 	p.unanswered++
-	to.Send(method, args, func(raw json.RawMessage, _ error) {
+	to.Send(method, args, func(raw json.RawMessage, err error) {
 		p.mu.Lock()
 		p.unanswered--
 		if then != nil {
-			then(raw)
+			then(raw, err)
 		}
 		p.mu.Unlock()
 		p.answered()
@@ -172,9 +193,9 @@ func (p *Page) adjust(to *source, old driver.Watch) {
 	switch args := networkParams(w); {
 	case to.worker == nil:
 		if !maps.Equal(args, networkParams(old)) {
-			p.ask(to.cdp, "Network.enable", args, func(json.RawMessage) { to.keeps = keeps })
+			p.ask(to.cdp, "Network.enable", args, func(json.RawMessage, error) { to.keeps = keeps })
 		}
-	case !to.on && w.Requests, to.on && !maps.Equal(args, networkParams(old)):
+	case !to.on && workerNetwork(w), to.on && !maps.Equal(args, networkParams(old)):
 		// It stays on, because requests of the worker can still run. Nobody waits for the
 		// answer: a worker that computes gives none.
 		to.on = true
@@ -184,14 +205,16 @@ func (p *Page) adjust(to *source, old driver.Watch) {
 			to.keeps = p.watch.Bodies > 0
 		})
 	}
-	if old.Intercept != w.Intercept {
-		for _, c := range intercepting(to, w.Intercept) {
-			p.ask(to.cdp, c.method, c.args, nil)
+	for _, c := range intercepting(to, old, w) {
+		if to.worker != nil {
+			to.cdp.Send(c.method, c.args, nil)
+			continue
 		}
+		p.ask(to.cdp, c.method, c.args, nil)
 	}
 }
 
-// answered tells those who wait for SetWatch and SetScripts.
+// answered tells those who wait for Apply, SetWatch and SetScripts.
 func (p *Page) answered() {
 	p.mu.Lock()
 	var done []func()
@@ -203,6 +226,9 @@ func (p *Page) answered() {
 		fn()
 	}
 }
+
+// workerNetwork reports whether the workers of a page have to tell of their network.
+func workerNetwork(w driver.Watch) bool { return w.Requests || w.Sockets }
 
 // maxRequestBody is the longest body of a request that we want to see. The browser writes
 // it twice, as a text and in base64, and cdp has room for that.
@@ -306,3 +332,16 @@ func (p *Page) History(ctx context.Context, delta int) (bool, error) {
 // Settle makes one round trip. The browser can hold the answer back until a navigation
 // is over.
 func (p *Page) Settle(ctx context.Context) error { return p.call(ctx, "Page.enable", nil, nil) }
+
+// CollectGarbage asks one process after the other.
+func (p *Page) CollectGarbage(ctx context.Context) error {
+	p.mu.Lock()
+	sessions := slices.Collect(maps.Values(p.sessions))
+	p.mu.Unlock()
+	for _, s := range sessions {
+		if err := s.cdp.Call(ctx, "HeapProfiler.collectGarbage", nil, nil); err != nil && (s == p.top || !isLost(err)) {
+			return translate(err)
+		}
+	}
+	return nil
+}

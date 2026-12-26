@@ -18,6 +18,9 @@ const errorPageLimit = 500 * time.Millisecond
 // goTo navigates a frame. It follows Playwright's Frame.gotoImpl (server/frames.ts),
 // which fails when the error page of an earlier navigation commits late.
 func (f *Frame) goTo(ctx context.Context, address, referer string, until WaitUntil) (*Response, error) {
+	if err := f.page.awaitRefusal(ctx); err != nil {
+		return nil, err
+	}
 	mu := &f.page.browser.mu
 	mu.Lock()
 	events := f.collect() // before the command: its events can overtake the reply
@@ -203,7 +206,7 @@ func (f *Frame) awaitNavigation(ctx context.Context, events *navCollector, newDo
 	var found navigation
 	err := f.await(ctx, func() bool {
 		for _, e := range events.events {
-			if e.late || newDocument && e.doc == nil {
+			if e.late || newDocument && e.doc == nil && e.err == "" {
 				continue
 			}
 			found = e
@@ -224,6 +227,9 @@ func (f *Frame) awaitNavigation(ctx context.Context, events *navCollector, newDo
 func (p *Page) afterCommand(ctx context.Context, cfg gotoConfig, newDocument bool, command func() (bool, error)) (*Response, error) {
 	if cfg.referer != "" {
 		return nil, fmt.Errorf("%w: only Goto can send a Referer of the program", ErrInvalid)
+	}
+	if err := p.awaitRefusal(ctx); err != nil {
+		return nil, err
 	}
 	f := p.mainFrame()
 	mu := &p.browser.mu
@@ -348,11 +354,11 @@ func (c *contextConfig) address(address string) (whole string, u *url.URL, err e
 	if base := c.baseURL; base != "" {
 		b, err := url.Parse(base)
 		if err != nil {
-			return "", nil, fmt.Errorf("%w: base URL: %w", ErrInvalid, err)
+			return "", nil, fmt.Errorf("%w: base URL: %w", ErrInvalid, withoutAddress(err))
 		}
 		ref, err := b.Parse(address)
 		if err != nil {
-			return "", nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+			return "", nil, fmt.Errorf("%w: %w", ErrInvalid, withoutAddress(err))
 		}
 		address = ref.String()
 	}
@@ -361,12 +367,21 @@ func (c *contextConfig) address(address string) (whole string, u *url.URL, err e
 	}
 	u, err = url.Parse(address)
 	if err != nil {
-		return "", nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+		return "", nil, fmt.Errorf("%w: %w", ErrInvalid, withoutAddress(err))
 	}
 	if u.Scheme == "" {
 		return "", nil, fmt.Errorf("%w: %q has no scheme such as https://, and the page has no BaseURL", ErrInvalid, address)
 	}
 	return address, u, nil
+}
+
+// withoutAddress returns what is wrong with an address, without the address and the password
+// that it can have.
+func withoutAddress(err error) error {
+	if e, ok := errors.AsType[*url.Error](err); ok {
+		return e.Err
+	}
+	return err
 }
 
 // Hosts of chrome:// pages that crash the browser in an isolated context.
@@ -384,7 +399,7 @@ func (p *Page) checkScheme(u *url.URL) error {
 	if strings.EqualFold(inner.Scheme, "chrome") && crashingHosts[strings.ToLower(inner.Hostname())] {
 		return fmt.Errorf("%w: %s crashes the browser", ErrInvalid, u)
 	}
-	if p.browser.policy == nil {
+	if p.browser.dial == nil {
 		return nil
 	}
 	switch scheme {

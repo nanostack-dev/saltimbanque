@@ -134,7 +134,7 @@ func TestTrace(t *testing.T) {
 	api := found["/api"]
 	request, response := api["request"].(map[string]any), api["response"].(map[string]any)
 	same(t, "request", []any{request["method"], request["bodySize"], request["postData"]}, []any{"POST", 7.0, map[string]any{
-		"mimeType": "application/x-www-form-urlencoded", "text": "a=1&b=2", "params": []any{map[string]any{"name": "a", "value": "1"}, map[string]any{"name": "b", "value": "2"}},
+		"mimeType": "application/x-www-form-urlencoded", "text": "", "_file": "resources/d53cf64e768f4ef09c806bbe12258c78211b2690.dat", "params": []any{map[string]any{"name": "a", "value": "1"}, map[string]any{"name": "b", "value": "2"}},
 	}})
 	same(t, "answer", []any{response["status"], response["statusText"], response["bodySize"], response["cookies"]}, []any{200.0, "OK", 11.0, []any{
 		map[string]any{"name": "session", "value": "abc", "path": "/", "httpOnly": true},
@@ -183,7 +183,7 @@ func TestTraceEnds(t *testing.T) {
 	p := openPage(t)
 	c, ctx := p.Context(), testContext(t)
 	files := func() int {
-		list, err := filepath.Glob(filepath.Join(c.browser.proc.downloads, "trace-*"))
+		list, err := filepath.Glob(filepath.Join(processOf(c.browser).downloads, "trace-*"))
 		if err != nil {
 			t.Fatal(err)
 		}

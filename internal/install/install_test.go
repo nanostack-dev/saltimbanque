@@ -82,7 +82,7 @@ func TestInstall(t *testing.T) {
 		requests.Add(1)
 		_, _ = w.Write(data)
 	})
-	b := build{"test", sum(data)}
+	b := build{"chrome-headless-shell", "test", sum(data)}
 	var done, total int64
 	path, downloaded, err := install(t.Context(), b, url, cache, func(d, n int64) { done, total = d, n })
 	if err != nil || !downloaded {
@@ -120,7 +120,7 @@ func TestInstallTwiceAtOnce(t *testing.T) {
 	var all sync.WaitGroup
 	for range 8 {
 		all.Go(func() {
-			path, _, err := install(t.Context(), build{"test", sum(data)}, url, cache, nil)
+			path, _, err := install(t.Context(), build{"chrome-headless-shell", "test", sum(data)}, url, cache, nil)
 			if err != nil || !isProgram(path) {
 				t.Errorf("%s, %v", path, err)
 			}
@@ -133,6 +133,8 @@ func TestInstallTwiceAtOnce(t *testing.T) {
 func TestRefusals(t *testing.T) {
 	escape := archive(t, entry{"../evil", 0o755, "x"})
 	link := archive(t, entry{"chrome-headless-shell-test/chrome-headless-shell", os.ModeSymlink | 0o777, "/bin/sh"})
+	climbs := archive(t, entry{"chrome-headless-shell-test/a/b", os.ModeSymlink | 0o777, "../../x"})
+	device := archive(t, entry{"chrome-headless-shell-test/chrome-headless-shell", os.ModeNamedPipe | 0o755, ""})
 	empty := archive(t, entry{"readme", 0o644, "x"})
 	for name, c := range map[string]struct {
 		data []byte
@@ -141,18 +143,20 @@ func TestRefusals(t *testing.T) {
 	}{
 		"other content":      {browserZip(t), strings.Repeat("0", 64), "not the expected file"},
 		"path outside":       {escape, sum(escape), "../evil"},
-		"link":               {link, sum(link), "not a file"},
+		"link":               {link, sum(link), "a link to /bin/sh"},
+		"link that climbs":   {climbs, sum(climbs), "a link to ../../x"},
+		"pipe":               {device, sum(device), "not a file"},
 		"no browser":         {empty, sum(empty), "does not contain"},
 		"not even a zipfile": {[]byte("<html>"), sum([]byte("<html>")), "zip"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cache := t.TempDir()
 			url := serve(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(c.data) })
-			_, _, err := install(t.Context(), build{"test", c.sum}, url, cache, nil)
+			_, _, err := install(t.Context(), build{"chrome-headless-shell", "test", c.sum}, url, cache, nil)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("err = %v, want it to contain %q", err, c.want)
 			}
-			if found, _ := os.ReadDir(filepath.Join(cache, "saltimbanque")); len(found) > 0 {
+			if found, _ := os.ReadDir(filepath.Join(cache, "saltimbanque", Version)); len(found) > 0 {
 				t.Errorf("installed %v", found)
 			}
 			checkClean(t, cache)
@@ -171,7 +175,7 @@ func TestDownloadTriesAgain(t *testing.T) {
 		}
 		_, _ = w.Write(data)
 	})
-	if _, _, err := install(t.Context(), build{"test", sum(data)}, url, t.TempDir(), nil); err != nil {
+	if _, _, err := install(t.Context(), build{"chrome-headless-shell", "test", sum(data)}, url, t.TempDir(), nil); err != nil {
 		t.Error(err)
 	}
 	if n := requests.Load(); n != 2 {
@@ -188,21 +192,61 @@ func TestCancel(t *testing.T) {
 		<-r.Context().Done()
 	})
 	cache := t.TempDir()
-	if _, _, err := install(ctx, build{"test", ""}, url, cache, nil); !errors.Is(err, context.Canceled) {
+	if _, _, err := install(ctx, build{"chrome-headless-shell", "test", ""}, url, cache, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v", err)
 	}
 	checkClean(t, cache)
 }
 
-func TestBuilds(t *testing.T) {
-	for platform, b := range builds {
-		if len(b.sha256) != 64 {
-			t.Errorf("%s: sha256 has %d digits", platform, len(b.sha256))
-		}
-		if exe := strings.HasSuffix(b.program(), ".exe"); exe != strings.HasPrefix(platform, "windows/") {
-			t.Errorf("%s: program %s", platform, b.program())
+func TestPlatforms(t *testing.T) {
+	seen := map[string]string{}
+	for platform, p := range platforms {
+		for _, b := range []build{{"chrome-headless-shell", p.name, p.shell}, {"chrome", p.name, p.chrome}} {
+			if len(b.sha256) != 64 {
+				t.Errorf("%s: sha256 has %d digits", platform, len(b.sha256))
+			}
+			if other := seen[b.sha256]; other != "" && other != b.archive() {
+				t.Errorf("%s and %s have the same sum", other, b.archive())
+			}
+			seen[b.sha256] = b.archive()
+			if exe := strings.HasSuffix(b.program(), ".exe"); exe != strings.HasPrefix(platform, "windows/") {
+				t.Errorf("%s: program %s", platform, b.program())
+			}
 		}
 	}
+}
+
+// The full browser goes beside the other one. An app of macOS has links.
+func TestInstallBoth(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a permission")
+	}
+	const app = "chrome-mac-test/Google Chrome for Testing.app/Contents/"
+	full := archive(t,
+		entry{app + "MacOS/Google Chrome for Testing", 0o755, "#!/bin/sh\n"},
+		entry{app + "Versions/1/lib", 0o644, "lib"},
+		entry{app + "Versions/Current", os.ModeSymlink | 0o777, "1"},
+		entry{app + "lib", os.ModeSymlink | 0o777, "Versions/Current/lib"})
+	shell, cache := browserZip(t), t.TempDir()
+	url := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "shell") {
+			_, _ = w.Write(shell)
+		} else {
+			_, _ = w.Write(full)
+		}
+	})
+	first, _, err := install(t.Context(), build{"chrome-headless-shell", "test", sum(shell)}, url, cache, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, downloaded, err := install(t.Context(), build{"chrome", "mac-test", sum(full)}, url, cache, nil)
+	if err != nil || !downloaded || !isProgram(first) || !isProgram(second) {
+		t.Fatalf("%s, %s, %v", first, second, err)
+	}
+	if lib, err := os.ReadFile(filepath.Join(filepath.Dir(second), "..", "lib")); string(lib) != "lib" {
+		t.Errorf("%q, %v", lib, err)
+	}
+	checkClean(t, cache)
 }
 
 func TestOnlyMusl(t *testing.T) {

@@ -309,7 +309,12 @@ func checkHit(t *testing.T, f *Frame) {
 		t.Fatal(err)
 	}
 	at := center(t, button)
-	if err := p.clickAt(ctx, f, at, "left", 1); err != nil {
+	err = p.clickAt(ctx, f, at, "left", 1, 0)
+	for errors.Is(err, errNotRouted) && ctx.Err() == nil { // nothing was pressed: a busy browser learns late of the iframe
+		at = center(t, button)
+		err = p.clickAt(ctx, f, at, "left", 1, 0)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	hit := frameEval[[]float64](t, f, "window.hit || null")

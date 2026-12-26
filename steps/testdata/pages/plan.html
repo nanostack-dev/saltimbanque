@@ -1,0 +1,43 @@
+<!doctype html>
+<title>Plan</title>
+<style>
+  body { margin: 20px; font: 16px sans-serif; }
+  li { width: 300px; padding: 12px; border: 1px solid #999; list-style: none; }
+  #note { position: absolute; left: 500px; top: 40px; width: 120px; height: 60px; background: #fd6; touch-action: none; }
+</style>
+<h1>Plan</h1>
+<ul>
+  <li>Milk <button draggable="true">Move</button></li>
+  <li>Bread <button draggable="true">Move</button></li>
+  <li>Done</li>
+</ul>
+<label>Price <input type="range" min="0" max="200" value="0" style="width: 216px"></label>
+<div id="note" role="note">Call Ada</div>
+<p role="status"></p>
+<script>
+  const status = text => document.querySelector('[role=status]').textContent = text;
+  const list = document.querySelector('ul');
+  let dragged = null;
+  list.addEventListener('dragstart', e => {
+    dragged = e.target.closest('li');
+    e.dataTransfer.setData('text/plain', dragged.textContent);
+  });
+  list.addEventListener('dragover', e => e.preventDefault());
+  list.addEventListener('drop', e => {
+    e.preventDefault();
+    e.target.closest('li').after(dragged);
+    status([...list.children].map(li => li.firstChild.data.trim()).join(', '));
+  });
+  document.querySelector('input').addEventListener('change', e => status('Price ' + e.target.value));
+
+  const note = document.querySelector('#note');
+  let hold = null;
+  note.addEventListener('pointerdown', e => { hold = [e.offsetX, e.offsetY]; note.setPointerCapture(e.pointerId); });
+  note.addEventListener('pointermove', e => {
+    if (hold) {
+      note.style.left = e.clientX - hold[0] + 'px';
+      note.style.top = e.clientY - hold[1] + 'px';
+    }
+  });
+  note.addEventListener('pointerup', () => { hold = null; status(`Note at ${note.offsetLeft}, ${note.offsetTop}`); });
+</script>

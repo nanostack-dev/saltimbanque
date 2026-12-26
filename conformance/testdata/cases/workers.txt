@@ -1,0 +1,225 @@
+=== WRK-01 P0 A worker, its script and its end
+# playwright tests/page/workers.spec.ts:26 WO-001, WO-012 (Apache-2.0)
+hear-workers page
+goto /worker/worker.html
+workers ["/worker/worker.js"]
+worker 0 want "worker function result" () => self.workerFunction()
+goto /empty.html
+workers []
+soon-events ["started /worker/worker.js","wrote hello from the worker","ended /worker/worker.js"]
+
+=== WRK-02 P0 What a worker does until it is terminated
+# playwright tests/page/workers.spec.ts:41 WO-002, WO-008 (Apache-2.0)
+hear-workers page
+eval () => { window.w = new Worker(URL.createObjectURL(new Blob(['self.n = 1'], { type: 'application/javascript' }))); }
+worker 0 want 2 1+1
+worker 0 want 1 () => self.n
+worker 0 handle self this
+want-of self true self => self instanceof DedicatedWorkerGlobalScope
+eval () => { w.terminate(); }
+soon-events ["started blob","ended blob"]
+fails closed worker 0 want 1 () => self.n
+fails closed property x self self
+
+=== WRK-03 P0 The page closes while a worker computes
+# playwright tests/page/workers.spec.ts:55 WO-003 (Apache-2.0)
+goto /empty.html
+hear-workers page
+eval () => { new Worker(URL.createObjectURL(new Blob(['1'], { type: 'application/javascript' }))); }
+start fails closed worker 0 eval () => new Promise(() => {})
+soon-events ["started blob"]
+close page
+finish
+soon-events ["started blob","ended blob"]
+
+=== WRK-04 P0 Messages of a worker
+# playwright tests/page/workers.spec.ts:72 WO-004, WO-006, WO-019 (Apache-2.0)
+listen page message-worker
+eval () => { new Worker(URL.createObjectURL(new Blob(['console.log(1); console.log(2);'], { type: 'application/javascript' }))); }
+soon-events ["message-worker 1 blob","message-worker 2 blob"]
+eval () => console.log('foo')
+soon-events ["message-worker 1 blob","message-worker 2 blob","message-worker foo page"]
+
+=== WRK-05 P0 The arguments of a message
+# playwright tests/page/workers.spec.ts:117 WO-007, playwright tests/page/page-event-console.spec.ts:22 CM-001, CM-009 (Apache-2.0)
+next-message m () => { new Worker(URL.createObjectURL(new Blob(['console.log(1,2,3,this)'], { type: 'application/javascript' }))); }
+json-of m0 1
+json-of m2 3
+property origin m3 origin
+json-of origin "null"
+next-message p console.log('hello', 5, { foo: 'bar' })
+json-of p0 "hello"
+json-of p1 5
+json-of p2 {"foo":"bar"}
+want-with p2,p2 true (a, b) => a === b && a.foo === 'bar'
+
+=== WRK-06 P0 Messages for functions of a worker alone
+# playwright tests/page/workers.spec.ts:142 WO-009, WO-010 (Apache-2.0)
+hear-workers page
+eval () => { new Worker(URL.createObjectURL(new Blob(['console.log("first line")'], { type: 'application/javascript' }))); }
+worker 0 eval () => console.log('hello from worker')
+soon-events ["started blob","wrote first line","wrote hello from worker"]
+
+=== WRK-07 P0 An error in a worker
+# playwright tests/page/workers.spec.ts:187 WO-011 (Apache-2.0)
+eval () => { new Worker(URL.createObjectURL(new Blob([`setTimeout(() => { console.log('hey'); throw new Error('this is my error'); })`], { type: 'application/javascript' }))); }
+soon-page-errors "this is my error"
+
+=== WRK-08 P0 Another site ends the workers
+# playwright tests/page/workers.spec.ts:215 WO-013 (Apache-2.0)
+goto /empty.html
+hear-workers page
+eval () => { new Worker(URL.createObjectURL(new Blob(['1'], { type: 'application/javascript' }))); }
+workers ["blob"]
+goto {CROSS}/empty.html
+workers []
+soon-events ["started blob","ended blob"]
+
+=== WRK-09 P0 A request of a worker belongs to its iframe
+# playwright tests/page/workers.spec.ts:229 WO-014, WO-015, WO-016 (Apache-2.0)
+hear-workers page
+listen page request
+goto /empty.html
+# The worker starts after the load: Chromium itself sometimes never runs one that a new iframe starts.
+eval () => new Promise(done => { const f = document.createElement('iframe'); f.src = '/empty.html'; f.onload = () => done(); document.body.append(f); })
+eval () => { frames[0].worker = new frames[0].Worker('/worker/worker.js'); }
+worker 0 want "text" () => fetch('/one-style.css').then(r => r.text()).then(t => typeof t === 'string' && 'text')
+request-frame /one-style.css 1
+
+=== WRK-10 P0 The script of a worker is a request
+# playwright tests/page/workers.spec.ts:283 WO-017, WO-023 (Apache-2.0)
+goto /empty.html
+listen page request finished
+eval () => { window.w = new Worker('/worker/worker.js'); }
+soon-events ["request GET /worker/worker.js","finished /worker/worker.js"]
+
+=== WRK-11 P0 A worker in a worker
+# playwright tests/page/workers.spec.ts:343 WO-020 (Apache-2.0)
+hear-workers page
+goto /empty.html
+eval () => { new Worker(URL.createObjectURL(new Blob(['fetch("{PREFIX}/one-style.css")'], { type: 'application/javascript' }))); }
+worker 0 eval () => { new Worker(URL.createObjectURL(new Blob(['fetch("{PREFIX}/injectedstyle.css").then(() => console.log("inner"))'], { type: 'application/javascript' }))); }
+worker 1 want true () => self instanceof DedicatedWorkerGlobalScope
+soon-events ["started blob","started blob","wrote inner"]
+workers ["blob","blob"]
+goto /empty.html
+workers []
+
+=== WRK-12 P0 Settings of the context in a worker
+# playwright tests/page/workers.spec.ts:370 WO-021, WO-022 (Apache-2.0)
+options headers={"foo":"bar"}
+hear-workers page
+goto /worker/worker.html
+soon-events ["started /worker/worker.js","wrote hello from the worker"]
+offline true
+worker 0 soon false () => navigator.onLine
+worker 0 want "error" () => fetch('/one-style.css').catch(() => 'error')
+offline false
+worker 0 soon true () => navigator.onLine
+worker 0 want 200 () => fetch('/one-style.css').then(r => r.status)
+
+=== WRK-13 P0 A shared worker starts again
+# playwright tests/library/shared-worker.spec.ts:19 WO-026 (Apache-2.0)
+goto /shared-worker/shared-worker.html
+want "echo:hello" window.sharedWorkerResponsePromise
+close page
+new-page
+goto /shared-worker/shared-worker.html
+want "echo:hello" window.sharedWorkerResponsePromise
+
+=== WRK-14 P0 Shared and other workers whose script moved
+# playwright tests/page/workers.spec.ts:450 WO-032 (Apache-2.0)
+redirect /classic/worker.js /classic/v2/worker.js
+route /classic/v2/worker.js "Content-Type: text/javascript" body="importScripts('helper.js'); postMessage(self.value);"
+route /classic/v2/helper.js "Content-Type: text/javascript" body="self.value = 'v2';"
+redirect /module/worker.js /module/v2/worker.js
+route /module/v2/worker.js "Content-Type: text/javascript" body="import { value } from './helper.js'; postMessage(value);"
+route /module/v2/helper.js "Content-Type: text/javascript" body="export const value = 'v2';"
+redirect /shared/worker.js /shared/v2/worker.js
+route /shared/v2/worker.js "Content-Type: text/javascript" body="importScripts('helper.js'); onconnect = event => event.ports[0].postMessage(self.value);"
+route /shared/v2/helper.js "Content-Type: text/javascript" body="self.value = 'v2';"
+goto /empty.html
+want ["v2","v2","v2"] <<
+  () => Promise.all(['classic', 'module', 'shared'].map(name => new Promise((resolve, reject) => {
+    const url = `/${name}/worker.js`;
+    const worker = name === 'shared' ? new SharedWorker(url) : new Worker(url, { type: name === 'module' ? 'module' : 'classic' });
+    worker.onerror = event => reject(new Error(event.message));
+    const port = worker instanceof SharedWorker ? worker.port : worker;
+    port.onmessage = event => resolve(event.data);
+  })))
+>>
+
+=== SVW-01 P0 A service worker, and its end with the context
+# playwright tests/library/chromium/chromium.spec.ts:23 CR-001, CR-005, CR-008 (Apache-2.0)
+hear-workers service
+goto /serviceworkers/empty/sw.html
+worker 0 want "[object ServiceWorkerGlobalScope]" () => self.toString()
+goto {CROSS}/serviceworkers/empty/sw.html
+worker 1 want "[object ServiceWorkerGlobalScope]" () => self.toString()
+service-workers ["/serviceworkers/empty/sw.js","{CROSS}/serviceworkers/empty/sw.js"]
+forget
+close context
+soon-events ["ended /serviceworkers/empty/sw.js","ended {CROSS}/serviceworkers/empty/sw.js"]
+
+=== SVW-02 P0 A new version of a service worker
+# playwright tests/library/chromium/chromium.spec.ts:41 CR-003 (Apache-2.0)
+hear-workers service
+route /worker.js "Content-Type: text/javascript" body="self.version = 0;"
+goto /empty.html
+eval () => navigator.serviceWorker.register('/worker.js').then(() => navigator.serviceWorker.ready).then(() => {})
+worker 0 want 0 () => self.version
+route /worker.js "Content-Type: text/javascript" body="self.version = 1;"
+eval () => navigator.serviceWorker.ready.then(r => r.update()).then(() => {})
+worker 1 want 1 () => self.version
+
+=== SVW-03 P0 A shared worker is no service worker
+# playwright tests/library/chromium/chromium.spec.ts:134 CR-006 (Apache-2.0)
+hear-workers service
+goto /empty.html
+eval () => { new SharedWorker('data:text/javascript,console.log("hi")'); }
+frames 5
+events []
+
+=== SVW-04 P0 Who sends a request
+# playwright tests/library/chromium/chromium.spec.ts:179 CR-010, CR-017 (Apache-2.0)
+listen context request-worker
+goto /serviceworkers/fetch/sw.html
+want null window.activationPromise.then(() => null)
+soon-events ["first request-worker /serviceworkers/fetch/sw.html page","first request-worker /serviceworkers/fetch/style.css page","worker request-worker /serviceworkers/fetch/sw.js /serviceworkers/fetch/sw.js","worker request-worker /request-from-within-worker.txt /serviceworkers/fetch/sw.js"]
+eval () => fetch('/inner.txt').then(() => {})
+requested-by /inner.txt ["/serviceworkers/fetch/sw.js","page"]
+
+=== SVW-05 P0 Offline in a service worker
+# playwright tests/library/chromium/chromium.spec.ts:581 CR-020 (Apache-2.0)
+hear-workers service
+goto /serviceworkers/fetch/sw.html
+want null window.activationPromise.then(() => null)
+offline true
+worker 0 want "TypeError: Failed to fetch" () => fetch('/inner.txt').catch(e => String(e))
+offline false
+
+=== SVW-06 P0 Messages of a service worker
+# playwright tests/library/chromium/chromium.spec.ts:672 CR-025, CR-048 (Apache-2.0)
+route /sw/worker.js "Content-Type: text/javascript" body="onmessage = () => console.log('hello from service worker', { a: 1 });"
+route /sw/page.html body="here"
+new-page
+goto /empty.html
+listen page message-worker
+tab 0
+goto /sw/page.html
+eval () => navigator.serviceWorker.register('worker.js').then(() => navigator.serviceWorker.ready).then(() => {})
+next-message m () => navigator.serviceWorker.ready.then(r => r.active.postMessage(1))
+json-of m0 "hello from service worker"
+json-of m1 {"a":1}
+frames 3
+events []
+listen context message-worker
+eval () => navigator.serviceWorker.ready.then(r => r.active.postMessage(1))
+soon-events ["worker message-worker hello from service worker {a: 1} /sw/worker.js"]
+
+=== SVW-07 P0 The first line of a service worker
+# playwright tests/library/chromium/chromium.spec.ts:729 CR-026 (Apache-2.0)
+hear-workers service
+route /serviceworkers/empty/sw.js "Content-Type: text/javascript" body="console.log('Hello from the first line of sw.js');"
+goto /serviceworkers/empty/sw.html
+soon-events ["started /serviceworkers/empty/sw.js","wrote Hello from the first line of sw.js"]

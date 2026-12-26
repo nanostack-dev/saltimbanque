@@ -75,7 +75,8 @@ func TestEverythingOnOnePage(t *testing.T) {
 		t.Errorf("%d items", len(all))
 	}
 	p.Expect(items.Filter(Has(p.Locator("b")))).ToHaveCount(1)
-	inner := p.FrameLocator("iframe").GetByRole("button")
+	p.Expect(p.Locator("b").Within(items)).ToHaveText("new")
+	inner := p.GetByRole("button").Within(p.FrameLocator("iframe"))
 	inner.Click()
 	p.Expect(inner).ToHaveText("done")
 

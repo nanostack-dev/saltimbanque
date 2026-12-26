@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
 
 func shop(t testing.TB) string {
@@ -31,7 +33,7 @@ func mustParse(t testing.TB, source string) *Script {
 
 func TestParseReadsEveryKey(t *testing.T) {
 	s := mustParse(t, shop(t))
-	if len(s.Steps) != 24 {
+	if len(s.Steps) != 28 {
 		t.Fatalf("got %d steps", len(s.Steps))
 	}
 	used := map[string]bool{}
@@ -41,7 +43,7 @@ func TestParseReadsEveryKey(t *testing.T) {
 		}
 	}
 	for _, name := range names(stepFields) {
-		if !used[name] && name != "state" && name != "text" && name != "index" && name != "attribute" && name != "secret" {
+		if !used[name] && name != "state" && name != "text" && name != "index" && name != "attribute" && name != "secret" && name != "mock" && name != "responds" {
 			t.Errorf("the example never uses %s", name)
 		}
 	}
@@ -240,6 +242,14 @@ func TestMistakes(t *testing.T) {
 		{"step without a dash", "  - goto: https://a.example\n  click: button", `3:3: a step starts with "- ": write "- click: ..."`},
 		{"comment after one space", "  - fill: textbox\n    value: Order # 12",
 			`3:12: " #" starts a comment, so the value ends at "Order": put the whole value in single quotes: 'Order # 12', or only the text before a comment: 'Order' # 12`},
+		{"spaces after a comment", "  - fill: textbox\n    value: Order # 12  ",
+			`3:12: " #" starts a comment, so the value ends at "Order": put the whole value in single quotes: 'Order # 12', or only the text before a comment: 'Order' # 12`},
+		{"tab after a comment, and a line break of Windows", "  - fill: textbox\n    value: Order # 12\t\r\n  - press: Tab\r",
+			`3:12: " #" starts a comment, so the value ends at "Order": put the whole value in single quotes: 'Order # 12', or only the text before a comment: 'Order' # 12`},
+		{"comment of two lines", "  - fill: textbox\n    value: Order # 12\n           # and more",
+			`3:12: " #" starts a comment, so the value ends at "Order": put the whole value in single quotes: 'Order # 12', or only the text before a comment: 'Order' # 12`},
+		{"space after a glued comment", "  - fill: textbox\n    value: hunter #2 ",
+			`3:12: " #" starts a comment, so the value ends at "hunter": put the whole value in single quotes: 'hunter #2'`},
 		{"comment after two lines", "  - fill: textbox\n    value: Order\n      no # 12",
 			`3:12: " #" starts a comment, so the value ends at "Order no": put the whole value in single quotes: 'Order no # 12', or only the text before a comment: 'Order no' # 12`},
 		{"a mistake after a block of text", "  - fill: textbox\n    value: |\n      a: b: c\n      'it's'\n  - click: {text: Ready?}",
@@ -286,7 +296,7 @@ func TestMistakes(t *testing.T) {
 
 		// Steps.
 		{"no verb", `  - name: a`,
-			`2:5: a step needs a verb: goto, click, fill, press, select, check, uncheck, hover, upload, expect, read, screenshot`},
+			`2:5: a step needs a verb: goto, click, fill, press, select, check, uncheck, hover, upload, drag, expect, read, screenshot, clock, mock`},
 		{"two verbs", "  - click: button\n    hover: button",
 			`3:5: a step has one verb, this one has click and hover: start a new step with "- "`},
 		{"unknown verb", `  - tap: button`, `2:5: unknown key "tap", did you mean click?`},
@@ -294,17 +304,17 @@ func TestMistakes(t *testing.T) {
 		{"typo in an option", "  - fill: textbox\n    vlaue: a", `3:5: unknown key "vlaue", did you mean value?`},
 		{"colon missing", `  - click button`, `2:5: put a colon and a space after the verb: "- click: ..."`},
 		{"wrong option", "  - fill: textbox\n    value: a\n    dialog: accept",
-			`4:5: fill has no option dialog, it belongs to click: fill accepts value, within, frame, page, timeout_ms, name`},
+			`4:5: fill has no option dialog, it belongs to goto, click, press, drag: fill accepts value, within, frame, page, timeout_ms, name`},
 		{"missing value", `  - fill: textbox`, `2:5: fill needs value`},
 		{"two operators", "  - expect: status\n    text: a\n    count: 1",
 			`4:5: expect checks one thing, not text and count: write two steps`},
-		{"page without check", `  - expect: page`, `2:5: expect: page needs one of url, title`},
+		{"page without check", `  - expect: page`, `2:5: expect: page needs one of url, title, aria`},
 		{"select twice", "  - select: listbox\n    option: a\n    index: 1", `2:5: select needs one of option, value, index`},
 		{"unknown state", "  - expect: status\n    state: visble", `3:12: unknown state "visble", did you mean visible?`},
 		{"optional without limit", "  - click: button\n    optional: true",
 			`3:5: optional needs timeout_ms: how long to look for the element`},
 		{"optional check", "  - expect: button\n    optional: true",
-			`3:5: expect has no option optional, it belongs to click: expect accepts state, text, contains, matches, value, count, within, frame, page, timeout_ms, name`},
+			`3:5: expect has no option optional, it belongs to click: expect accepts state, text, contains, matches, value, count, aria, within, frame, page, timeout_ms, name`},
 		{"optional with effect", "  - click: button\n    optional: true\n    timeout_ms: 5\n    opens: a",
 			`3:5: a click with dialog, opens or downloads cannot be optional`},
 		{"page never opened", "  - click: link\n    opens: receipt\n  - click: link\n    page: receit",
@@ -344,7 +354,13 @@ func TestMistakes(t *testing.T) {
 		{"wait_for", `  - wait_for: button`, `2:5: unknown key "wait_for", did you mean expect?`},
 		{"double_click", `  - double_click: button`, `2:5: unknown key "double_click", did you mean click with count: 2?`},
 		{"right_click", `  - right_click: button`, `2:5: unknown key "right_click", did you mean click with button: right?`},
-		{"drag", "  - drag: button\n    to: link", `2:5: unknown key "drag": there is no drag step: use the buttons or keys that the page offers for it, or write a Go test with Locator.DragTo`},
+		{"drag without an end", "  - drag: button", "2:5: drag needs one of to, by"},
+		{"drag with two ends", "  - drag: button\n    to: link\n    by: {x: 1, y: 1}", "2:5: drag needs one of to, by"},
+		{"drag that goes nowhere", "  - drag: button\n    by: {x: 0, y: 0}", "3:9: a drag by 0, 0 goes nowhere"},
+		{"drag too far", "  - drag: button\n    by: {x: 1, y: 1e9}", `3:19: "1e9" is not a number of pixels`},
+		{"drag with half a way", "  - drag: button\n    by: {x: 10}", "3:9: write both x and y: {x: 10, y: 5}"},
+		{"drag with a word of another tool", "  - drag: button\n    target: link", `3:5: unknown key "target", did you mean to?`},
+		{"to under another verb", "  - click: button\n    to: link", "3:5: click has no option to, it belongs to drag: click accepts button, count, modifiers, position, dialog, opens, downloads, responds, optional, within, frame, page, timeout_ms, name"},
 		{"scroll", `  - scroll: button`, `2:5: unknown key "scroll": there is no scroll step: every step scrolls to its element`},
 		{"focus", `  - focus: button`, `2:5: unknown key "focus": there is no focus step: fill focuses its element, and so does press with on`},
 		{"submit", `  - submit: button`, `2:5: unknown key "submit", did you mean click on the button, or press: Enter?`},
@@ -355,7 +371,7 @@ func TestMistakes(t *testing.T) {
 		{"level", `  - click: {role: heading, name: A, level: 2}`,
 			`2:37: unknown target key "level": there is no level: a heading is found by its name`},
 		{"a word nobody uses", `  - frobnicate: a`,
-			`2:5: unknown key "frobnicate", use one of goto, click, fill, press, select, check, uncheck, hover, upload, expect, read, screenshot`},
+			`2:5: unknown key "frobnicate", use one of goto, click, fill, press, select, check, uncheck, hover, upload, drag, expect, read, screenshot, clock, mock`},
 		{"an option nobody uses", "  - fill: textbox\n    frobnicate: a",
 			`3:5: unknown key "frobnicate", use one of value, within, frame, page, timeout_ms, name`},
 		{"text as a role", `  - expect: text "Welcome"`, `2:13: "text" is not a role: write {text: "Welcome"}`},
@@ -425,18 +441,47 @@ func TestMistakesAtTheTop(t *testing.T) {
 		"steps:\n  goto: a\n":         `2:3: steps is a list: start each step with "- "`,
 		"step:\n  - goto: a\n":        `1:1: unknown key "step", did you mean steps?`,
 		"\xff":                        `1:1: the file is not UTF-8 text`,
-		"viewport: big\nsteps:\n  - screenshot: a\n":        `1:11: write width x height, such as 1280x720`,
-		"viewport: 0x5\nsteps:\n  - screenshot: a\n":        `1:11: width and height go from 1 to 16384`,
-		"viewport: 9000x9000\nsteps:\n  - screenshot: a\n":  `1:11: 9000x9000 has more than 25 million pixels`,
-		"base_url: ftp://a\nsteps:\n  - goto: /a\n":         `1:11: goto accepts only http, https and about:blank, not "ftp:"`,
-		"locale: french\nsteps:\n  - screenshot: a\n":       `1:9: "french" is not a language: write a code such as fr or fr-CA`,
-		"locale: fr_CA\nsteps:\n  - screenshot: a\n":        `1:9: "fr_CA" is not a language: write a code such as fr or fr-CA`,
-		"locale: x\nsteps:\n  - screenshot: a\n":            `1:9: "x" is not a language: write a code such as fr or fr-CA`,
-		"locale: zh-yue\nsteps:\n  - screenshot: a\n":       `1:9: "zh-yue" is not a language: write a code such as fr or fr-CA`,
-		"timezone: posixrules\nsteps:\n  - screenshot: a\n": `1:11: "posixrules" is not a time zone: write a region and a city, such as Europe/Paris`,
-		"timezone: Paris\nsteps:\n  - screenshot: a\n":      `1:11: "Paris" is not a time zone: write a region and a city, such as Europe/Paris`,
-		"timezone: Local\nsteps:\n  - screenshot: a\n":      `1:11: "Local" is not a time zone: write a region and a city, such as Europe/Paris`,
-		"variables: {a: b}\nsteps:\n  - screenshot: a\n":    `1:1: unknown key "variables", did you mean inputs?`,
+		"viewport: big\nsteps:\n  - screenshot: a\n":                                                                       `1:11: write width x height, such as 1280x720`,
+		"viewport: 0x5\nsteps:\n  - screenshot: a\n":                                                                       `1:11: width and height go from 1 to 16384`,
+		"viewport: 9000x9000\nsteps:\n  - screenshot: a\n":                                                                 `1:11: 9000x9000 has more than 25 million pixels`,
+		"base_url: ftp://a\nsteps:\n  - goto: /a\n":                                                                        `1:11: goto accepts only http, https and about:blank, not "ftp:"`,
+		"device: Pixel 7\nviewport: 3000x3000\nsteps:\n  - screenshot: a\n":                                                `2:11: 3000x3000 has more than 25 million pixels`,
+		"device: pixel7\nsteps:\n  - screenshot: a\n":                                                                      `1:9: there is no device "pixel7", did you mean "Pixel 7"?`,
+		"color_scheme: black\nsteps:\n  - screenshot: a\n":                                                                 `1:15: unknown color_scheme "black", use one of light, dark, no-preference`,
+		"clock: 2026-12-24\nsteps:\n  - screenshot: a\n":                                                                   `1:8: "2026-12-24" is no time with a time zone: write one such as 2026-12-24T09:00:00Z or 2026-12-24T09:00:00-05:00`,
+		"clock: 2026-12-24T09:00:00\nsteps:\n  - screenshot: a\n":                                                          `1:8: "2026-12-24T09:00:00" is no time with a time zone: write one such as 2026-12-24T09:00:00Z or 2026-12-24T09:00:00-05:00`,
+		"steps:\n  - clock: 30m\n":                                                                                         `2:12: write one change, such as {fast_forward: 30m} or {pause_at: 2026-12-24T10:00:00Z}`,
+		"steps:\n  - clock: {}\n":                                                                                          `2:12: write one change, such as {fast_forward: 30m} or {pause_at: 2026-12-24T10:00:00Z}`,
+		"steps:\n  - clock: {fast_forward: 30}\n":                                                                          `2:27: 30 has no unit: write 30s or 30m`,
+		"steps:\n  - clock: {run_for: -5s}\n":                                                                              `2:22: time goes on: use system_time to set the date back`,
+		"steps:\n  - clock: {run_for: soon}\n":                                                                             `2:22: "soon" is no duration: write one such as 30s, 5m or 1h30m`,
+		"steps:\n  - clock: {pause_at: 10h}\n":                                                                             `2:23: "10h" is no time with a time zone: write one such as 2026-12-24T09:00:00Z or 2026-12-24T09:00:00-05:00`,
+		"steps:\n  - clock: {resume: false}\n":                                                                             `2:21: write resume: true, or pause_at with a time`,
+		"steps:\n  - clock: {run_for: 5s, resume: true}\n":                                                                 `2:12: write one change, such as {fast_forward: 30m} or {pause_at: 2026-12-24T10:00:00Z}`,
+		"steps:\n  - clock: {tick: 5s}\n":                                                                                  `2:13: unknown key "tick", did you mean run_for?`,
+		"steps:\n  - clock: {run_for: }\n":                                                                                 `2:22: the value is missing: write it after the colon`,
+		"steps:\n  - clock: {run_for: 5s}\n    dialog: accept\n":                                                           `3:5: clock has no option dialog, it belongs to goto, click, press, drag: clock accepts timeout_ms, name`,
+		"geolocation: Paris\nsteps:\n  - screenshot: a\n":                                                                  `1:14: write both numbers: {latitude: 48.85, longitude: 2.35}`,
+		"geolocation: {latitude: 5}\nsteps:\n  - screenshot: a\n":                                                          `1:14: write both numbers: {latitude: 48.85, longitude: 2.35}`,
+		"geolocation: {latitude: 95, longitude: 5}\nsteps:\n  - screenshot: a\n":                                           `1:14: a latitude goes from -90 to 90`,
+		"geolocation: {latitude: 5, longitude: east}\nsteps:\n  - screenshot: a\n":                                         `1:39: "east" is not a number of degrees`,
+		"permissions: camera\nsteps:\n  - screenshot: a\n":                                                                 `1:14: write a list: [camera]`,
+		"permissions: [camera, clipboard]\nsteps:\n  - screenshot: a\n":                                                    `1:23: unknown permission "clipboard", use one of ` + strings.Join(driver.Permissions, ", "),
+		"locale: french\nsteps:\n  - screenshot: a\n":                                                                      `1:9: "french" is not a language: write a code such as fr or fr-CA`,
+		"locale: fr_CA\nsteps:\n  - screenshot: a\n":                                                                       `1:9: "fr_CA" is not a language: write a code such as fr or fr-CA`,
+		"locale: x\nsteps:\n  - screenshot: a\n":                                                                           `1:9: "x" is not a language: write a code such as fr or fr-CA`,
+		"locale: zh-yue\nsteps:\n  - screenshot: a\n":                                                                      `1:9: "zh-yue" is not a language: write a code such as fr or fr-CA`,
+		"timezone: posixrules\nsteps:\n  - screenshot: a\n":                                                                `1:11: "posixrules" is not a time zone: write a region and a city, such as Europe/Paris`,
+		"timezone: Paris\nsteps:\n  - screenshot: a\n":                                                                     `1:11: "Paris" is not a time zone: write a region and a city, such as Europe/Paris`,
+		"timezone: Local\nsteps:\n  - screenshot: a\n":                                                                     `1:11: "Local" is not a time zone: write a region and a city, such as Europe/Paris`,
+		"overlays: button\nsteps:\n  - screenshot: a\n":                                                                    `1:11: overlays is a list: start each one with "- when: ..."`,
+		"overlays: []\nsteps:\n  - screenshot: a\n":                                                                        `1:11: the list is empty`,
+		"overlays:\n  - when: button\nsteps:\n  - screenshot: a\n":                                                         `2:5: an overlay needs click, such as {when: dialog "Cookies", click: button "Reject all"}`,
+		"overlays:\n  - when: button\n    close: button\nsteps:\n  - screenshot: a\n":                                      `3:5: unknown key "close", did you mean click?`,
+		"overlays:\n  - when: button\n    click: {css: a, text: b}\nsteps:\n  - screenshot: a\n":                           `3:13: a target has one of text and css, not both: use within or has_text to narrow it`,
+		"overlays:\n  - when: button\n    click: {text: '{{steps.a}}'}\nsteps:\n  - screenshot: a\n":                       `3:19: no earlier step saves "a": a read step needs save_as: a`,
+		"overlays:\n" + strings.Repeat("  - {when: button, click: button}\n", 21) + "steps:\n  - screenshot: a\n":          `2:3: the list has more than 20 entries: name only what comes at any time, and write a step for the rest`,
+		"variables: {a: b}\nsteps:\n  - screenshot: a\n":                                                                   `1:1: unknown key "variables", did you mean inputs?`,
 		"inputs: [orderId]\nsteps:\n  - read: status\n    save_as: orderId\n  - fill: textbox\n    value: '{{orderid}}'\n": `6:12: {{orderid}} is not in inputs, did you mean {{orderId}}?`,
 		"inputs: [email]\nsteps:\n  - fill: textbox\n    value: '{{emial}}'\n":                                             `4:12: {{emial}} is not in inputs, did you mean {{email}}?`,
 		"inputs: [email]\nsteps:\n  - fill: textbox\n    value: '{{other}}'\n":                                             `4:12: {{other}} is not in inputs: add it to the list`,
@@ -506,10 +551,11 @@ func TestRewriteCoversEveryTemplateField(t *testing.T) {
 	}
 	value := mark
 	s := Step{
-		Goto: mark, Click: full(), Fill: full(), Select: full(), Check: full(), Uncheck: full(), Hover: full(),
+		Goto: mark, Click: full(), Fill: full(), Select: full(), Check: full(), Uncheck: full(), Hover: full(), Drag: full(), To: full(),
 		Upload: full(), Expect: &Subject{Target: full()}, Read: full(), Value: &value, On: full(), Option: mark,
-		Dialog: &Answer{Accept: true, Text: &value}, Text: &value, Contains: mark, Matches: mark,
-		URL: text(), Title: text(), Within: full(), Frame: Frames{*full()}, Name: mark,
+		Dialog: &Answer{Accept: true, Text: &value}, Text: &value, Contains: mark, Matches: mark, Aria: "- button \"" + mark + "\": " + quote(mark),
+		URL: text(), Title: text(), Within: full(), Frame: Frames{*full()}, Name: mark, Responds: &Response{URL: mark},
+		Mock: &Mock{URL: mark, Body: &value, JSON: json.RawMessage(`{"a": ["{{x}}"]}`), Headers: map[string]string{"X": mark}},
 	}
 	for _, f := range stepFields {
 		if f.templates && f.get(&s) == nil {
@@ -526,6 +572,18 @@ func TestRewriteCoversEveryTemplateField(t *testing.T) {
 	}
 	if data, _ := json.Marshal(s); strings.Contains(string(data), "done") {
 		t.Errorf("rewrite changed its input: %s", data)
+	}
+}
+
+// Two spaces make a comment, whatever stands at its end or below it.
+func TestCommentsWithSpacesAndLines(t *testing.T) {
+	for _, comment := range []string{"  # a", "  # a  ", "\t# a\t", "   # a \r", "  # a\n           # b", "  # a \n           # b "} {
+		s, err := Parse([]byte("steps:\n  - fill: textbox\n    value: Order" + comment + "\n  - press: Tab\n"))
+		if err != nil {
+			t.Errorf("%q: %v", comment, err)
+		} else if s.Steps[0].Value == nil || *s.Steps[0].Value != "Order" {
+			t.Errorf("%q: %v", comment, s.Steps[0].Value)
+		}
 	}
 }
 

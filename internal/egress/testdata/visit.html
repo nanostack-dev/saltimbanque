@@ -22,7 +22,10 @@ const frame = url => new Promise(done => {
 });
 const stream = async () => {
   const reader = (await fetch('/stream')).body.getReader(), parts = [];
-  for (let r; !(r = await reader.read()).done;) parts.push(new TextDecoder().decode(r.value));
+  for (let r; !(r = await reader.read()).done;) {
+    parts.push(new TextDecoder().decode(r.value));
+    fetch('/heard'); // the second part waits for it
+  }
   return parts.join('|');
 };
 const worker = () => new Promise(done => { new Worker('/worker.js').onmessage = e => done(e.data); });

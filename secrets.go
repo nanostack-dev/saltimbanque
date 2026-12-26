@@ -5,7 +5,9 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,8 +22,23 @@ import (
 //
 // One of fewer than 4 characters is covered in the fields of a picture only.
 func (c *BrowserContext) AddSecrets(texts ...string) {
+	added := false
 	for _, text := range texts {
-		c.secrets.Add(text)
+		added = c.secrets.Add(text) || added
+	}
+	if added {
+		c.learned()
+	}
+}
+
+// learned tells those who take pictures that the context knows another secret. The caller can
+// hold browserState.mu.
+func (c *BrowserContext) learned() {
+	if c.secretKnown != nil { // a client of NewAPI has no pages
+		c.secretOnce.Do(func() { close(c.secretKnown) })
+	}
+	if r := c.traced.Load(); r != nil {
+		r.file.DropPictures() // the film ends with its next picture
 	}
 }
 
@@ -41,12 +58,30 @@ func (c *BrowserContext) redact(e *Error) *Error {
 			e.Reason = e.Kind.Error() + ": " + e.Reason
 		}
 	}
+	e.Reason, e.Note = c.hideElements(e.Reason), c.hideElements(e.Note)
 	texts := []*string{&e.Target, &e.Reason, &e.Note, &e.URL}
 	for i := range e.Matches {
 		texts = append(texts, &e.Matches[i])
 	}
 	clean(texts, &c.secrets)
 	return e
+}
+
+// textOfElement is what adapter.js shows of an element: the text in <b id="total">12.50</b>.
+var textOfElement = regexp.MustCompile(`>[^<>]{3,}</`)
+
+// hideElements covers the texts of elements that are a part of a secret: the page can have the
+// other parts beside them. One or two characters give nothing away.
+func (c *BrowserContext) hideElements(text string) string {
+	if len(c.secrets.Secrets()) == 0 {
+		return text
+	}
+	return textOfElement.ReplaceAllStringFunc(text, func(shown string) string {
+		if c.secrets.Fragment(strings.TrimSuffix(shown[1:len(shown)-2], "…")) {
+			return ">" + redact.Mark + "</"
+		}
+		return shown
+	})
 }
 
 // hide does the same for one text.

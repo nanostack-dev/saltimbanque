@@ -8,19 +8,13 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/nanostack-dev/saltimbanque/internal/aria"
 )
 
-// roles are the ARIA roles an element can have.
-// Adapted from Playwright, packages/injected/src/roleUtils.ts.
-var roles = strings.Fields(`alert alertdialog application article banner blockquote button caption cell
-	checkbox code columnheader combobox complementary contentinfo definition deletion dialog directory
-	document emphasis feed figure form generic grid gridcell group heading img insertion link list listbox
-	listitem log main mark marquee math meter menu menubar menuitem menuitemcheckbox menuitemradio navigation
-	none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader
-	scrollbar search searchbox separator slider spinbutton status strong subscript superscript switch tab
-	table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem`)
-
 var (
+	roles = aria.Roles
+
 	shortForm = regexp.MustCompile(`(?s)^([\w-]+)\s+(".*)$`)
 	oneWord   = regexp.MustCompile(`^[A-Za-z]+$`)
 	inQuotes  = regexp.MustCompile(`^["“„«][\s\x{A0}]*(.+?)[\s\x{A0}]*["”“»]$`) // also those of text editors

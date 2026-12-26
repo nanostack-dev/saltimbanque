@@ -1,0 +1,104 @@
+[
+ {
+  "id": "PER-01",
+  "priority": "P0",
+  "title": "Cookies of a browser with a profile",
+  "upstream": "playwright tests/library/defaultbrowsercontext-1.spec.ts:26 DC-001, DC-002, DC-003, DC-028"
+ },
+ {
+  "id": "PER-02",
+  "priority": "P0",
+  "title": "Size and user agent, in each page",
+  "upstream": "playwright tests/library/defaultbrowsercontext-1.spec.ts:92 DC-004, DC-005, DC-006"
+ },
+ {
+  "id": "PER-03",
+  "priority": "P0",
+  "title": "A phone",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:24 DC-012, DC-013"
+ },
+ {
+  "id": "PER-04",
+  "priority": "P0",
+  "title": "Scripts and their policy",
+  "upstream": "playwright tests/library/defaultbrowsercontext-1.spec.ts:116 DC-007, DC-008"
+ },
+ {
+  "id": "PER-05",
+  "priority": "P0",
+  "title": "Media, language and time zone",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:36 DC-014, DC-015, DC-016, DC-017, DC-018, DC-019"
+ },
+ {
+  "id": "PER-06",
+  "priority": "P0",
+  "title": "Position, permissions, headers and certificates",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:77 DC-020, DC-021, DC-022"
+ },
+ {
+  "id": "PER-07",
+  "priority": "P0",
+  "title": "Without a network, and a download",
+  "upstream": "playwright tests/library/defaultbrowsercontext-1.spec.ts:149 DC-010, DC-011"
+ },
+ {
+  "id": "PER-08",
+  "priority": "P0",
+  "title": "What the profile keeps",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:127 DC-023, DC-025, DC-026, DC-027"
+ },
+ {
+  "id": "PER-09",
+  "priority": "P0",
+  "title": "An address among the arguments, and spaces in one",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:189 DC-029, playwright tests/library/chromium/chromium.spec.ts:149 CR-009"
+ },
+ {
+  "id": "PER-10",
+  "priority": "P0",
+  "title": "The end of the context, and another context of the browser",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:237 DC-033, DC-039, DC-041"
+ },
+ {
+  "id": "PER-11",
+  "priority": "P0",
+  "title": "Storage that a private window does not have",
+  "upstream": "playwright tests/library/defaultbrowsercontext-2.spec.ts:317 DC-040, DC-042"
+ },
+ {
+  "id": "PER-12",
+  "priority": "P0",
+  "title": "The background script of an extension",
+  "upstream": "playwright tests/library/chromium/extensions.spec.ts:101 CR-037"
+ },
+ {
+  "id": "PER-13",
+  "priority": "P0",
+  "title": "What the content script of an extension writes",
+  "upstream": "playwright tests/library/chromium/extensions.spec.ts:178 CR-040"
+ },
+ {
+  "id": "PER-14",
+  "priority": "P0",
+  "title": "Requests of the background script",
+  "upstream": "playwright tests/library/chromium/extensions.spec.ts:134 CR-039, CR-041"
+ },
+ {
+  "id": "PER-15",
+  "priority": "P0",
+  "title": "A login, routes and a recording in a profile",
+  "upstream": "playwright tests/library/defaultbrowsercontext-1.spec.ts:130 DC-009, playwright tests/library/defaultbrowsercontext-2.spec.ts:252 DC-037"
+ },
+ {
+  "id": "PER-16",
+  "priority": "P0",
+  "title": "A login and routes for the service worker of a profile",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ },
+ {
+  "id": "PER-17",
+  "priority": "P0",
+  "title": "A profile goes through a proxy",
+  "upstream": "saltimbanque, measured on Playwright 1.66.1"
+ }
+]

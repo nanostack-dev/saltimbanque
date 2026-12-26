@@ -223,6 +223,8 @@ func findBy(f saltimbanque.Finder, method string, v any, opts []saltimbanque.Loc
 		return f.GetByTitle(v, opts...)
 	case "getByTestId":
 		return f.GetByTestID(v)
+	case "getByRef":
+		return f.(*saltimbanque.Page).GetByRef(v.(string))
 	}
 	failf("unknown method %q", method)
 	return nil
@@ -245,6 +247,10 @@ func locatorCall(l *saltimbanque.Locator, method string, values []any) any {
 		return l.Or(values[0].(*saltimbanque.Locator))
 	case "contentFrame":
 		return l.ContentFrame()
+	case "within":
+		return l.Within(values[0].(saltimbanque.Scope))
+	case "describe":
+		return l.Describe(values[0].(string))
 	}
 	return nil
 }

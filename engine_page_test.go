@@ -97,24 +97,24 @@ func TestMouse(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "click", take(t, p), "mousedown:0 mouseup:0 click:0")
-	if err := p.clickAt(ctx, nil, at, "left", 2); err != nil {
+	if err := p.clickAt(ctx, nil, at, "left", 2, 0); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "double click", take(t, p), "mousedown:0 mouseup:0 click:0 mousedown:0 mouseup:0 click:0 dblclick:0")
-	if err := p.clickAt(ctx, nil, at, "middle", 1); err != nil {
+	if err := p.clickAt(ctx, nil, at, "middle", 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "middle", take(t, p), "mousedown:1 mouseup:1 auxclick:1")
-	if err := p.clickAt(ctx, nil, at, "right", 1); err != nil {
+	if err := p.clickAt(ctx, nil, at, "right", 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := take(t, p); !strings.Contains(got, "contextmenu:2") {
 		t.Errorf("right: %s", got)
 	}
-	if err := p.clickAt(ctx, nil, at, "side", 1); !errors.Is(err, ErrInvalid) {
+	if err := p.clickAt(ctx, nil, at, "side", 1, 0); !errors.Is(err, ErrInvalid) {
 		t.Errorf("unknown button: %v", err)
 	}
-	err := p.withModifiers(ctx, []string{"Shift", "Control"}, func() error { return p.clickAt(ctx, nil, at, "left", 1) })
+	err := p.withModifiers(ctx, []string{"Shift", "Control"}, func() error { return p.clickAt(ctx, nil, at, "left", 1, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestInputIsReleased(t *testing.T) {
 	script[any](t, p, "document.querySelector('#d').onmousedown = () => { const end = Date.now() + 300; while (Date.now() < end); }, 0")
 	short, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	err := p.withModifiers(short, []string{"Shift"}, func() error { return p.clickAt(short, nil, at, "left", 1) })
+	err := p.withModifiers(short, []string{"Shift"}, func() error { return p.clickAt(short, nil, at, "left", 1, 0) })
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("got %v", err)
 	}
@@ -154,7 +154,7 @@ func TestInputIsReleased(t *testing.T) {
 	eventually(t, "the button is up", func() bool { return strings.HasSuffix(script[string](t, p, "log.join(' ')"), "mouseup:0 click:0") })
 	take(t, p)
 	script[any](t, p, "document.querySelector('#d').onmousedown = null, 0")
-	if err := p.clickAt(testContext(t), nil, at, "left", 1); err != nil {
+	if err := p.clickAt(testContext(t), nil, at, "left", 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "clean click", take(t, p), "mousedown:0 mouseup:0 click:0")
@@ -162,7 +162,7 @@ func TestInputIsReleased(t *testing.T) {
 	equal(t, "buttons", len(p.input.buttons), 0)
 	done, cancelDone := context.WithCancel(t.Context())
 	cancelDone()
-	if err := p.clickAt(done, nil, at, "left", 1); err == nil {
+	if err := p.clickAt(done, nil, at, "left", 1, 0); err == nil {
 		t.Error("a click after the end of its context")
 	}
 	equal(t, "nothing arrived", take(t, p), "")
@@ -190,6 +190,8 @@ func TestNativeDrag(t *testing.T) {
 	}
 	equal(t, "moved", script[string](t, p, "d.style.left"), "200px")
 }
+
+func stands(context.Context) error { return nil }
 
 func shot(t *testing.T, p *Page, opts ...ScreenshotOption) image.Image {
 	t.Helper()
@@ -262,7 +264,7 @@ func TestScreenshot(t *testing.T) {
 		}
 	}
 
-	data, err = element(t, p.mainFrame(), "#last").screenshot(testContext(t)) // EH-079: larger than the viewport
+	data, err = element(t, p.mainFrame(), "#last").screenshot(testContext(t), screenshotConfig{}, stands) // EH-079: larger than the viewport
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +272,7 @@ func TestScreenshot(t *testing.T) {
 	equal(t, "element size", size(img), [2]int{900, 400})
 	equal(t, "element", pixel(img, 899, 399), blue)
 	content(t, p, "<div style='width:50px;height:0'></div>")
-	if _, err := element(t, p.mainFrame(), "div").screenshot(testContext(t)); !errors.Is(err, errNoLayout) { // EH-084
+	if _, err := element(t, p.mainFrame(), "div").screenshot(testContext(t), screenshotConfig{}, stands); !errors.Is(err, errNoLayout) { // EH-084
 		t.Errorf("flat element: %v", err)
 	}
 }
@@ -283,7 +285,7 @@ func TestScreenshotOfIframe(t *testing.T) {
 	script[any](t, p, "u => new Promise(done => { const f = document.createElement('iframe'); f.style = 'border:10px solid green;position:absolute;left:100px;top:50px'; f.src = u; f.onload = () => done(0); document.body.append(f) })", s.Cross+"/inner.html")
 	eventually(t, "the iframe is drawn", func() bool { return pixel(shot(t, p), 115, 65) == red })
 	equal(t, "border", pixel(shot(t, p), 105, 65), green)
-	data, err := element(t, p.frames()[1], "div").screenshot(testContext(t))
+	data, err := element(t, p.frames()[1], "div").screenshot(testContext(t), screenshotConfig{}, stands)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -818,47 +820,6 @@ func TestPagesAreIndependent(t *testing.T) {
 	}
 	if _, err := c.NewPage(testContext(t)); err == nil {
 		t.Error("new page of a closed context")
-	}
-}
-
-func TestGlob(t *testing.T) {
-	for _, c := range []struct {
-		base, glob, address string
-		want                bool
-	}{
-		{"", "**/a.html", "http://x/y/a.html", true},
-		{"", "http://x/*", "http://x/a", true},
-		{"", "http://x/*", "http://x/a/b", false},
-		{"", "http://x/**", "http://x/a/b", true},
-		{"", "http://x/**/b", "http://x/b", true},
-		{"", "http://x", "http://x/", true},
-		{"", "**/{a,b}.html", "http://x/b.html", true},
-		{"", "**/{a,b}.html", "http://x/c.html", false},
-		{"", "**/a?b=1", "http://x/a?b=1", true},
-		{"", "**/a?b=1", "http://x/axb=1", false},
-		{"", `**/\*`, "http://x/*", true},
-		{"", `**/\*`, "http://x/a", false},
-		{"", "**/a b/é", "http://x/a%20b/%C3%A9", true},
-		{"http://x/app/", "/login", "http://x/login", true},
-		{"http://x/app/", "login?next=*", "http://x/app/login?next=1", true},
-		{"http://x/app/", "./{a,b}/*", "http://x/app/b/c", true},
-		{"http://x/app/", "http://y/", "http://y/", true},
-		{"http://x", "about:blank", "about:blank", true},
-		{"", "http*://x/", "https://x/", true},
-		{"", "**/a.html", "http://x/aXhtml", false},
-	} {
-		re, err := globRegexp(resolveGlob(c.base, c.glob))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := re.MatchString(c.address); got != c.want {
-			t.Errorf("%q with base %q on %s: %t (%s)", c.glob, c.base, c.address, got, re)
-		}
-	}
-	for _, bad := range []string{"{a", "a}", "{a{b}}"} {
-		if _, err := globRegexp(bad); !errors.Is(err, ErrInvalid) {
-			t.Errorf("%s: %v", bad, err)
-		}
 	}
 }
 

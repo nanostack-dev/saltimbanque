@@ -1,0 +1,12 @@
+{
+  "partial": {
+    "PRM-01": "PE-015, two browsers with a clipboard of their own, is about the browser. PE-018 needs a public server. PE-020 to PE-023 run only in WebKit.",
+    "PRM-14": "CS-001 to CS-004 also add a script with addScriptTag. It is added with a script here."
+  },
+  "differences": {
+    "PRM-11": "A shared worker is offline too here.",
+    "PRM-13": "The console names the option of this library.",
+    "PRM-17": "In Playwright the drag never ends, because it waits for a timer of the page.",
+    "EXT-301": "Playwright replaces what all origins have, for an origin that gets a permission of its own."
+  }
+}

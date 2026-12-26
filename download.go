@@ -35,6 +35,8 @@ type downloadState struct {
 
 // Reasons why a download has no file.
 var (
+	errKeptDownload     = fmt.Errorf("%w: the browser has given the file to its user, because nobody waits for it: use Page.Download", ErrInvalid)
+	errUntouched        = fmt.Errorf("%w: ChromiumConnect.Untouched leaves the downloads of the profile alone: use a context of NewContext", ErrInvalid)
 	errRefusedDownload  = fmt.Errorf("%w: refused, because nobody waits for it; use Page.Download or the option AcceptDownloads", ErrInvalid)
 	errCanceledDownload = errors.New("the download was cancelled")
 	errDeletedDownload  = errors.New("the file was deleted")
@@ -42,6 +44,15 @@ var (
 
 // downloadsPerContext is how many files of the largest size a context can hold.
 const downloadsPerContext = 4
+
+// takesFiles returns why no download can come here, if so.
+func (c *BrowserContext) takesFiles() error {
+	if c.cfg.page.Untouched {
+		return errUntouched
+	}
+	_, err := c.browser.reach()
+	return err
+}
 
 // allowDownloads adds n to the number of downloads that somebody wants: calls that
 // wait for one, and those that run. While it is zero the browser refuses them all,
@@ -77,15 +88,19 @@ func (p *Page) onDownloadStarted(e driver.DownloadStarted) {
 	}
 	p.downloads++
 	defer p.notify()
+	p.traceDownload(e.URL, e.Name)
 	d := &Download{downloadState{
 		page: p, tab: tab, id: e.ID, url: e.URL, name: safeFileName(e.Name),
-		file: filepath.Join(c.downloadDir, filepath.Base(string(e.ID))), done: make(chan struct{}),
+		file: c.downloadDir + "/" + filepath.Base(string(e.ID)), done: make(chan struct{}),
 	}}
 	awaited := len(p.downloadWaiters) > 0 && (tab == nil || !tab.earlier)
-	if c.allowing && (awaited || c.cfg.acceptDownloads) {
+	switch {
+	case c.allowing && (awaited || c.cfg.acceptDownloads):
 		p.browser.downloads[e.ID] = d
 		c.allowDownloads(+1)
-	} else {
+	case c.shared:
+		d.finish(errKeptDownload)
+	default:
 		c.driver.CancelDownload(e.ID)
 		d.url = cutText(d.url) // a page can start any number of these
 		d.finish(errRefusedDownload)
@@ -204,7 +219,11 @@ func (d *Download) Delete(ctx context.Context) error {
 	if !first {
 		return nil
 	}
-	if err := os.Remove(d.file); err != nil && !errors.Is(err, os.ErrNotExist) {
+	files, err := d.page.browser.reach()
+	if err == nil {
+		err = files.Remove(d.file)
+	}
+	if err != nil {
 		return d.fail(err)
 	}
 	return nil
@@ -229,6 +248,7 @@ func (d *Download) SaveAs(ctx context.Context, path string) error {
 		return err
 	}
 	defer src.Close()
+	defer context.AfterFunc(ctx, func() { _ = src.Close() })() // it can come from another machine
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return d.fail(err)
 	}
@@ -237,6 +257,9 @@ func (d *Download) SaveAs(ctx context.Context, path string) error {
 		return d.fail(err)
 	}
 	_, err = io.Copy(dst, src)
+	if err != nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
 	if err = errors.Join(err, dst.Close()); err != nil {
 		return d.fail(err)
 	}
@@ -254,7 +277,11 @@ func (d *Download) Open(ctx context.Context) (io.ReadCloser, error) {
 	if deleted {
 		return nil, d.fail(errDeletedDownload)
 	}
-	f, err := os.Open(d.file)
+	files, err := d.page.browser.reach()
+	if err != nil {
+		return nil, d.fail(err)
+	}
+	f, err := files.Open(ctx, d.file)
 	if err != nil {
 		return nil, d.fail(err)
 	}

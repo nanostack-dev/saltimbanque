@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,21 +20,28 @@ import (
 
 type command struct {
 	Seq    int              `json:"seq"` // echoed in the answer
-	Op     string           `json:"op"`  // new, handle, release, wait, requests, close
+	Op     string           `json:"op"`  // new, handle, release, wait, requests, sent, login, proxied, certified, client, close
 	Server int              `json:"server"`
 	Path   string           `json:"path"`
 	Route  testserver.Route `json:"route"`
 }
 
 type answer struct {
-	Seq    int    `json:"seq"`
-	Error  string `json:"error,omitempty"`
-	Server int    `json:"server,omitempty"`
-	Count  int    `json:"count"`
-	Prefix string `json:"prefix,omitempty"`
-	Cross  string `json:"cross,omitempty"`
-	HTTPS  string `json:"https,omitempty"`
-	WS     string `json:"ws,omitempty"`
+	Seq    int      `json:"seq"`
+	Error  string   `json:"error,omitempty"`
+	Server int      `json:"server,omitempty"`
+	Count  int      `json:"count"`
+	Prefix string   `json:"prefix,omitempty"`
+	Cross  string   `json:"cross,omitempty"`
+	HTTPS  string   `json:"https,omitempty"`
+	WS     string   `json:"ws,omitempty"`
+	Socks  string   `json:"socks,omitempty"`
+	Hosts  []string `json:"hosts,omitempty"`
+	Port   string   `json:"port,omitempty"`
+	Cert   string   `json:"cert,omitempty"`
+	Key    string   `json:"key,omitempty"`
+
+	Sent http.Header `json:"sent,omitempty"` // the headers of a request
 }
 
 type control struct {
@@ -82,8 +91,12 @@ func (c *control) reply(cmd command) {
 }
 
 func (c *control) do(cmd command) (answer, error) {
-	if cmd.Op == "new" {
+	switch cmd.Op {
+	case "new":
 		return c.open()
+	case "client": // its name stands in Path
+		cert, key, err := testserver.ClientCert(cmd.Path)
+		return answer{Cert: string(cert), Key: string(key)}, err
 	}
 	c.mu.Lock()
 	s := c.servers[cmd.Server]
@@ -98,6 +111,15 @@ func (c *control) do(cmd command) (answer, error) {
 		s.Release(cmd.Path)
 	case "requests":
 		return answer{Count: s.Requests(cmd.Path)}, nil
+	case "sent":
+		return answer{Sent: s.Sent(cmd.Path)}, nil
+	case "login": // of the proxies; it stands in Path
+		s.ProxyLogin(cmd.Path)
+	case "proxied":
+		return answer{Hosts: s.Proxied()}, nil
+	case "certified": // its words stand in Path
+		port, err := s.Certified(strings.Fields(cmd.Path)...)
+		return answer{Port: port}, err
 	case "wait":
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -122,7 +144,7 @@ func (c *control) open() (answer, error) {
 	defer c.mu.Unlock()
 	c.next++
 	c.servers[c.next] = s
-	return answer{Server: c.next, Prefix: s.Prefix, Cross: s.Cross, HTTPS: s.HTTPS, WS: s.WS}, nil
+	return answer{Server: c.next, Prefix: s.Prefix, Cross: s.Cross, HTTPS: s.HTTPS, WS: s.WS, Socks: s.Socks}, nil
 }
 
 func (c *control) closeAll() {

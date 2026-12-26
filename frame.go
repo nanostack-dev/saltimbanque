@@ -3,6 +3,7 @@ package saltimbanque
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -200,11 +201,16 @@ func (f *Frame) Evaluate(ctx context.Context, js string, out any, args ...any) e
 	return f.do(ctx, "evaluate", "", nil, func(ctx context.Context) error { return f.evaluateUser(ctx, js, out, args) })
 }
 
-// do runs one call of the program with the default limit of actions, and builds its error.
+// do runs one call of the program with the default limit of actions, or that of navigations,
+// and builds its error.
 func (f *Frame) do(ctx context.Context, op, target string, kind error, run func(context.Context) error) error {
 	p := f.page
 	return p.context.perform(ctx, action{op: op, target: target, page: p, frame: f}, func(ctx context.Context) error {
-		ctx, cancel := p.actionContext(ctx)
+		limit := p.config().actionTimeout
+		if errors.Is(kind, ErrNavigation) {
+			limit = p.config().navigationTimeout
+		}
+		ctx, cancel := withDefaultTimeout(ctx, limit)
 		defer cancel()
 		if err := run(ctx); err != nil {
 			return p.fail(op, target, kind, "", f.goneOr(err))
@@ -271,7 +277,7 @@ func (s *spot) owners(ctx context.Context, selector string) (string, error) {
 		}
 		return fmt.Sprintf("%s%d", ownerEngine, number)
 	})
-	return selector, failed
+	return s.chosen(ctx, selector, failed)
 }
 
 // hold returns the number of the iframe element in its document, for a query.

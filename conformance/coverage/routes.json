@@ -1,0 +1,11 @@
+{
+  "not_ported": {
+    "ROU-90": "URLPattern is an object of JavaScript. A Regex or a func(string) bool does its work.",
+    "ROU-91": "Playwright runs them in WebKit only.",
+    "ROU-92": "The ctx of UnrouteAll says how long it waits, and Listener.Stop never does. A handler that fails later is told in the log only.",
+    "ROU-93": "TestLastRouteGoesWhileItDecides has it for Listener.Stop too, where Playwright lets the request go.",
+    "ROU-94": "A handler that returns an error has failed, so its request is aborted: TestRouteHandlersThatFail."
+  },
+  "partial": {},
+  "differences": {}
+}

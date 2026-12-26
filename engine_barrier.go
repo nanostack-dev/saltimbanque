@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -17,6 +18,8 @@ type navBarrier struct {
 	open bool // a navigation started and has neither committed nor failed
 	seen bool // a navigation started
 	told map[driver.World]told
+
+	refused error // why the browser has not started a navigation
 }
 
 // settle waits until the main frame has no navigation under way: one that has
@@ -26,6 +29,8 @@ func (p *Page) settle(ctx context.Context) error {
 	f := p.mainFrame()
 	start := -1
 	target := ""
+	held, _ := ctx.Value(routeKey{}).(*Route)
+	var never error
 	err := p.await(ctx, func() bool {
 		if start < 0 {
 			start = f.navSeq
@@ -33,13 +38,23 @@ func (p *Page) settle(ctx context.Context) error {
 		if f.pending == nil || f.navSeq != start {
 			return true
 		}
+		if held != nil && held.verdict == nil && f.pending.request == held.request {
+			never = errHoldsDocument
+			return true
+		}
 		if f.pending.request != nil {
-			target = f.pending.request.url
+			target = f.pending.request.URL()
 		}
 		return false
 	})
+	if never != nil {
+		return never
+	}
 	return phase(fmt.Sprintf("a navigation to %q has started and the server does not answer", target), err)
 }
+
+// errHoldsDocument is for a handler of a route that would wait for itself.
+var errHoldsDocument = fmt.Errorf("%w: this route holds the document that the page waits for: decide about the request first", ErrInvalid)
 
 // beginBarrier starts to watch for navigations. Call it before the input, then
 // wait after it, and end in any case.
@@ -55,7 +70,8 @@ func (p *Page) beginBarrier() *navBarrier {
 }
 
 // wait returns when every main frame navigation that started since the barrier
-// began has committed or failed. It does not wait for "load".
+// began has committed or failed. It does not wait for "load". It fails when the browser has
+// ignored one.
 func (b *navBarrier) wait(ctx context.Context) error {
 	const stalled = "the action started a navigation and the server does not answer"
 	// One round trip: after it, the events that the input caused have arrived. The
@@ -66,7 +82,12 @@ func (b *navBarrier) wait(ctx context.Context) error {
 		}
 		return err
 	}
-	return phase(stalled, b.page.await(ctx, func() bool { return !b.open }))
+	var refused error
+	err := b.page.await(ctx, func() bool {
+		refused = b.refused
+		return !b.open
+	})
+	return cmp.Or(phase(stalled, err), refused)
 }
 
 // navigated reports whether a navigation started since the barrier began.

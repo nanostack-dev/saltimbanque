@@ -3,6 +3,7 @@ package steps
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
@@ -29,6 +30,19 @@ func (r *runner) holdsSecret(text string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), holdsLimit)
 	defer cancel()
 	return r.redact.Holds(ctx, text)
+}
+
+// cleanProblems hides the secrets in the mistakes of a script, which repeat what is written there.
+func (r *runner) cleanProblems(err error) error {
+	problems, ok := errors.AsType[Problems](err)
+	if !ok || len(r.options.Secrets) == 0 {
+		return err
+	}
+	clean := slices.Clone(problems)
+	for i := range clean {
+		clean[i].Path, clean[i].Message = r.short(clean[i].Path, maxReason), r.short(clean[i].Message, maxReason)
+	}
+	return clean
 }
 
 // cleanError carries only redacted text, but still matches the errors of package

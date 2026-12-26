@@ -49,6 +49,7 @@ func (s *scope) wrapPage(*saltimbanque.Page) *Page            { return nil }
 func orNil[F any](bool, F) (none F)                           { return none }
 func unwrapAll([]*Locator) []*saltimbanque.Locator            { return nil }
 func wrapAll[A, B any]([]A, func(A) B) []B                    { return nil }
+func wrapMap[A, B any](map[string]A, func(A) B) map[string]B  { return nil }
 `
 
 // packages are those that TestRules has compiled.
@@ -73,6 +74,7 @@ func TestRules(t *testing.T) {
 		"func (p *Page) URL() string {",
 		"func (p *Page) Close() {",
 		"func (p *Page) All() []*Locator {",
+		"func (p *Page) ByName() map[string]*Locator {",
 		"func (p *Page) Within(f saltimbanque.Finder) *Locator {",
 		"func (p *Page) Popup(action func()) *Page {",
 		"func (p *Page) Dialog(action func(), answer func(*Dialog)) *Dialog {",

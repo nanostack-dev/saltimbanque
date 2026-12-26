@@ -1,0 +1,1121 @@
+=== ARI-01 P0 A template and the whole page
+# playwright tests/page/to-match-aria-snapshot.spec.ts:20 AR-107, AR-108, AR-109, AR-111, AR-112, AR-114, AR-115, AR-117 (Apache-2.0)
+content <<
+  <h1>Microsoft</h1>
+  <h1>title 2</h1>
+  <div>Open source projects and samples from Microsoft</div>
+  <ul>
+    <li>
+      <a href="about:blank">Playwright</a>
+    </li>
+  </ul>
+>>
+match-aria page <<
+  - heading "Microsoft"
+>>
+match-aria page <<
+  - heading "Microsoft"
+  - text: Open source projects and samples from Microsoft
+  - list:
+    - listitem:
+      - link "Playwright"
+>>
+match-aria page not <<
+  - heading "wrong"
+>>
+match-aria page not <<
+  - heading "title 2"
+  - heading "Microsoft"
+>>
+match-aria page <<
+  - heading "title 2"
+  - text: "Open source projects and samples from Microsoft"
+>>
+match-aria ul <<
+  - listitem
+>>
+fails expectation,timeout match-aria page timeout=500ms <<
+  - heading "wrong"
+>>
+fails expectation,timeout match-aria page not timeout=500ms <<
+  - heading "Microsoft"
+>>
+fails expectation,timeout match-aria ul timeout=500ms <<
+  - heading "Microsoft"
+>>
+
+=== ARI-02 P0 A list with a name, and details that are closed
+# playwright tests/page/to-match-aria-snapshot.spec.ts:97 AR-113, AR-118, AR-126 (Apache-2.0)
+content <<
+  <ul aria-label="my list"><li>one</li><li>two</li></ul>
+  <details><summary>Summary</summary><div>Details</div></details>
+  <header><h1>todos</h1><input placeholder="What needs to be done?"></header>
+>>
+match-aria page <<
+  - list "my list":
+    - listitem: "one"
+    - listitem: "two"
+  - group: "Summary"
+>>
+match-aria page not <<
+  - text: Details
+>>
+match-aria page not <<
+  - group:
+    - text: Details
+>>
+match-aria page <<
+  - heading "todos"
+  - textbox "What needs to be done?"
+>>
+
+=== ARI-03 P0 Patterns
+# playwright tests/page/to-match-aria-snapshot.spec.ts:134 AR-116, AR-135 (Apache-2.0)
+content <h1>Issues 12</h1><h2>Issues 1/2</h2><h3>Issues 1[</h3><h4>Issues 1]]2</h4><a href="https://example.com">Link</a><p>10 of 12</p>
+match-aria page <<
+  - heading /Issues \d+/ [level=1]
+>>
+match-aria page <<
+  - heading /Issues 1[/]2/
+>>
+match-aria page <<
+  - heading /Issues 1\[/
+>>
+match-aria page <<
+  - heading /Issues 1[\]]]2/
+>>
+match-aria page not <<
+  - heading /^Issues$/
+>>
+match-aria page <<
+  - link:
+    - /url: /.*example.com/
+>>
+match-aria page not <<
+  - link:
+    - /url: /example.org/
+>>
+match-aria page <<
+  - link:
+    - /url: https://example.com
+>>
+match-aria page <<
+  - paragraph: /^\d+ of \d+$/
+>>
+match-aria page not <<
+  - paragraph: 10 of
+>>
+
+=== ARI-04 P0 States of controls
+# playwright tests/page/to-match-aria-snapshot.spec.ts:173 AR-119, AR-120, AR-121, AR-123, AR-132 (Apache-2.0)
+content <input type=checkbox checked>
+match-aria page <<
+  - checkbox
+>>
+repeat state=[checked],[checked=true] <<
+  match-aria page <<<
+    - checkbox {state}
+  >>>
+>>
+repeat wrong=[checked=false],[checked=mixed] <<
+  fails expectation,timeout match-aria page timeout=300ms <<<
+    - checkbox {wrong}
+  >>>
+>>
+content <button disabled>Click me</button>
+match-aria page <<
+  - button [disabled]
+>>
+fails expectation,timeout match-aria page timeout=300ms <<
+  - button [disabled=false]
+>>
+content <button aria-expanded=true>Toggle</button><button>Plain</button>
+match-aria page <<
+  - button "Toggle" [expanded]
+>>
+match-aria page not <<
+  - button [expanded=false]
+>>
+content <button aria-pressed=mixed>Like</button>
+match-aria page <<
+  - button [pressed=mixed ]
+>>
+match-aria page not <<
+  - button [pressed]
+>>
+content <h2>Section</h2>
+match-aria page <<
+  - heading [level=2]
+>>
+match-aria page not <<
+  - heading [level =  -3 ]
+>>
+
+=== ARI-05 P0 Rows that are selected
+# playwright tests/page/to-match-aria-snapshot.spec.ts:350 AR-124 (Apache-2.0)
+content <table><tr aria-selected=true><td>Row</td></tr><tr><td>Row 2</td></tr></table>
+match-aria page <<
+  - row
+  - row
+>>
+match-aria page <<
+  - row [selected=true]
+  - row [selected=false]
+>>
+match-aria table <<
+  - table:
+    - rowgroup:
+      - row [selected]
+      - row
+>>
+fails expectation match-aria page timeout=300ms <<
+  - row [selected=false]
+  - row [selected=false]
+>>
+fails expectation match-aria page timeout=300ms <<
+  - row
+  - row
+  - row
+>>
+
+=== ARI-06 P1 Fields that are not valid
+# playwright tests/page/to-match-aria-snapshot.spec.ts:1004 AR-142 (Apache-2.0)
+content <<
+  <input type="text" aria-label="Email" aria-invalid="true" value="not-an-email">
+  <input type="text" aria-label="Name" value="Alice">
+  <input type="text" aria-label="Bio" aria-invalid="grammar">
+  <input type="text" aria-label="Note" aria-invalid="Spelling">
+  <input type="text" aria-label="Zip" aria-invalid="garbage">
+>>
+match-aria page <<
+  - textbox "Email" [invalid]: not-an-email
+  - textbox "Name" [invalid=false]: Alice
+  - textbox "Bio" [invalid=grammar]
+  - textbox "Note" [invalid=spelling]
+  - textbox "Zip" [invalid=true]
+>>
+match-aria page not <<
+  - textbox "Bio" [invalid]
+>>
+match-aria page not <<
+  - textbox "Name": Bob
+>>
+
+=== ARI-07 P0 These children and no others
+# playwright tests/page/to-match-aria-snapshot.spec.ts:826 AR-134, AR-136, AR-137, AR-138 (Apache-2.0)
+content <ul><li>One</li><li>Two</li><li>Three</li></ul>
+match-aria page <<
+  - list:
+    - listitem: "One"
+    - listitem: "Three"
+>>
+fails expectation,timeout match-aria page timeout=300ms <<
+  - list:
+    - /children: equal
+    - listitem: "One"
+    - listitem: "Three"
+>>
+match-aria page not <<
+  - listitem:
+    - button "bogus"
+>>
+content <ul><li><ul><li>1.1</li><li>1.2</li></ul></li></ul>
+match-aria page <<
+  - list:
+    - /children: equal
+    - listitem:
+      - list:
+        - listitem: 1.1
+>>
+match-aria page not <<
+  - list:
+    - /children: deep-equal
+    - listitem:
+      - list:
+        - listitem: 1.1
+>>
+match-aria page <<
+  - list:
+    - /children: deep-equal
+    - listitem:
+      - list:
+        - /children: contain
+        - listitem: 1.1
+>>
+
+=== ARI-08 P0 Exact at the top
+# playwright tests/page/to-match-aria-snapshot.spec.ts:946 AR-139, AR-140 (Apache-2.0)
+content <ul><li><ul><li>1.1</li><li>1.2</li></ul></li></ul>
+match-aria page not <<
+  - /children: deep-equal
+  - list
+>>
+match-aria page <<
+  - /children: equal
+  - list
+>>
+content <<
+  <section>
+    <div role="progressbar" aria-label="Alpha Beta" aria-valuenow="7" aria-valuemin="0" aria-valuemax="10"><span>Alpha</span> <span>7</span></div>
+  </section>
+>>
+match-aria section <<
+  - /children: deep-equal
+  - progressbar "Alpha Beta": Alpha 7
+>>
+content <ul><li>One</li><li>Two</li></ul>
+match-aria ul <<
+  - /children: equal
+  - listitem: One
+  - listitem: Two
+>>
+
+=== ARI-09 P0 Exact at the top is about all there is
+# saltimbanque, no upstream test
+content <h1>Error</h1><main><ul><li>One</li></ul></main>
+saltimbanque match-aria page not <<
+  - /children: equal
+  - list
+>>
+playwright match-aria page <<
+  - /children: equal
+  - list
+>>
+match-aria main <<
+  - /children: equal
+  - list
+>>
+
+=== ARI-10 P0 Names with quotes and slashes
+# playwright tests/page/to-match-aria-snapshot.spec.ts:502 AR-128 (Apache-2.0)
+content <button>Click: me</button><button>Click / me</button><button>Click " me</button><button>Click \ me</button><button>Click ' me</button><h1>heading "name" [level=1]</h1><h2>heading \" [level=2]</h2>
+match-aria page <<
+  - 'button "Click: me"'
+  - button "Click / me"
+  - button "Click \" me"
+  - button "Click \\ me"
+  - 'button "Click '' me"'
+  - heading "heading \"name\" [level=1]" [level=1]
+  - |
+      heading    "heading \\\" [level=2]" [
+         level  =   2   ]
+>>
+match-aria page <<
+  - 'button /Click: me/'
+  - button /Click \/ me/
+  - button /Click \" me/
+  - button /Click \\ me/
+>>
+match-aria page not <<
+  - button /Click \| me/
+>>
+
+=== ARI-11 P1 Items in a list
+# playwright tests/page/to-match-aria-snapshot.spec.ts:425 AR-125 (Apache-2.0)
+content <<
+  <h1>Microsoft</h1>
+  <div>Open source projects and samples from Microsoft</div>
+  <ul>
+    <li><details><summary> Verified </summary><div><p>We've verified that the organization <strong>microsoft</strong> controls the domain:</p>
+      <ul><li class="mb-1"><strong>opensource.microsoft.com</strong></li></ul><a href="about: blank">Learn more</a></div></details></li>
+    <li><a href="about:blank"><summary title="Label: GitHub Sponsor">Sponsor</summary></a></li>
+  </ul>
+>>
+match-aria page <<
+  - heading "Microsoft"
+  - text: Open source projects and samples from Microsoft
+  - list:
+    - listitem:
+      - group: Verified
+    - listitem:
+      - link "Sponsor"
+>>
+
+=== ARI-12 P0 A template with a mistake
+# playwright tests/page/to-match-aria-snapshot.spec.ts:616 AR-119, AR-120, AR-122, AR-129, AR-130, AR-133 (Apache-2.0)
+content <h1>title</h1>
+fails expectation|invalid match-aria page <<
+  heading "title"
+>>
+fails expectation|invalid match-aria page <<
+  - heading: a:
+>>
+repeat after="title,/title,[level=a],[level=],[expanded=FALSE],[checked=foo],[pressed=5],[disabled=no],[bogus],invalid <<
+  fails expectation|invalid match-aria page <<<
+    - heading {after}
+  >>>
+>>
+fails expectation|invalid match-aria page <<
+      - heading "title" [level=1]
+  - heading "title 2" [level=1]
+>>
+
+=== ARI-13 P0 A template that would compare nothing
+# saltimbanque, no upstream test
+content <h1>title</h1><input aria-label=Name placeholder=Ada><a href="/foo">Log in</a>
+repeat after="",//,/title/i <<
+  saltimbanque fails invalid match-aria page not <<<
+    - heading {after}
+  >>>
+>>
+repeat line=buton,text:,list: <<
+  saltimbanque fails invalid match-aria page not <<<
+    - {line}
+  >>>
+>>
+saltimbanque fails invalid match-aria page not <<
+  - text: /[a/
+>>
+playwright match-aria page not <<
+  - text: /[a/
+>>
+match-aria page not <<
+  - link "Log in":
+    - /url: /[a/
+>>
+match-aria page <<
+  - textbox "Name":
+    - /placeholder: Ada
+>>
+saltimbanque match-aria page not <<
+  - textbox "Name":
+    - /placeholder: Bob
+>>
+playwright match-aria page <<
+  - textbox "Name":
+    - /placeholder: Bob
+>>
+
+=== ARI-14 P0 An element that is not there
+# saltimbanque, no upstream test
+content <main></main>
+fails expectation match-aria b timeout=300ms <<
+  - button
+>>
+fails expectation match-aria b not timeout=300ms <<
+  - button
+>>
+start match-aria main <<
+  - button "Late" [disabled=false]
+>>
+pending
+eval document.querySelector('main').innerHTML = '<button disabled>Late</button>'
+pending
+eval document.querySelector('button').disabled = false
+finish
+match-aria main not <<
+  - button "Early"
+>>
+content <main aria-hidden=true><button>Hidden</button></main>
+match-aria page not <<
+  - button
+>>
+
+=== ARI-15 P0 The full address of a link
+# saltimbanque, no upstream test
+goto /empty.html
+content <a href="/foo?a=1">Log in</a><a>No address</a>
+match-aria page <<
+  - link:
+    - /url: /foo?a=1
+>>
+saltimbanque match-aria page <<
+  - link:
+    - /url: "{PREFIX}/foo?a=1"
+>>
+playwright match-aria page not <<
+  - link:
+    - /url: "{PREFIX}/foo?a=1"
+>>
+match-aria page not <<
+  - link:
+    - /url: "{PREFIX}/bar"
+>>
+
+=== ARI-16 P0 Snapshot of names and texts
+# playwright tests/page/page-aria-snapshot.spec.ts:25 AR-001, AR-002, AR-003, AR-004, AR-005, AR-006, AR-036 (Apache-2.0)
+content <h1>title</h1><h1>title 2</h1><div>Open source projects</div><ul aria-label="my list"><li>one</li><li><a href="about:blank">link</a></li></ul>
+aria body match <<
+  - heading "title" [level=1]
+  - heading "title 2" [level=1]
+  - text: Open source projects
+  - list "my list":
+    - listitem: one
+    - listitem:
+      - link "link":
+        - /url: about:blank
+>>
+content <nav><a href="/">/</a> <a href="/docs/">/docs/</a> <a href="/a(b/">/a(b/</a> <a href="/auth?r=/">Log in</a></nav>
+aria nav match <<
+  - navigation:
+    - link "/":
+      - /url: /
+    - link "/docs/":
+      - /url: /docs/
+    - link "/a(b/":
+      - /url: /a(b/
+    - link "Log in":
+      - /url: /auth?r=/
+>>
+
+=== ARI-17 P0 Snapshot of what is closed, hidden or in a shadow root
+# playwright tests/page/page-aria-snapshot.spec.ts:123 AR-007, AR-008, AR-009, AR-018, AR-021, AR-022, AR-033, AR-034 (Apache-2.0)
+content <details><summary>Summary</summary>Details</details>
+aria body match <<
+  - group: Summary
+>>
+eval document.querySelector('details').open = true
+aria body match <<
+  - group: Summary Details
+>>
+content <div role=button>Light</div><script>document.querySelector('div').attachShadow({ mode: 'open' }).innerHTML = '<p>Shadow</p>'</script>
+aria body match <<
+  - button "Shadow":
+    - paragraph: Shadow
+>>
+content <button><div>foo</div></button><script>document.querySelector('div').attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>'</script>
+aria body match <<
+  - button "foo"
+>>
+repeat inside=foo/foo,/pre <<
+  content <<<
+    <div>{inside.0}</div>
+    <script>document.querySelector('div').attachShadow({ mode: 'open' }).innerHTML = '<button><slot><span>pre</span></slot></button>'</script>
+  >>>
+  aria body match <<<
+    - button "{inside.1}"
+  >>>
+>>
+content <p><span>hello</span> <span aria-hidden=true>world</span></p><ul><li role=presentation>hello</li> <li role=none>world</li></ul>
+aria body match <<
+  - paragraph: hello
+  - list: hello world
+>>
+content <div style="visibility: hidden"><div style="visibility: visible"><button>Button</button></div></div><div aria-hidden=true><div aria-hidden=false><button>Button</button></div></div><strong>end</strong>
+aria body match <<
+  - strong: end
+>>
+
+=== ARI-18 P1 Snapshot of texts with white space and pseudo elements
+# playwright tests/page/page-aria-snapshot.spec.ts:211 AR-011, AR-012, AR-013, AR-014, AR-015, AR-016, AR-017, AR-020, AR-028 (Apache-2.0)
+content <<
+  <p>
+    Line 1
+    Line 2
+  </p>
+  <span>One </span><span>Two</span> <div>Three</div><div>Four</div>
+  <button>hello&#xad;&#x200b;world</button>
+  <input value='  hello   &nbsp; world '>
+>>
+aria body match <<
+  - paragraph: Line 1 Line 2
+  - text: One Two Three Four
+  - button "helloworld"
+  - textbox: hello world
+>>
+match-aria body <<
+  - paragraph: |
+      Line 1
+      Line 2
+>>
+match-aria body <<
+  - button "hel­loworld​"
+  - textbox:     hello   world
+>>
+content <style>span:before { content: 'world'; } div:after { content: 'bye'; visibility: hidden; } p:before { content: '\25cf'; }</style><a href="about:blank"><span>hello</span> <div>hello</div></a><p>hello</p>
+aria body match <<
+  - link "worldhello hello":
+    - /url: about:blank
+  - paragraph: ●hello
+>>
+
+=== ARI-19 P0 Snapshot of fields
+# playwright tests/page/page-aria-snapshot.spec.ts:457 AR-023, AR-024, AR-032, AR-035, AR-097, AR-173 (Apache-2.0)
+content <input value="hello world"><input type=file><input type=checkbox checked><input type=radio checked><input type=checkbox title=Check required><textarea>Before</textarea>
+eval document.querySelector('textarea').value = 'After'
+aria body match <<
+  - textbox: hello world
+  - button "Choose File"
+  - checkbox [checked]
+  - radio [checked]
+  - checkbox "Check" [required]
+  - textbox: After
+>>
+content <<
+  <button disabled aria-required="true">Click</button>
+  <input placeholder="Placeholder"><input placeholder="Placeholder" aria-label="Label">
+  <div role="textbox" aria-label="Custom" aria-required="TrUe"></div>
+  <select size=3><optgroup label="Sizes"><option label="Small">S - small size</option><option label="">Medium</option></optgroup></select>
+>>
+aria body match <<
+  - button "Click" [disabled]
+  - textbox "Placeholder"
+  - textbox "Label":
+    - /placeholder: Placeholder
+  - textbox "Custom" [required]
+  - listbox:
+    - group "Sizes":
+      - option "Small"
+      - option "Medium"
+>>
+
+=== ARI-20 P1 Elements that belong to others
+# playwright tests/page/page-aria-snapshot.spec.ts:492 AR-019, AR-025, AR-026, AR-171 (Apache-2.0)
+content <<
+  <a href='about:blank' aria-owns='input p'><div role='region'>Link 1</div></a>
+  <a href='about:blank' aria-owns='input p'><div role='region'>Link 2</div></a>
+  <input id='input' value='Value'><p id='p'>Paragraph</p>
+  <a href='about:blank' id='parent'><div role='region' aria-owns='parent'>Hello</div></a>
+>>
+aria body match <<
+  - link "Link 1 Value Paragraph":
+    - /url: about:blank
+    - region: Link 1
+    - textbox: Value
+    - paragraph: Paragraph
+  - link "Link 2 Value Paragraph":
+    - /url: about:blank
+    - region: Link 2
+  - link "Hello":
+    - /url: about:blank
+    - region: Hello
+>>
+content <button>Hi</button><button inert>Hello</button><div inert><button>Yay</button></div><dialog id=dialog><button>Inside</button></dialog><script>document.getElementById('dialog').showModal()</script>
+aria body match <<
+  - button "Hi"
+  - button "Hello"
+  - button "Yay"
+  - dialog:
+    - button "Inside"
+>>
+
+=== ARI-21 P0 Texts that YAML would take for something else
+# playwright tests/page/page-aria-snapshot.spec.ts:539 AR-027, AR-030, AR-031 (Apache-2.0)
+content <<
+  <p>one: <strong>link1</strong> "two <strong>a: b</strong> 'three <strong>`c</strong> {<strong>#d</strong>} [<strong>- e</strong>],<strong>[Select all]</strong></p>
+>>
+aria body match <<
+  - paragraph:
+    - text: "one:"
+    - strong: link1
+    - text: "\"two"
+    - strong: "a: b"
+    - text: "'three"
+    - strong: "`c"
+    - text: "{"
+    - strong: "#d"
+    - text: "} ["
+    - strong: "- e"
+    - text: "],"
+    - strong: "[Select all]"
+>>
+repeat value=true,False,NO,yes,y,N,on,Off,NULL,123,-1.2,1e3,0x1F,-,~,.inf,.NaN,@hello,]hello,>,&a,*a,!a,%a,|,?,=a,a:b,a#b,Infinity,1_000 <<
+  content <<<
+    <button></button><p></p>
+  >>>
+  eval document.querySelectorAll('button, p').forEach(e => { e.textContent = `{value}`; })
+  match-aria body <<<
+    - button "{value}"
+    - paragraph: "{value}"
+  >>>
+>>
+content <button>true</button>False <button>NO</button>123 <button>-1.2</button>~ <button>null</button>.NaN <button>x</button>@hello <button>x</button>a:b <button>x</button>1.2.3 <button>x</button>Infinity
+aria body match <<
+  - button "true"
+  - text: "False"
+  - button "NO"
+  - text: "123"
+  - button "-1.2"
+  - text: "~"
+  - button "null"
+  - text: ".NaN"
+  - button "x"
+  - text: "@hello"
+  - button "x"
+  - text: a:b
+  - button "x"
+  - text: 1.2.3
+  - button "x"
+  - text: "Infinity"
+>>
+
+=== ARI-22 P1 Long names
+# playwright tests/page/page-aria-snapshot.spec.ts:622 AR-029 (Apache-2.0)
+content <a href="about:blank"><div role=region></div></a>
+eval document.querySelector('div').textContent = 'a'.repeat(10000)
+want true document.querySelector('div').textContent.length === 10000
+match-aria body <<
+  - link:
+    - /url: about:blank
+    - region: /^a{10000}$/
+>>
+
+=== ARI-23 P0 Snapshot waits, and leaves out what is in an iframe
+# playwright tests/page/page-aria-snapshot.spec.ts:774 AR-037, AR-039, AR-040, AR-041, AR-045 (Apache-2.0)
+content <div>Hello</div>
+start aria #target <<
+  - text: Hello
+  - iframe
+>>
+pending
+content <div id=target>Hello <iframe srcdoc="<ul><li>Item 1</li><li>Item 2</li></ul>"></iframe><iframe style="visibility: hidden" srcdoc="<button>Hidden</button>"></iframe><iframe style="display: none" srcdoc="<button>None</button>"></iframe></div>
+finish
+aria frameLocator("iframe").first().locator("ul") match <<
+  - list:
+    - listitem: Item 1
+    - listitem: Item 2
+>>
+goto /frames/frameset.html
+aria page <<
+  - iframe
+  - iframe
+  - iframe
+  - iframe
+>>
+aria frameLocator("frame").first().locator("body") match <<
+  - text: Hi, I'm frame
+>>
+
+=== ARI-24 P0 Depth and boxes
+# playwright tests/page/page-aria-snapshot.spec.ts:794 AR-038, AR-042, AR-043, AR-044, AR-104 (Apache-2.0)
+content <ul id=target><li>item2</li><li><ul><li>item3</li></ul></li></ul>
+aria #target depth=1 <<
+  - list:
+    - listitem: item2
+    - listitem
+>>
+aria page depth=2 <<
+  - list:
+    - listitem: item2
+    - listitem:
+      - list
+>>
+aria page depth=1 <<
+  [{"role": "list", "children": [{"role": "listitem", "text": "item2"}, {"role": "listitem"}]}]
+>>
+content <div style="position:absolute;left:10px;top:20px;width:200px;height:100px"><button style="position:absolute;left:5px;top:5.4px;width:60px;height:30px;margin:0;padding:0;border:0">ok</button></div>
+aria page boxes <<
+  - button "ok" [box=15,25,60,30]
+>>
+aria div boxes <<
+  [{"role": "button", "name": "ok", "box": {"x": 15, "y": 25, "width": 60, "height": 30}}]
+>>
+aria div <<
+  - button "ok"
+>>
+
+=== ARI-25 P0 Snapshot as JSON
+# playwright tests/page/page-aria-snapshot-json.spec.ts:38 AR-096, AR-098, AR-099, AR-100, AR-106 (Apache-2.0)
+content Hello <button>One</button> again<h1>title</h1><ul aria-label="my list"><li>one</li></ul><a href="https://example.com/">Link</a><input title=Input value=hello><p>Hello <a href="/link">world</a> again</p>
+aria page <<
+  [
+    {"role": "text", "text": "Hello"}, {"role": "button", "name": "One"}, {"role": "text", "text": "again"},
+    {"role": "heading", "name": "title", "level": 1}, {"role": "list", "name": "my list", "children": [{"role": "listitem", "text": "one"}]},
+    {"role": "link", "name": "Link", "url": "https://example.com/"}, {"role": "textbox", "name": "Input", "text": "hello"},
+    {"role": "paragraph", "children": ["Hello", {"role": "link", "name": "world", "url": "/link"}, "again"]}
+  ]
+>>
+aria ul <<
+  [{"role": "list", "name": "my list", "children": [{"role": "listitem", "text": "one"}]}]
+>>
+route /snapshot.svg "Content-Type: image/svg+xml" <<
+  <svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'><text x='10' y='30'>hello</text></svg>
+>>
+goto /snapshot.svg
+want true document.body === null
+aria page <<
+  [{"role": "img", "text": "hello"}]
+>>
+match-aria locator(":root") <<
+  - img: hello
+>>
+
+=== ARI-26 P0 Elements with refs
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:26 AR-048, AR-101 (Apache-2.0)
+content <button>One</button><button>Two</button><button>Three</button>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - button "One" [ref=e2]
+    - button "Two" [ref=e3]
+    - button "Three" [ref=e4]
+>>
+expect getByRef("e2") text "One"
+expect getByRef("e3") text "Two"
+expect getByRef("e4") text "Three"
+eval-on getByRef("e3") e => { e.textContent = 'Not Two'; }
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - button "One" [ref=e2]
+    - button "Not Two" [ref=e5]
+    - button "Three" [ref=e4]
+>>
+expect getByRef("e5") text "Not Two"
+aria page ai <<
+  [{"role": "generic", "active": true, "ref": "e1", "children": [{"role": "button", "name": "One", "ref": "e2"}, {"role": "button", "name": "Not Two", "ref": "e5"}, {"role": "button", "name": "Three", "ref": "e4"}]}]
+>>
+
+=== ARI-27 P0 A ref that is not in the last snapshot
+# saltimbanque, no upstream test
+content <button>One</button><button>Two</button>
+fails notfound click getByRef("e2") timeout=1s
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - button "One" [ref=e2]
+    - button "Two" [ref=e3]
+>>
+aria page <<
+  - button "One"
+  - button "Two"
+>>
+match-aria page <<
+  - button "One"
+>>
+saltimbanque expect getByRef("e3") text "Two"
+playwright fails expectation expect getByRef("e3") text "Two" timeout=300ms
+playwright aria page ai <<
+  - generic [active] [ref=e1]:
+    - button "One" [ref=e2]
+    - button "Two" [ref=e3]
+>>
+eval document.querySelector('button').remove()
+saltimbanque fails notfound text="e2 is not in the last snapshot of its frame: take a new one with AriaForAI" click getByRef("e2") timeout=8s
+fails notfound click getByRef("e2") timeout=1s
+click getByRef("e3")
+aria button ai <<
+  - button "Two" [active] [ref=e3]
+>>
+fails notfound click getByRef("e1") timeout=1s
+click getByRef("e3")
+
+=== ARI-28 P0 The refs of a page that went away
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:173 AR-053 (Apache-2.0)
+goto /empty.html
+content <button>One</button>
+aria button ai <<
+  - button "One" [ref=e1]
+>>
+expect getByRef("e1") text "One"
+goto /input/button.html
+fails notfound click getByRef("e1") timeout=1s
+aria button ai <<
+  - button "Click target" [ref=f1e1]
+>>
+fails notfound click getByRef("e1") timeout=1s
+click getByRef("f1e1")
+want "Clicked" result
+eval history.pushState({}, '', '/pushed.html')
+aria button ai <<
+  - button "Click target" [active] [ref=f1e1]
+>>
+
+=== ARI-29 P0 What is in iframes
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:101 AR-052, AR-049 (Apache-2.0)
+goto /frames/nested-frames.html
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - iframe [ref=e2]:
+      - /baseURI: {PREFIX}/frames/two-frames.html
+      - generic [ref=f1e1]:
+        - iframe [ref=f1e2]:
+          - /baseURI: {PREFIX}/frames/frame.html
+          - generic [ref=f3e1]: Hi, I'm frame
+        - iframe [ref=f1e3]:
+          - /baseURI: {PREFIX}/frames/frame.html
+          - generic [ref=f4e1]: Hi, I'm frame
+    - iframe [ref=e3]:
+      - /baseURI: {PREFIX}/frames/frame.html
+      - generic [ref=f2e1]: Hi, I'm frame
+>>
+want-on getByRef("e1") "/frames/nested-frames.html" e => e.ownerDocument.defaultView.location.pathname
+want-on getByRef("f1e2") "/frames/two-frames.html" e => e.ownerDocument.defaultView.location.pathname
+want-on getByRef("f4e2") "/frames/frame.html" e => e.ownerDocument.defaultView.location.pathname
+want-on getByRef("f4e2") "dos" e => e.ownerDocument.defaultView.name
+
+=== ARI-30 P0 A snapshot inside an iframe
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:69 AR-050, AR-079, AR-081, AR-103 (Apache-2.0)
+content <input placeholder="Regular input"><iframe srcdoc="<input placeholder='Input in iframe'><ul><li>Item 1</li></ul>" style="cursor: pointer"></iframe>
+aria frameLocator("iframe").locator("ul") ai <<
+  - list [ref=f1e1]:
+    - listitem [ref=f1e2]: Item 1
+>>
+focus frameLocator("iframe").locator("input")
+aria page ai <<
+  - generic [ref=e1]:
+    - textbox "Regular input" [ref=e2]
+    - iframe [active] [ref=e3] [cursor=pointer]:
+      - /baseURI: about:blank
+      - generic [ref=f1e3]:
+        - textbox "Input in iframe" [active] [ref=f1e4]
+        - list [ref=f1e1]:
+          - listitem [ref=f1e2]: Item 1
+>>
+fill getByRef("f1e4") "typed"
+aria frameLocator("iframe").locator("input") ai <<
+  [{"role": "textbox", "name": "Input in iframe", "active": true, "ref": "f1e4", "text": "typed"}]
+>>
+
+=== ARI-31 P0 Depth goes on in an iframe
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:85 AR-051, AR-090, AR-104 (Apache-2.0)
+content <nav><iframe srcdoc="<ul><li><button>Deep</button></li></ul>"></iframe></nav>
+aria page ai depth=3 <<
+  - navigation [ref=e2]:
+    - iframe [ref=e3]:
+      - /baseURI: about:blank
+      - list [ref=f1e2]:
+        - listitem [ref=f1e3]
+>>
+aria nav ai depth=100 <<
+  - navigation [ref=e2]:
+    - iframe [ref=e3]:
+      - /baseURI: about:blank
+      - list [ref=f1e2]:
+        - listitem [ref=f1e3]:
+          - button "Deep" [ref=f1e4]
+>>
+
+=== ARI-32 P0 An iframe at the end of the depth
+# saltimbanque, no upstream test
+content <nav><iframe srcdoc="<ul><li><button>Deep</button></li></ul>"></iframe></nav>
+playwright aria nav ai depth=1 <<
+  - navigation [ref=e1]:
+    - iframe [ref=e2]:
+      - /baseURI: about:blank
+      - list [ref=f1e2]:
+        - listitem [ref=f1e3]:
+          - button "Deep" [ref=f1e4]
+>>
+saltimbanque aria nav ai depth=1 <<
+  - navigation [ref=e1]:
+    - iframe [ref=e2]
+>>
+saltimbanque aria nav ai depth=2 <<
+  - navigation [ref=e1]:
+    - iframe [ref=e2]:
+      - /baseURI: about:blank
+      - list [ref=f1e2]
+>>
+
+=== ARI-33 P0 Iframes that go and come
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:208 AR-054, AR-093 (Apache-2.0)
+content <ul><li><iframe srcdoc="<button>button1</button>"></iframe></li><li><iframe srcdoc="<button>button2</button>"></iframe></li></ul><iframe style="display: none" srcdoc="<button>None</button>"></iframe>
+aria page ai <<
+  - list [ref=e2]:
+    - listitem [ref=e3]:
+      - iframe [ref=e4]:
+        - /baseURI: about:blank
+        - button "button1" [ref=f1e2]
+    - listitem [ref=e5]:
+      - iframe [ref=e6]:
+        - /baseURI: about:blank
+        - button "button2" [ref=f2e2]
+>>
+eval document.querySelector('iframe').remove()
+fails notfound|closed click getByRef("f1e2") timeout=1s
+aria page ai <<
+  - list [ref=e2]:
+    - listitem [ref=e3]
+    - listitem [ref=e5]:
+      - iframe [ref=e6]:
+        - /baseURI: about:blank
+        - button "button2" [ref=f2e2]
+>>
+click getByRef("f2e2")
+
+=== ARI-34 P1 Refs only for what the mouse reaches
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:258 AR-055, AR-058, AR-059 (Apache-2.0)
+content <<
+  <button style="pointer-events: none">no-ref</button>
+  <div style="pointer-events: none"><button style="pointer-events: auto">with-ref</button></div>
+  <button style="cursor: pointer">Pointer</button>
+  <a style="cursor: pointer" href="about:blank">Link with a button <button style="cursor: pointer">Button</button></a>
+>>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - button "no-ref"
+    - button "with-ref" [ref=e2]
+    - button "Pointer" [ref=e3] [cursor=pointer]
+    - link [ref=e4] [cursor=pointer]:
+      - /url: about:blank
+      - text: Link with a button
+      - button "Button" [ref=e5]
+>>
+
+=== ARI-35 P1 Elements without a role
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:288 AR-056, AR-057, AR-086, AR-089 (Apache-2.0)
+content <<
+  <style>input { width: 0; height: 0; opacity: 0; }</style>
+  <div><label><span><input type=radio checked></span> <span>Apple</span></label> <label><span><input type=radio></span> <span>Pear</span></label></div>
+  <div><div><div><button>Button</button></div></div></div>
+  <ul><li><b>3</b> <abbr>bds</abbr></li> <li><div>1,200</div></li></ul>
+  <div title="Element title">Element content</div>
+>>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - generic [ref=e2]:
+      - generic [ref=e3]:
+        - generic [ref=e4]:
+          - radio "Apple" [checked]
+        - text: Apple
+      - generic [ref=e5]:
+        - generic [ref=e6]:
+          - radio "Pear"
+        - text: Pear
+    - button "Button" [ref=e10]
+    - list [ref=e11]:
+      - listitem [ref=e12]: 3 bds
+      - listitem [ref=e13]:
+        - generic [ref=e14]: 1,200
+    - generic "Element title" [ref=e15]: Element content
+>>
+
+=== ARI-36 P1 Names that are there twice
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:377 AR-060, AR-061, AR-062, AR-064, AR-068, AR-070, AR-071 (Apache-2.0)
+content <<
+  <h3><a style="cursor: pointer" href="/issues/1">Clipboard API</a></h3>
+  <h3 aria-label="Clipboard API issue"><a style="cursor: pointer" href="/issues/1">Clipboard API</a></h3>
+  <dialog open aria-labelledby="title"><h2 id="title">Delete item?</h2> <button>OK</button></dialog>
+  <a style="cursor: pointer" href="/issues/15860"><div id=inside>A dedicated clipboard API</div></a>
+>>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - heading [level=3] [ref=e2]:
+      - link "Clipboard API" [ref=e3] [cursor=pointer]:
+        - /url: /issues/1
+    - heading "Clipboard API issue" [level=3] [ref=e4]:
+      - link "Clipboard API" [ref=e5] [cursor=pointer]:
+        - /url: /issues/1
+    - dialog "Delete item?" [ref=e6]:
+      - heading "Delete item?" [level=2] [ref=e7]
+      - button "OK" [ref=e8]
+    - link "A dedicated clipboard API" [ref=e9] [cursor=pointer]:
+      - /url: /issues/15860
+>>
+want-on getByRef("e10") "inside" e => e.id
+match-aria body <<
+  - heading "Clipboard API" [level=3]:
+    - link "Clipboard API":
+      - /url: /issues/1
+>>
+
+=== ARI-37 P1 Pictures without a name
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:490 AR-065, AR-066, AR-067, AR-087, AR-088 (Apache-2.0)
+content <<
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="><img alt="A cat" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">
+  <img style="cursor: pointer" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">
+  <a style="cursor: pointer" href="/issue/1">Open issue <img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="></a>
+  <div><img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="><div>Status: Open.</div></div>
+>>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - img "A cat" [ref=e3]
+    - img [ref=e4] [cursor=pointer]
+    - link "Open issue" [ref=e5] [cursor=pointer]:
+      - /url: /issue/1
+    - generic [ref=e7]: "Status: Open."
+>>
+
+=== ARI-38 P1 Addresses of links
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:614 AR-072, AR-174 (Apache-2.0)
+goto /empty.html
+content <<
+  <base href="{PREFIX}/docs/"><style>a { cursor: pointer; }</style>
+  <a href="{PREFIX}/docs/guide?query=1#section">Guide</a> <a href="{PREFIX}/other?query=2">Other</a> <a href="{CROSS}/docs/guide">External</a> <a href="#section">Fragment</a>
+  <a href="mailto:hello@example.com">Email</a> <a href="data:text/html;base64,PHA+aGVsbG88L3A+">Data</a>
+>>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - link "Guide" [ref=e2] [cursor=pointer]:
+      - /url: guide?query=1#section
+    - link "Other" [ref=e3] [cursor=pointer]:
+      - /url: /other?query=2
+    - link "External" [ref=e4] [cursor=pointer]:
+      - /url: {CROSS}/docs/guide
+    - link "Fragment" [ref=e5] [cursor=pointer]:
+      - /url: "#section"
+    - link "Email" [ref=e6] [cursor=pointer]:
+      - /url: mailto:hello@example.com
+    - link "Data" [ref=e7] [cursor=pointer]:
+      - /url: data:text/html;base64,…
+>>
+
+=== ARI-39 P0 An iframe that cannot be read
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:652 AR-073, AR-080 (Apache-2.0)
+route /slow.html stall
+goto /empty.html
+eval document.body.innerHTML = '<div style="height: 5000px">Test</div><iframe loading=lazy src="/frame.html"></iframe><iframe src="/slow.html"></iframe>'
+requested /slow.html
+saltimbanque aria page ai <<
+  - generic [active] [ref=e1]:
+    - generic [ref=e2]: Test
+    - iframe [ref=e3]:
+      - /baseURI: {PREFIX}/empty.html
+    - iframe [ref=e4]:
+      - /baseURI: {PREFIX}/empty.html
+>>
+playwright aria page ai <<
+  - generic [active] [ref=e1]:
+    - generic [ref=e2]: Test
+    - iframe [ref=e3]
+    - iframe [ref=e4]
+>>
+release /slow.html
+
+=== ARI-40 P1 What has the focus, and what is hidden
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:688 AR-076, AR-077, AR-078, AR-091, AR-092 (Apache-2.0)
+content <<
+  <button id=btn1>Button 1</button><button id=btn2>Button 2</button><div>Not focusable</div>
+  <div style="visibility: hidden"><button style="visibility: visible">Visible</button><button>Hidden</button></div>
+  <div aria-hidden=true><h1>Hidden heading</h1><p>Hidden content</p></div>
+>>
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - button "Button 1" [ref=e2]
+    - button "Button 2" [ref=e3]
+    - generic [ref=e4]: Not focusable
+    - button "Visible" [ref=e5]
+    - generic [aria-hidden] [ref=e6]:
+      - heading [level=1] [ref=e7]: Hidden heading
+      - paragraph [ref=e8]: Hidden content
+>>
+focus #btn2
+aria page ai depth=1 <<
+  - generic [ref=e1]:
+    - button "Button 1" [ref=e2]
+    - button "Button 2" [active] [ref=e3]
+    - generic [ref=e4]: Not focusable
+    - button "Visible" [ref=e5]
+    - generic [aria-hidden] [ref=e6]
+>>
+
+=== ARI-41 P1 Pages of frames
+# playwright tests/page/page-aria-snapshot-ai.spec.ts:829 AR-082, AR-083, AR-084, AR-085 (Apache-2.0)
+route /outer.html <<
+  <frameset cols='50%,50%'><frame src='/inner.html'><frame src='/three.html'></frameset>
+>>
+route /inner.html <<
+  <frameset><frameset><frame src='/leaf.html'></frameset></frameset>
+>>
+route /leaf.html <<
+  <button>Leaf</button><iframe srcdoc='<button>In iframe</button>'></iframe>
+>>
+route /three.html <<
+  <button>Three</button>
+>>
+goto /outer.html
+aria page ai <<
+  - generic [active] [ref=e1]:
+    - iframe [ref=e2]:
+      - /baseURI: {PREFIX}/inner.html
+      - iframe [ref=f1e3]:
+        - /baseURI: {PREFIX}/leaf.html
+        - generic [ref=f3e1]:
+          - button "Leaf" [ref=f3e2]
+          - iframe [ref=f3e3]:
+            - /baseURI: {PREFIX}/leaf.html
+            - button "In iframe" [ref=f4e2]
+    - iframe [ref=e3]:
+      - /baseURI: {PREFIX}/three.html
+      - button "Three" [ref=f2e2]
+>>
+expect getByRef("f4e2") text "In iframe"
+expect getByRef("f2e2") text "Three"
