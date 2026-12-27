@@ -131,13 +131,17 @@ type network struct {
 	held         map[string]*heldRequest
 	paused       map[string]*pausedRequest
 
+	// missed are the requests that began while nobody listened, until they have an answer. The
+	// browser can hold one back for long, and Fetch then stops it although it began before.
+	missed map[string]*missedRequest
+
 	asked []string // requests of Fetch that have got their login
 
 	sockets map[string]*socket // by the id of the browser
 }
 
 func newNetwork(mu *sync.Mutex, tell func(driver.Event)) network {
-	return network{mu: mu, tell: tell, exchanges: map[string]*exchange{}, held: map[string]*heldRequest{}, paused: map[string]*pausedRequest{}}
+	return network{mu: mu, tell: tell, exchanges: map[string]*exchange{}, held: map[string]*heldRequest{}, paused: map[string]*pausedRequest{}, missed: map[string]*missedRequest{}}
 }
 
 // exchange is a request with its redirects, which share one id of the browser.
@@ -196,7 +200,18 @@ func (n *network) onEvent(from *source, all bool, method string, raw json.RawMes
 	id := requestID(raw)
 	x := n.exchanges[id]
 	// The id of a request that asks for no document has a point.
-	if x == nil && !all && strings.Contains(id, ".") {
+	unwanted := !all && strings.Contains(id, ".")
+	switch method {
+	case "Network.requestWillBeSent":
+		if unwanted {
+			n.missed[id] = &missedRequest{from: from, event: raw}
+			return
+		}
+		delete(n.missed, id)
+	case "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed":
+		delete(n.missed, id)
+	}
+	if x == nil && unwanted {
 		return
 	}
 	switch method {
@@ -319,7 +334,7 @@ func (n *network) start(from *source, e *requestEvent, paused *pausedRequest) {
 			started.Body = nil
 		}
 		switch {
-		case before == nil || before.routed:
+		case before == nil && e.Redirect == nil || before != nil && before.routed:
 			started.Route = &route{hop: h, paused: paused}
 		case h.changes == nil || h.changes.Headers == nil:
 			paused.release()
@@ -466,6 +481,20 @@ func (n *network) busy() bool {
 
 // abandon ends the requests of a document that is gone. The browser does not always tell.
 func (n *network) abandon(gone func(*hop) bool) {
+	for id, m := range n.missed {
+		if m.hop == nil { // once: a page can remove many frames while much is open
+			e := decode[requestEvent](m.event)
+			f, known := n.frameOf(m.from, &e)
+			if !known {
+				delete(n.missed, id)
+				continue
+			}
+			m.hop, m.event = &hop{frame: f, loader: e.LoaderID, from: m.from}, nil
+		}
+		if gone(m.hop) {
+			delete(n.missed, id)
+		}
+	}
 	for id, x := range n.exchanges {
 		switch h := x.last; {
 		case h != nil && gone(h):

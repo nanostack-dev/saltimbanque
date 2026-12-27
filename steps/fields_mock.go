@@ -58,6 +58,7 @@ func (d Duration) String() string { return time.Duration(d).String() }
 const (
 	maxDelay   = 20 * time.Second // a request may wait for its answer as long as an action, 30 s
 	maxTimes   = 100000
+	maxAnswers = 16   // on their way to the browser at once: each holds its content several times
 	maxJSONKey = 1000 // YAML has no longer keys in one line
 )
 
@@ -630,6 +631,9 @@ func (r *runner) mock(ctx context.Context, m *Mock) error {
 	}
 	var used atomic.Int64
 	stop, err := r.root.intercept(ctx, pattern, func(ctx context.Context, q heldRequest) error {
+		if _, ok := r.delayed.Load(q); ok {
+			return q.next(ctx)
+		}
 		if m.Method != "" && m.Method != q.method() {
 			return q.next(ctx)
 		}
@@ -652,9 +656,16 @@ func (r *runner) mock(ctx context.Context, m *Mock) error {
 		case m.Abort:
 			return q.abort(ctx)
 		case m.answers():
+			select {
+			case r.answering <- struct{}{}:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			defer func() { <-r.answering }()
 			return q.fulfill(ctx, reply)
 		}
-		return q.next(ctx)
+		r.delayed.Store(q, nil)
+		return q.next(ctx) // not Continue: the program can have a route of its own
 	})
 	if err != nil {
 		return err

@@ -26,19 +26,21 @@ func TestCredentialsKeepEveryKey(t *testing.T) {
 func TestMistakesInCredentials(t *testing.T) {
 	check := newSchemaCheck(t)
 	for source, want := range map[string]string{
-		`{username: ada, password: secret}`:                         `the password stands in the file: write the name of an input, such as "{{password}}"`,
-		`{username: ada, password: "a{{b}}"}`:                       `the password stands in the file`,
-		`{username: ada}`:                                           `the username or the password is missing`,
-		`{password: "{{a}}"}`:                                       `the username or the password is missing`,
-		`{username: ada, pass: "{{a}}"}`:                            `did you mean password?`,
-		`{username: ada, password: "{{a}}", origin: "login"}`:       `an origin is the scheme and host of a site, such as https://shop.example`,
-		`{username: ada, password: "{{a}}", origin: "https://a/b"}`: `an origin is the scheme and host`,
-		`{username: ada, password: "{{steps.a}}"}`:                  `no earlier step saves "a"`,
+		`{username: ada, password: secret}`:                                              `the password stands in the file: write the name of an input, such as "{{password}}"`,
+		`{username: ada, password: "a{{b}}"}`:                                            `the password stands in the file`,
+		`{username: ada}`:                                                                `the username or the password is missing`,
+		`{password: "{{a}}"}`:                                                            `the username or the password is missing`,
+		`{username: ada, pass: "{{a}}"}`:                                                 `did you mean password?`,
+		`{username: ada, password: "{{a}}", origin: "login"}`:                            `an origin is the scheme and host of a site, such as https://shop.example`,
+		`{username: ada, password: "{{a}}", origin: "https://a/b"}`:                      `an origin is the scheme and host`,
+		`{username: ada, password: "{{a}}", origin: "https://ada:sword-fish@a.example"}`: `an origin has no name and no password: give them as username and password`,
+		`{username: ada, password: "{{a}}", origin: "https://ada@a.example"}`:            `an origin has no name and no password`,
+		`{username: ada, password: "{{steps.a}}"}`:                                       `no earlier step saves "a"`,
 		`ada`: `want keys and values`,
 	} {
 		source = "http_credentials: " + source + "\nsteps:\n  - goto: https://a.example\n"
 		_, err := Parse([]byte(source))
-		if err == nil || !strings.Contains(err.Error(), want) {
+		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "sword-fish") {
 			t.Errorf("%s got %v\nwant %s", source, err, want)
 		}
 		if !strings.Contains(source, "origin") && !strings.Contains(source, "steps.a") && check.document(t, source) == nil {
@@ -76,8 +78,16 @@ func TestCredentialsReachThePage(t *testing.T) {
 			t.Errorf("the result has the password: %s", data)
 		}
 	}
+	// The value of an input can be wrong too.
 	p := newFake()
-	_, err := run(t.Context(), p, mustParse(t, login+"steps:\n  - press: Enter\n"), Options{Resolve: resolve})
+	_, err := run(t.Context(), p, mustParse(t, strings.Replace(withLogin, "https://login.example", `"{{site}}"`, 1)), Options{Resolve: func(name string) (string, bool, error) {
+		return map[string]string{"user": "ada", "password": "sword-fish", "site": "https://ada:pass-word@login.example"}[name], false, nil
+	}})
+	if err == nil || !strings.Contains(err.Error(), "an origin has no name and no password") || strings.Contains(err.Error(), "pass-word") || len(*p.calls) != 0 {
+		t.Errorf("got %v after %q", err, *p.calls)
+	}
+	p = newFake()
+	_, err = run(t.Context(), p, mustParse(t, login+"steps:\n  - press: Enter\n"), Options{Resolve: resolve})
 	if err == nil || !strings.Contains(err.Error(), "add an origin") || len(*p.calls) != 0 {
 		t.Errorf("got %v after %q", err, *p.calls)
 	}

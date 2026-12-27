@@ -16,10 +16,23 @@ import (
 
 // All functions of this file that belong to network run with its mu held.
 
+// Chromium tells of a request long before it sends it: of a web font that a click needs, and
+// of all images while a script is on its way. Fetch that starts in between stops such a
+// request, and nothing tells of it again. So network.missed has what is open also while nobody
+// listens. TestRouteThatStartsWhileARequestIsOpen TestRouteThatStartsDuringAPageLoad
+
 // heldRequest is a request that the page has told of, and that Fetch did not stop yet.
 type heldRequest struct {
 	from  *source
 	event *requestEvent
+}
+
+// missedRequest is a request that the page has told of while nobody listened. When Fetch stops
+// it, it goes on as it is, as one does that somebody heard of.
+type missedRequest struct {
+	from  *source
+	event json.RawMessage // nil once hop is known
+	hop   *hop            // nil until a document or a frame goes: nobody reads most events
 }
 
 // pausedRequest is a request that waits until somebody decides. nil is one that does not.
@@ -142,6 +155,8 @@ func (n *network) onPaused(session *cdp.Session, raw json.RawMessage) {
 	case e.NetworkID == "" && e.Request.URL == "": // nobody could say that it had no route
 		paused.send("Fetch.failRequest", params{"errorReason": abortReasons["blockedbyclient"]}, nil)
 	case e.NetworkID == "":
+		paused.release()
+	case n.missed[e.NetworkID] != nil: // nothing more will tell of it
 		paused.release()
 	case held != nil:
 		delete(n.held, e.NetworkID)

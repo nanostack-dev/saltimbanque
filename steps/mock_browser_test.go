@@ -64,7 +64,8 @@ func TestMocksInAPage(t *testing.T) {
 			"  - mock: {url: '**/api/save**', json: {ok: true}, status: 201}\n"+click+expect(`'201 {"ok": true}'`)+
 			"  - mock: {url: '**/api/save**', abort: true, times: 1}\n"+click+expect("No network")+
 			click+expect(`'201 {"ok": true}'`)+
-			"  - mock: {url: '/api/save?n=*', delay: 300ms, times: 1}\n"+click+expect("Sending")+expect(`'201 {"ok": true}'`))
+			"  - mock: {url: '/api/save?n=*', delay: 300ms, times: 1}\n"+click+expect("Sending")+expect("202 real")+
+			click+expect(`'201 {"ok": true}'`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,6 +105,27 @@ func TestMocksInAPage(t *testing.T) {
 			t.Errorf("status %d after the run", answer.Status())
 		}
 	})
+	// A program can have a route of its own, which no mock may go around.
+	t.Run("a delay before a route of the program", func(t *testing.T) {
+		script, err := steps.Parse([]byte("base_url: " + base + "\nmocks:\n  - {url: '**/api/**', body: mocked}\n  - {url: '**/api/**', delay: 10ms}\nsteps:\n  - goto: /\n" +
+			click + expect("200 from the program")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := browser.NewPage(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = page.Close() }()
+		if _, err := page.Context().Route(t.Context(), "**/api/**", func(ctx context.Context, r *saltimbanque.Route) error {
+			return r.Fulfill(ctx, saltimbanque.Reply{Body: []byte("from the program")})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := steps.Run(t.Context(), page, script, steps.Options{}); err != nil {
+			t.Error(err)
+		}
+	})
 	t.Run("responds", func(t *testing.T) {
 		_, err := play(t, browser, base, "", "  - goto: /\n    responds: {url: /frame, status: 200}\n"+
 			click+"    responds: {url: '**/api/save?*', method: POST, status: 202}\n"+expect("202 real"))
@@ -119,6 +141,35 @@ func TestMocksInAPage(t *testing.T) {
 			t.Error("too slow")
 		}
 	})
+}
+
+// A web font is on its way when the mock starts, and a screenshot waits for it. The mock is
+// for another address.
+func TestMockRightAfterAClickThatLoads(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/a.woff2" {
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<!doctype html><style>
+			@font-face { font-family: M; font-display: swap; src: url(/a.woff2) format("woff2") }
+			.m { font-family: M }
+		</style><button onclick="document.querySelector('div').innerHTML = '<p class=m>Preview</p>'">Choose</button><div></div>`)
+	}))
+	t.Cleanup(server.Close)
+	browser := launch(t)
+	for i := range 12 {
+		_, err := play(t, browser, server.URL, "", `  - goto: /
+  - click: button "Choose"
+  - mock: {url: "**/api", method: POST, abort: true, times: 1}
+  - expect: {text: Preview}
+  - screenshot: one
+    timeout_ms: 5000
+`)
+		if err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+	}
 }
 
 // An answer to an earlier request is not the one that a click causes.
