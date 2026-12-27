@@ -25,6 +25,7 @@ const (
 	noHTTP   = "there is no step for requests: check what the page shows, or write responds under the step that sends one"
 	toMock   = "mock, to answer requests in place of the server"
 	noCookie = "there is no step for cookies: the program that runs the file sets them"
+	noVideo  = "there is no step for a video: write video: true at the top of the file"
 	noResize = "there is no resize step: write viewport: 1280x720 at the top of the file"
 	noImport = "there is no way to include another file: write its steps here"
 	noForce  = "there is no force: a step fails when a person could not do it either"
@@ -104,7 +105,7 @@ var verbWords = map[string]string{
 	"intercept": toMock, "route": toMock, "stub": toMock, "fulfill": toMock, "mocks": "mock", "mockresponse": toMock, "mockapi": toMock,
 	"setcookie": noCookie, "addcookies": noCookie, "clearcookies": noCookie, "localstorage": noCookie,
 	"resize": noResize, "viewport": noResize, "setviewportsize": noResize, "maximizewindow": noResize,
-	"recordvideo": "video", "record": "video", "recording": "video", "film": "video", "screencast": "video",
+	"video": noVideo, "recordvideo": noVideo, "record": noVideo, "recording": noVideo, "film": noVideo, "screencast": noVideo,
 	"include": noImport, "import": noImport, "use": noImport,
 }
 

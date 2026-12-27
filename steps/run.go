@@ -91,7 +91,8 @@ type Options struct {
 	// or runs it without a video, see VideoMayFail.
 	VideoWithSecrets bool
 	// VideoMayFail keeps the run apart from its video. Whatever goes wrong with the video, the
-	// steps run and the Result is the same as without it, and Result.Video says why there is none.
+	// steps run and the status and the error are those of the steps, and Result.Video says why there
+	// is none.
 	// Without it, a video that cannot be made stops the run before the first step, and one that is
 	// not written is an error of Run.
 	VideoMayFail bool

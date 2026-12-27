@@ -1,7 +1,6 @@
 package saltimbanque
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -118,6 +117,9 @@ func (v *Video) pathFor(ctx context.Context, program, kind string, cfg exportCon
 	if err != nil && errors.Is(context.Cause(ctx), errAbandoned) {
 		err = errAbandoned
 	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		err = fmt.Errorf("the conversion took too long: %w", err)
+	}
 	if cfg.encoder == "" {
 		return v.made, "", err
 	}
@@ -135,14 +137,13 @@ func (v *Video) pathFor(ctx context.Context, program, kind string, cfg exportCon
 		}
 		return v.path, "", nil
 	}
-	if cfg.most > 0 && own.Size() > cfg.most {
+	switch {
+	case cfg.most > 0 && own.Size() > cfg.most:
 		return "", "", err
+	case errors.Is(err, ErrVideoTooLarge): // so it is not smaller
+		return v.path, "", nil
 	}
-	reason := err.Error()
-	if errors.Is(err, context.DeadlineExceeded) {
-		reason = "that took too long"
-	}
-	return v.path, fmt.Sprintf("the video has the quality high, not %s: %s", cmp.Or(cfg.quality, "high"), reason), nil
+	return v.path, fmt.Sprintf("the video has the quality high, not %s: %v", cfg.quality, err), nil
 }
 
 var errAbandoned = fmt.Errorf("the run was cancelled before the video was converted: %w", context.Canceled)
@@ -159,13 +160,7 @@ func (p *Page) withoutMarks(ctx context.Context, fn func() error) error {
 	}
 	defer p.changeScene(func(s *scene) { s.plain = false })
 	drawn, cancel := context.WithTimeout(ctx, sceneLimit)
-	err := p.drawScene(drawn)
+	_ = p.drawScene(drawn) // the picture says itself what is wrong with the page
 	cancel()
-	if err != nil && ctx.Err() == nil {
-		err = nil // the picture says itself what is wrong with the page
-	}
-	if err != nil {
-		return err
-	}
 	return fn()
 }

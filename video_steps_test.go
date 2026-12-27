@@ -131,11 +131,12 @@ func TestStepsVideoIsNeverLargerForLessQuality(t *testing.T) {
 	p := pageOf(t, launchBrowser(t), Viewport(320, 240))
 	content(t, p, "<body style='background: red'>")
 	for name, c := range map[string]struct{ convert, note string }{
-		"larger": {`i=0; while [ $i -lt 3000 ]; do echo "a lot of bytes that nobody needs"; i=$((i+1)); done > "$out"`, ""},
-		"fails":  {"echo broken >&2; exit 1", "the video has the quality high, not low: ffmpeg: exit status 1: broken"},
+		"larger":       {`i=0; while [ $i -lt 3000 ]; do echo "a lot of bytes that nobody needs"; i=$((i+1)); done > "$out"`, ""},
+		"fails":        {"echo broken >&2; exit 1", "the video has the quality high, not low: ffmpeg: exit status 1: broken"},
+		"at the limit": {`head -c 1000000 /dev/zero > "$out"`, ""},
 	} {
 		fakeFFmpeg(t, c.convert)
-		data, file, err := filmed(t, p, bridge.Video{Format: "mp4", Quality: "low"}, func() {})
+		data, file, err := filmed(t, p, bridge.Video{Format: "mp4", Quality: "low", MaxBytes: 1_000_000}, func() {})
 		do(t, err)
 		if !bytes.Contains(data, []byte("av01")) || file.Note != c.note || file.Bytes != int64(len(data)) {
 			t.Errorf("%s: %+v, %d bytes", name, file, len(data))

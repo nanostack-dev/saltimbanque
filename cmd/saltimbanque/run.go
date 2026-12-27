@@ -74,7 +74,8 @@ func (a *app) runScript(ctx context.Context, args []string) int {
 	saveErr = errors.Join(saveErr, err)
 	video, err := o.video.close()
 	saveErr = errors.Join(saveErr, err)
-	if result.Video != nil && result.Video.Err != nil {
+	if result.Video != nil && result.Video.Err != nil && video != "" { // it is not whole
+		saveErr = errors.Join(saveErr, os.Remove(video))
 		video = ""
 	}
 	r := report{Result: result, Screenshots: pictures, Downloads: downloads, Trace: trace, Video: video, VideoFile: result.Video}
