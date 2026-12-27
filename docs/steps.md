@@ -148,6 +148,7 @@ steps:
 | Verb | Does | Options |
 |---|---|---|
 | `goto` | Opens an address and waits until it has loaded | `dialog`, `responds`: see below |
+| `go` | `go: back` and `go: forward` are the buttons of the browser, see [Back and forward](#back-and-forward) | `dialog`, `responds`: see below |
 | `click` | Clicks an element | `button`: `left`, `right` or `middle`. `count`: 2 for a double click. `modifiers`: keys to hold, such as `[Shift]`. `position`: a point in the element, `{x: 10, y: 5}`. `dialog`, `opens`, `downloads`, `responds`, `optional`: see below |
 | `fill` | Replaces the text of a field. It fails when the page keeps the old text | `value`, required. `""` clears the field |
 | `press` | Presses a key or several keys: `Enter`, `Control+A` | `on`: the element that gets the key. Without it, the focused element gets it. `dialog`, `responds`: see below |
@@ -163,6 +164,24 @@ steps:
 | `mock` | Answers requests in place of the server, see [Requests of the page](#requests-of-the-page) | |
 
 Every verb with an element also takes `within` and `frame`. In a `drag`, `within` holds only the element that you drag, so you can take the handle of one row to another row. `frame` holds both. The names of keys are those of the browser: `Enter`, `Tab`, `Escape`, `ArrowDown`. The keys to hold are `Alt`, `Control`, `Meta`, `Shift` and `ControlOrMeta`, which is Meta on a Mac and Control elsewhere.
+
+### Back and forward
+
+```yaml
+base_url: https://shop.example
+steps:
+  - goto: /tea
+  - click: link "Green tea"
+  - expect: heading "Green tea"
+  - go: back
+  - expect: heading "All teas"
+  - go: forward
+  - expect: heading "Green tea"
+```
+
+- The step waits until the page before is there and has loaded. An app that changes its address without a new document counts too, and so does a link in an iframe. What the app draws afterwards is for the next `expect`.
+- It fails when there is nothing to go back to. The empty page that a tab starts with, before the first `goto`, does not count.
+- An app can take the way back for itself, for example to close a menu. Check with `expect: page` where the step has led.
 
 ### Dialogs, new pages and downloads
 
@@ -183,7 +202,7 @@ steps:
     page: receipt
 ```
 
-- `dialog` answers the box that the browser shows: `accept`, `dismiss`, or `{accept: text}` when it asks for a text. `goto`, `press` and `drag` take it too. It holds for the first box of the step.
+- `dialog` answers the box that the browser shows: `accept`, `dismiss`, or `{accept: text}` when it asks for a text. `goto`, `go`, `press` and `drag` take it too. It holds for the first box of the step.
 - `downloads` gives the file a name in the result.
 - `opens` gives the new page a name. Later steps use it with `page`. A step without `page` uses the first page.
 
@@ -243,7 +262,7 @@ steps:
   - expect: heading "Thank you"
 ```
 
-Only `url` is required. An answer to a request that was sent before the step does not count. When answers with another status come, the report shows the last one. `click`, `press`, `drag` and `goto` have this option.
+Only `url` is required. An answer to a request that was sent before the step does not count. When answers with another status come, the report shows the last one. `click`, `press`, `drag`, `goto` and `go` have this option.
 
 ## Requests of the page
 
@@ -445,7 +464,6 @@ You can use `{{ }}` in values, names, addresses, expected texts and the answers 
 | `if` | `optional: true` on a click that is not always needed. Else write one file for each case |
 | `loop`, `repeat` | Write each step, or run the file once for each value of an input |
 | `reload` | `goto` with the address that the page has now. With another part behind `#` alone, the page is not loaded again |
-| `back` | Click a link of the page, or `goto` with the address |
 | `focus` | Nothing: `fill` does it, and `press` with `on` |
 
 ## When a text needs quotes
@@ -506,6 +524,7 @@ steps:
 | `http_credentials` | The login for a site that asks for one before it shows a page, see [A site behind a login of the browser](#a-site-behind-a-login-of-the-browser) |
 | `mocks` | Answers for requests, in place of the server, see [Requests of the page](#requests-of-the-page) |
 | `video` | A video of the run, see [A video of the run](#a-video-of-the-run) |
+| `fail_on_page_errors` | `true`, or the errors to allow: a step fails when a page has an error that no script has caught, see [Errors of the page](#errors-of-the-page) |
 | `timeout_ms` | Time limit of the whole file |
 | `inputs` | The names that `{{ }}` may use. Without this list every name is accepted |
 | `overlays` | What can come over the page at any time, and how to close it, see below |
@@ -564,6 +583,37 @@ This is what 8 to 12 seconds took at 1280 by 720:
 - **A video never decides over a run** when only the file asks for it: if there is none, the report says why, and the steps count alone. With `--video`, the command stops before the first step when it cannot film.
 - The video shows the page that the run starts with, not one that a click opens.
 
+### Errors of the page
+
+A page can look right while one of its scripts has failed. With `fail_on_page_errors: true`, a step fails when a page has an error during it that no script has caught. Turn it on for an app that is yours. It is off without the key, because the scripts of other sites, and those that a page takes from elsewhere, often fail without harm.
+
+```yaml
+base_url: https://shop.example
+fail_on_page_errors:
+  allow:
+    - "Error: no connection to the chat"
+    - {contains: was not hydrated}
+    - {matches: '^ChunkLoadError: Loading chunk \d+ failed'}
+steps:
+  - goto: /
+  - click: button "Pay"
+```
+
+The failure names the error, the place in the source and the step:
+
+```
+  FAIL   2  click button "Pay"  (0.1s)
+            an uncaught error in the page: TypeError: total is undefined (https://shop.example/app.js:12:7)
+            when it is expected, add it to allow in fail_on_page_errors
+```
+
+- **What counts**: an exception that no script catches, and a promise that is rejected and that nobody handles. It counts in the page, in its iframes and workers, and in each page that opens during the run. `console.error` does not count, and neither does an error that the page handles itself, a request that fails, the script of a service worker, or the remark of a browser about a `ResizeObserver` loop.
+- **`allow`** names errors that are expected. A plain text is the whole error, as the report shows it, with its kind in front: `TypeError: total is undefined`. `contains` is a part of it, and `matches` a pattern, as in JavaScript. Several spaces or lines count as one space.
+- **Which step fails**: the one that runs when the error comes. That can be a later one than the step that caused it, when the page works on something meanwhile. The step still runs to its end, and the steps after it do not run. A step that acts takes up to a tenth of a second longer, because browsers tell that late of a rejected promise.
+- **A step that fails by itself** keeps its own reason, and the errors stand below it. They are often the cause.
+- **At the end**, the page has 50 milliseconds after the last step. An error that comes later, or while the page closes, does not count, and what fails in the event `pagehide` is never reported. So end the file with an `expect` for what the page shows when it is ready.
+- Secrets in the text of an error print as `***`.
+
 ### Banners that come at any time
 
 A cookie banner or an offer can come before any step. `overlays` names each one: `when` is the element that shows that it is there, and `click` closes it. Before each action and each check, the banner is closed when it is visible, and then the step goes on. The time counts for the step. This holds for every page that the file uses.
@@ -601,9 +651,10 @@ result, err := steps.Run(ctx, page, script, steps.Options{Resolve: resolve})
 - `Resolve` gives the value of each `{{name}}` and says whether it is secret. It is called once for each name, before the first step. If one has no value, no step runs.
 - `Options.Secrets` are secrets that your program knows, such as those that it has put into the file itself. The report, the pictures and the recordings hide them, as those that `Resolve` marks.
 - `Options.Video` gets the video, and without it there is none, whatever the file asks for. To film only when the file does, set it when `script.Video` is not nil. `MaxVideoBytes` limits the file: at the limit the recording stops and is deleted. With `VideoMayFail`, nothing about the video changes the run. `Result.Video` has the type, size and length of the file, or the reason why there is none in `Err`, which matches `saltimbanque.ErrVideoSecret`, `saltimbanque.ErrVideoTooLarge`, or `exec.ErrNotFound` when ffmpeg is missing or cannot do it.
+- `Script.FailOnPageErrors` is the setting `fail_on_page_errors`. The error of a step that failed because of it, or beside it, matches `steps.ErrPageError`, and `Result.PageErrors` has each error with its place and its stack. Only the page of the run and those that open during it count, not other pages that your program has open in the same browser context.
 - `Warnings` finds what a file may do and what is probably not meant, such as a `count: 0` right after `goto`.
 - `OnStep` may receive a text before a later `read` with `secret: true` marks it as secret. The texts of the result are clean. Pictures that were taken before the `read` are not.
-- The status of a step is `passed`, `failed`, `skipped` or `not_run`. The result also holds pages, downloads, dialogs and warnings, at most 50 of each, with long texts cut. Saved values are not cut: together they have at most 8 MiB. Of the pictures it keeps 20, with at most 20 MiB together, or what you set in `Options`.
+- The status of a step is `passed`, `failed`, `skipped` or `not_run`. The result also holds pages, downloads, dialogs, page errors and warnings, at most 50 of each, with long texts cut. Saved values are not cut: together they have at most 8 MiB. Of the pictures it keeps 20, with at most 20 MiB together, or what you set in `Options`.
 - The error of `Run` matches `steps.ErrTimeout` when the `timeout_ms` of the whole file ended the run, and the errors of package saltimbanque, such as `saltimbanque.ErrNotFound`, when a step failed.
 - `ParseNode` reads a script that is one value of a larger YAML file. Its mistakes have the lines of that file. Give it the bytes of that file too: without them it can refuse a comment that stands behind a text without quotes. Limit the size of the file yourself.
 - A page that does not trust you, or that you do not trust, can use much processor time and memory. All pages of a browser also share one clipboard. So give each customer a browser of their own, `Run` a context with a deadline, and the process a limit for memory.

@@ -31,6 +31,8 @@ type Script struct {
 	Mocks []Mock `json:"mocks,omitempty"`
 	// Video asks for a recording of the run.
 	Video *Video `json:"video,omitempty"`
+	// FailOnPageErrors makes the errors of the pages count. When nil, nothing tells of them.
+	FailOnPageErrors *FailOnPageErrors `json:"fail_on_page_errors,omitempty"`
 	// TimeoutMS bounds the whole script.
 	TimeoutMS int `json:"timeout_ms,omitempty"`
 	// Inputs declares the names that {{name}} may use. Without it, any name is
@@ -68,6 +70,7 @@ type Step struct {
 	Mock       *Mock    `json:"mock,omitempty"`
 
 	Clock *ClockChange `json:"clock,omitempty"`
+	Go    Direction    `json:"go,omitempty"` // Back or Forward in the history of the page
 
 	// Value is the text of fill, the option value of select, or the field value
 	// that expect wants. An empty string clears a field.
@@ -89,7 +92,7 @@ type Step struct {
 	Downloads string    `json:"downloads,omitempty"` // click downloads a file: its name in the result
 	Optional  bool      `json:"optional,omitempty"`
 
-	// Responds is an answer of the server that click, press or goto causes.
+	// Responds is an answer of the server that click, press, drag, goto or go causes.
 	Responds *Response `json:"responds,omitempty"`
 
 	State    State   `json:"state,omitempty"`
@@ -194,6 +197,7 @@ const (
 	Screenshot Verb = "screenshot"
 	Clock      Verb = "clock"
 	SetMock    Verb = "mock"
+	Go         Verb = "go"
 )
 
 // Is builds a plain text.

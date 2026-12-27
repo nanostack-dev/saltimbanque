@@ -33,6 +33,13 @@ var (
 	ErrShared     = errors.New("the frame has no process of its own")
 )
 
+// Move is where History leads.
+type Move struct {
+	Found        bool   // or there is no such entry, and nothing happens
+	URL          string // of the page then
+	MaybeInFrame bool   // perhaps only an iframe changes
+}
+
 // ScriptError is an exception of the page. The script ran, so do not run it again.
 type ScriptError struct{ Message string }
 
@@ -410,8 +417,9 @@ type Navigator interface {
 	Navigate(ctx context.Context, f FrameID, url, referer string) (NavigationID, error)
 	Reload(ctx context.Context) error
 
-	// History goes back or forward. It reports false when there is no such entry.
-	History(ctx context.Context, delta int) (bool, error)
+	// History goes one entry back or forward: delta is -1 or 1. With notEmpty, the empty page that a
+	// tab starts with is no entry.
+	History(ctx context.Context, delta int, notEmpty bool) (Move, error)
 
 	// Settle returns when every event that earlier input has caused was delivered. A
 	// navigation that input started is known then.

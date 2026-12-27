@@ -67,12 +67,14 @@ func (p *Page) Reload(ctx context.Context, opts ...GotoOption) (*Response, error
 	return p.mainFrame().navigate(ctx, "reload", "", opts, p.reload)
 }
 
-// GoBack goes back in history. The response is nil when there is no entry.
+// GoBack goes back in history and waits for the load event. A link in an iframe has made an entry
+// too: then it waits for the iframe. The response is nil when there is no entry, inside one
+// document, and for a page that comes from the back-forward cache.
 func (p *Page) GoBack(ctx context.Context, opts ...GotoOption) (*Response, error) {
 	return p.goHistory(ctx, "go back", -1, opts)
 }
 
-// GoForward goes forward in history.
+// GoForward goes forward in history, as GoBack goes back.
 func (p *Page) GoForward(ctx context.Context, opts ...GotoOption) (*Response, error) {
 	return p.goHistory(ctx, "go forward", 1, opts)
 }

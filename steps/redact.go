@@ -57,6 +57,7 @@ func (e *cleanError) Error() string   { return e.text }
 func (e *cleanError) Unwrap() []error { return e.causes }
 
 var kinds = []error{
+	ErrPageError,
 	saltimbanque.ErrNotFound, saltimbanque.ErrAmbiguous, saltimbanque.ErrNotReady, saltimbanque.ErrCovered, saltimbanque.ErrNavigation,
 	saltimbanque.ErrExpectation, saltimbanque.ErrNotApplied, saltimbanque.ErrClosed, saltimbanque.ErrCrashed, saltimbanque.ErrInvalid,
 	saltimbanque.ErrBlocked, saltimbanque.ErrUnsupported, saltimbanque.ErrVideoCut,

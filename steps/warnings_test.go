@@ -19,6 +19,7 @@ func TestWarnings(t *testing.T) {
 		"address and picture in front":  {open + "  - expect: page\n    url: https://shop.example\n  - screenshot: a\n  - expect: alert\n    count: 0\n", "7:12 steps[3].count"},
 		"a click that may not happen":   {open + "  - click: button\n    optional: true\n    timeout_ms: 100\n  - expect: alert\n    count: 0\n", "7:12 steps[2].count"},
 		"again after the next goto":     {open + "  - expect: heading\n" + open + "  - expect: alert\n    count: 0\n", "6:12 steps[3].count"},
+		"after a step back":             {open + "  - expect: heading\n  - go: back\n  - expect: alert\n    count: 0\n", "6:12 steps[3].count"},
 		"something is there first":      {open + "  - expect: heading\n  - expect: alert\n    count: 0\n", ""},
 		"after a click":                 {open + "  - click: button\n  - expect: alert\n    count: 0\n", ""},
 		"without goto":                  {"  - expect: alert\n    count: 0\n", ""},

@@ -33,7 +33,7 @@ func (p *Page) wanted() driver.Watch {
 		Sockets: sockets, SocketMessages: messages,
 		Intercept: intercept, Logins: p.context.wantedLogins(),
 		Console: always || p.context.traced.Load() != nil || len(p.contentTags) > 0 || workerHeard(p.workers) ||
-			own.console.heard() || all.console.heard() || own.pageError.heard() || all.pageError.heard(),
+			own.console.heard() || all.console.heard() || own.pageError.heard() || all.pageError.heard() || all.uncaught.heard(),
 		Requests: always || intercept || own.trafficHeard() || p.context.requestsWanted() || len(p.requestLookouts)+len(p.responseLookouts) > 0,
 		Choosers: p.choosing > 0 || own.chooser.heard(),
 		Bodies:   p.context.bodies(p.held || p.leases > 0 || len(p.responseLookouts) > 0, &own.traffic, &all.traffic),
@@ -183,15 +183,26 @@ func (a *messageArgs) keep() []*JSHandle {
 
 func (p *Page) onException(e driver.Exception) {
 	if e.Lost {
+		p.tellUncaught(PageError{Message: "an error whose text is too long to keep", Page: p})
 		publish(p, &p.on.pageError, &p.context.on.pageError, errorCalls, tooManyBytes, PageError{})
 		return
 	}
 	m := PageError{Name: cutText(e.Name), Message: cutText(e.Message), Stack: cutText(e.Stack), URL: cutText(e.URL), Line: e.Line, Column: e.Column, Page: p}
 	p.traceError(m)
+	p.tellUncaught(m)
 	if p.config().history {
 		p.memory.errors.add(m, historyLimit)
 	}
 	publish(p, &p.on.pageError, &p.context.on.pageError, errorCalls, len(m.Name)+len(m.Message)+len(m.Stack)+len(m.URL), m)
+}
+
+func (p *Page) tellUncaught(e PageError) {
+	if p.hidden {
+		return
+	}
+	for _, h := range p.context.on.uncaught.hooks {
+		h.call(e)
+	}
 }
 
 // cutText shortens a text of the page. It copies, so that the whole text can go.

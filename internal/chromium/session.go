@@ -40,6 +40,10 @@ type session struct {
 	waiting   int             // answers of the set-up that are missing
 	sentAll   bool
 	committed bool // the page shows a document that can be the final one
+
+	// What comes before the browser tells that a document is back from its cache.
+	came   map[string]bool  // sessions of iframes and workers since the last navigation has started
+	unseen []contextPayload // worlds of frames that are not known, since the last document has left
 }
 
 type targetInfo struct {
@@ -288,8 +292,13 @@ func (s *session) onRendererEvent(method string, raw json.RawMessage) {
 	case "Page.frameNavigated":
 		e := decode[struct {
 			Frame framePayload `json:"frame"`
+			Type  string       `json:"type"`
 		}](raw)
-		s.onFrameNavigated(e.Frame, false)
+		if e.Type == "BackForwardCacheRestore" {
+			s.onRestored(e.Frame)
+			return
+		}
+		s.onFrameNavigated(e.Frame, false, nil)
 	case "Page.navigatedWithinDocument":
 		e := decode[struct {
 			FrameID driver.FrameID `json:"frameId"`
@@ -311,6 +320,11 @@ func (s *session) onRendererEvent(method string, raw json.RawMessage) {
 	case "Page.frameStartedNavigating":
 		if s.wish != (wish{}) {
 			s.granted, s.wish = s.wish, wish{}
+		}
+		if s.parent == nil && decode[struct {
+			FrameID driver.FrameID `json:"frameId"`
+		}](raw).FrameID == s.page.main.id {
+			s.came = map[string]bool{}
 		}
 	case "Page.frameClearedScheduledNavigation":
 		if s.wish != (wish{}) {
@@ -340,6 +354,7 @@ func (s *session) onRendererEvent(method string, raw json.RawMessage) {
 		s.dropContext(e.ID)
 	case "Runtime.executionContextsCleared":
 		s.dropContexts()
+		s.unseen = nil
 	case "Runtime.consoleAPICalled", "Runtime.exceptionThrown":
 		s.page.onConsoleEvent(s.handles, "", func(id int) *World { return s.contexts[id] }, method, raw)
 	case "Runtime.bindingCalled":
@@ -371,7 +386,7 @@ func (s *session) onFrameTree(tree frameTree) {
 	}
 	empty := tree.Frame.URL == "" || tree.Frame.URL == ":"
 	if s.parent == nil || !empty {
-		s.onFrameNavigated(tree.Frame, true)
+		s.onFrameNavigated(tree.Frame, true, nil)
 	}
 	for _, c := range tree.ChildFrames {
 		s.addSubtree(c)
@@ -424,7 +439,7 @@ func (s *session) takeRootFrame(top framePayload) bool {
 
 func (s *session) addSubtree(tree frameTree) {
 	s.onFrameAttached(tree.Frame.ID, tree.Frame.ParentID)
-	s.onFrameNavigated(tree.Frame, true)
+	s.onFrameNavigated(tree.Frame, true, nil)
 	for _, c := range tree.ChildFrames {
 		s.addSubtree(c)
 	}
@@ -454,13 +469,18 @@ func (s *session) onFrameAttached(id, parentID driver.FrameID) {
 	}
 }
 
-func (s *session) onFrameNavigated(f framePayload, initial bool) {
+// onFrameNavigated handles a new document. The sessions of keep belong to it already.
+func (s *session) onFrameNavigated(f framePayload, initial bool, keep map[string]bool) {
 	p := s.page
 	at := s.owned(f.ID)
 	if at == nil {
 		return
 	}
-	p.detachChildren(at)
+	for _, c := range slices.Clone(at.children) {
+		if own := p.rootedAt(c); own == nil || !keep[own.cdp.ID()] {
+			p.detach(c)
+		}
+	}
 	before := at.document
 	at.document = f.LoaderID
 	if at.loading == f.LoaderID {
@@ -469,7 +489,7 @@ func (s *session) onFrameNavigated(f framePayload, initial bool) {
 	p.tell(driver.Navigated{Frame: f.ID, ID: driver.NavigationID(f.LoaderID), URL: f.URL + f.URLFragment, Name: f.Name})
 	if before != f.LoaderID {
 		p.net.abandon(func(h *hop) bool { return h.frame == at && (h.loader == before || h.from.worker != nil) })
-		p.endWorkers(at)
+		p.endWorkers(at, keep)
 		// The document before took the one with it that would tell. At the start there was
 		// none, and the answer with the first one can come after its first events.
 		if at == s.root && !initial {
@@ -481,6 +501,38 @@ func (s *session) onFrameNavigated(f framePayload, initial bool) {
 		s.committed = true
 		s.checkReady()
 	}
+}
+
+// onRestored handles a document that comes back from the cache of the browser, as it was when the
+// page left it. The browser tells of its worlds, and of the iframes with a process of their own,
+// before. It does not tell of the other iframes, and not that everything has loaded. The headless
+// shell has no such cache, and our own switches turn it off: it is on in a browser that somebody
+// else has started.
+func (s *session) onRestored(f framePayload) {
+	p := s.page
+	s.onFrameNavigated(f, false, s.came)
+	s.cdp.Send("Page.getFrameTree", nil, func(raw json.RawMessage, _ error) {
+		p.change(func() {
+			if p.main.document != f.LoaderID {
+				return // it has left again
+			}
+			for _, c := range decode[struct {
+				FrameTree frameTree `json:"frameTree"`
+			}](raw).FrameTree.ChildFrames {
+				s.addSubtree(c)
+			}
+			unseen := s.unseen
+			s.unseen = nil
+			for _, c := range unseen {
+				s.onContextCreated(c)
+			}
+			for _, at := range p.main.subtree() {
+				if p.sessionOf(at) == s {
+					p.tell(driver.DocumentParsed{Frame: at.id, Loaded: true})
+				}
+			}
+		})
+	})
 }
 
 func (s *session) onFrameDetached(id driver.FrameID, reason string) {
@@ -511,6 +563,9 @@ func (s *session) onLifecycle(id driver.FrameID, name string) {
 func (s *session) onContextCreated(c contextPayload) {
 	f := s.owned(c.AuxData.FrameID)
 	if f == nil {
+		if s.page.frames[c.AuxData.FrameID] == nil {
+			s.unseen = append(s.unseen, c)
+		}
 		return
 	}
 	kind := driver.Main
@@ -529,6 +584,7 @@ func (s *session) onContextCreated(c contextPayload) {
 }
 
 func (s *session) dropContext(id int) {
+	s.unseen = slices.DeleteFunc(s.unseen, func(c contextPayload) bool { return c.ID == id })
 	s.page.endWorld(s.contexts[id])
 	delete(s.contexts, id)
 }
@@ -543,6 +599,9 @@ func (s *session) onAttached(via *cdp.Session, e attachedEvent) {
 	if !s.treeKnown {
 		s.early = append(s.early, e)
 		return
+	}
+	if s.came != nil {
+		s.came[e.SessionID] = true
 	}
 	child := s.page.browser.conn.Session(e.SessionID)
 	switch e.TargetInfo.Type {
@@ -653,11 +712,11 @@ func (s *session) dropWorker(w *source) {
 	w.script.gone()
 }
 
-// endWorkers ends the workers of a frame.
-func (p *Page) endWorkers(f *frame) {
+// endWorkers ends the workers of a frame, but not those of keep.
+func (p *Page) endWorkers(f *frame, keep map[string]bool) {
 	for _, s := range p.sessions {
-		for _, w := range s.workers {
-			if w.worker == f {
+		for id, w := range s.workers {
+			if w.worker == f && !keep[id] {
 				s.dropWorker(w)
 			}
 		}

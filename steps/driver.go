@@ -14,6 +14,8 @@ import (
 
 type page interface {
 	open(ctx context.Context, address string) (status int, err error)
+	// move goes back or forward in the history. status is 0 when no new answer came.
+	move(ctx context.Context, to Direction) (status int, err error)
 	find(path []lookup) element
 	press(ctx context.Context, key string) error
 	expectURL(ctx context.Context, pattern string) error
@@ -24,6 +26,13 @@ type page interface {
 	// watch calls answer for each dialog and refused for each download that no step
 	// declares, until stop is called.
 	watch(answer func(dialog) error, refused func(name string)) (stop func())
+	// watchErrors tells of each error that no script of a page of the browser context has caught,
+	// until stop. fn neither waits nor calls a page.
+	watchErrors(fn func(page, bridge.PageError)) (stop func())
+	// awaitErrors returns when watchErrors has told of what the page did so far.
+	awaitErrors(ctx context.Context)
+	// finds reports whether a JavaScript pattern finds something in a text.
+	finds(ctx context.Context, pattern, text string) (bool, error)
 	// intercept gives answer each request of the browser context to such an address.
 	intercept(ctx context.Context, pattern string, answer func(context.Context, heldRequest) error) (stop func(), err error)
 	// authenticate answers a site that asks for a login.

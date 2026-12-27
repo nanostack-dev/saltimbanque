@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/nanostack-dev/saltimbanque/internal/bridge"
+	"github.com/nanostack-dev/saltimbanque/internal/driver"
 )
 
 func init() {
@@ -44,6 +45,42 @@ func init() {
 		}
 	}
 	bridge.TempDir = func(c any) (string, func() error, error) { return c.(*BrowserContext).browser.tempDir() }
+	bridge.WatchErrors = func(c any, fn func(any, bridge.PageError)) func() {
+		in := c.(*BrowserContext)
+		return listen(&in.on.uncaught, func(e PageError) {
+			fn(e.Page, bridge.PageError{Name: e.Name, Message: e.Message, Stack: e.Stack, URL: e.URL, Line: e.Line, Column: e.Column})
+		}, in, in.heard).Stop
+	}
+	bridge.AwaitErrors = func(ctx context.Context, page any) {
+		page.(*Page).inFrames(ctx, true, func(ctx context.Context, x *execContext) (driver.Value, error) {
+			// What a document has done is known before its answer. A promise that is rejected becomes an
+			// error in a task of its own, which the browser can put off after a click, while timers run.
+			// The event toggle comes from the same queue of tasks, so it comes after that error.
+			return x.evaluate(ctx, `new Promise(done => {
+				const element = document.createElementNS("http://www.w3.org/1999/xhtml", "details");
+				element.addEventListener("toggle", done, { once: true });
+				element.open = true;
+			}).then(() => {})`, false)
+		})
+	}
+	bridge.MatchText = func(ctx context.Context, page any, expression, text string) (bool, error) {
+		match, err := page.(*Page).urlMatcher(Regex{Source: expression})
+		if err != nil {
+			return false, err
+		}
+		return match(ctx, text)
+	}
+	bridge.GoHistory = func(ctx context.Context, page any, delta int) (status int, err error) {
+		op, p := "go back", page.(*Page)
+		if delta > 0 {
+			op = "go forward"
+		}
+		res, err := p.goHistory(ctx, op, delta, []GotoOption{gotoOption(func(c *gotoConfig) { c.needsEntry = true })})
+		if err != nil || res == nil {
+			return 0, err
+		}
+		return res.Status(), nil
+	}
 	bridge.SaveTrace = func(tracing any, path string) {
 		t := tracing.(*Tracing)
 		t.mu.Lock()

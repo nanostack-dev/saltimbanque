@@ -62,6 +62,7 @@
     "EXT-34": "Playwright does not look at what is in front of an iframe. saltimbanque returns ErrCovered or ErrNotReady.",
     "EXT-40": "After the navigation, Playwright reports success although the cover got the press. saltimbanque returns ErrCovered.",
     "EXT-41": "Playwright sends the text to the locked field and reports success. saltimbanque waits until the field is unlocked.",
+    "EXT-305": "Playwright waits for the page around the iframe, which stays, until the time is over. saltimbanque waits for the iframe.",
     "EXT-35": "Playwright takes a mixed box for an unchecked one. saltimbanque clicks once and checks the result.",
     "KEY-14": "Cypress and Playwright type the rest of the text into the field that has the focus now. saltimbanque does that only when a field for one character hands the focus on, because the rest of a password would land in another field. Else it returns ErrNotApplied.",
     "KEY-15": "The page takes the focus away in the middle of the typing. Playwright drops the rest of the text and reports success. saltimbanque returns ErrNotApplied.",

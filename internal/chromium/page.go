@@ -311,22 +311,27 @@ func (p *Page) Navigate(ctx context.Context, f driver.FrameID, url, referer stri
 // Reload loads the main frame again.
 func (p *Page) Reload(ctx context.Context) error { return p.call(ctx, "Page.reload", nil, nil) }
 
-// History goes back or forward by delta entries.
-func (p *Page) History(ctx context.Context, delta int) (bool, error) {
+// History goes back or forward by one entry: delta is -1 or 1.
+func (p *Page) History(ctx context.Context, delta int, notEmpty bool) (driver.Move, error) {
 	var h struct {
 		CurrentIndex int `json:"currentIndex"`
 		Entries      []struct {
-			ID int `json:"id"`
+			ID  int    `json:"id"`
+			URL string `json:"url"`
 		} `json:"entries"`
 	}
 	if err := p.call(ctx, "Page.getNavigationHistory", nil, &h); err != nil {
-		return false, err
+		return driver.Move{}, err
 	}
 	i := h.CurrentIndex + delta
-	if i < 0 || i >= len(h.Entries) {
-		return false, nil
+	if i < 0 || i >= len(h.Entries) || notEmpty && i == 0 && h.Entries[i].URL == "about:blank" {
+		return driver.Move{}, nil
 	}
-	return true, p.call(ctx, "Page.navigateToHistoryEntry", params{"entryId": h.Entries[i].ID}, nil)
+	// The browser does not say which of its frames an entry belongs to. A link in an iframe leaves
+	// the address of the page as it is.
+	to := h.Entries[i]
+	move := driver.Move{Found: true, URL: to.URL, MaybeInFrame: to.URL == h.Entries[h.CurrentIndex].URL}
+	return move, p.call(ctx, "Page.navigateToHistoryEntry", params{"entryId": to.ID}, nil)
 }
 
 // Settle makes one round trip. The browser can hold the answer back until a navigation

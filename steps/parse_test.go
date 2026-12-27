@@ -33,7 +33,7 @@ func mustParse(t testing.TB, source string) *Script {
 
 func TestParseReadsEveryKey(t *testing.T) {
 	s := mustParse(t, shop(t))
-	if len(s.Steps) != 28 {
+	if len(s.Steps) != 30 {
 		t.Fatalf("got %d steps", len(s.Steps))
 	}
 	used := map[string]bool{}
@@ -296,7 +296,7 @@ func TestMistakes(t *testing.T) {
 
 		// Steps.
 		{"no verb", `  - name: a`,
-			`2:5: a step needs a verb: goto, click, fill, press, select, check, uncheck, hover, upload, drag, expect, read, screenshot, clock, mock`},
+			`2:5: a step needs a verb: goto, click, fill, press, select, check, uncheck, hover, upload, go, drag, expect, read, screenshot, clock, mock`},
 		{"two verbs", "  - click: button\n    hover: button",
 			`3:5: a step has one verb, this one has click and hover: start a new step with "- "`},
 		{"unknown verb", `  - tap: button`, `2:5: unknown key "tap", did you mean click?`},
@@ -304,7 +304,7 @@ func TestMistakes(t *testing.T) {
 		{"typo in an option", "  - fill: textbox\n    vlaue: a", `3:5: unknown key "vlaue", did you mean value?`},
 		{"colon missing", `  - click button`, `2:5: put a colon and a space after the verb: "- click: ..."`},
 		{"wrong option", "  - fill: textbox\n    value: a\n    dialog: accept",
-			`4:5: fill has no option dialog, it belongs to goto, click, press, drag: fill accepts value, within, frame, page, timeout_ms, name`},
+			`4:5: fill has no option dialog, it belongs to goto, click, press, go, drag: fill accepts value, within, frame, page, timeout_ms, name`},
 		{"missing value", `  - fill: textbox`, `2:5: fill needs value`},
 		{"two operators", "  - expect: status\n    text: a\n    count: 1",
 			`4:5: expect checks one thing, not text and count: write two steps`},
@@ -350,7 +350,7 @@ func TestMistakes(t *testing.T) {
 		{"file", "  - upload: button\n    file: a", `3:5: unknown key "file", did you mean files?`},
 		{"reload", `  - reload: true`, `2:5: unknown key "reload": there is no reload step: write goto with the same address`},
 		{"reload alone", `  - reload`, `2:5: unknown step "reload": there is no reload step: write goto with the same address`},
-		{"back", `  - back: true`, `2:5: unknown key "back": there is no back step: click a link of the page, or write goto with the address`},
+		{"back", `  - back: true`, `2:5: unknown key "back", did you mean go: back?`},
 		{"wait_for", `  - wait_for: button`, `2:5: unknown key "wait_for", did you mean expect?`},
 		{"double_click", `  - double_click: button`, `2:5: unknown key "double_click", did you mean click with count: 2?`},
 		{"right_click", `  - right_click: button`, `2:5: unknown key "right_click", did you mean click with button: right?`},
@@ -371,7 +371,7 @@ func TestMistakes(t *testing.T) {
 		{"level", `  - click: {role: heading, name: A, level: 2}`,
 			`2:37: unknown target key "level": there is no level: a heading is found by its name`},
 		{"a word nobody uses", `  - frobnicate: a`,
-			`2:5: unknown key "frobnicate", use one of goto, click, fill, press, select, check, uncheck, hover, upload, drag, expect, read, screenshot, clock, mock`},
+			`2:5: unknown key "frobnicate", use one of goto, click, fill, press, select, check, uncheck, hover, upload, go, drag, expect, read, screenshot, clock, mock`},
 		{"an option nobody uses", "  - fill: textbox\n    frobnicate: a",
 			`3:5: unknown key "frobnicate", use one of value, within, frame, page, timeout_ms, name`},
 		{"text as a role", `  - expect: text "Welcome"`, `2:13: "text" is not a role: write {text: "Welcome"}`},
@@ -460,7 +460,7 @@ func TestMistakesAtTheTop(t *testing.T) {
 		"steps:\n  - clock: {run_for: 5s, resume: true}\n":                                                                 `2:12: write one change, such as {fast_forward: 30m} or {pause_at: 2026-12-24T10:00:00Z}`,
 		"steps:\n  - clock: {tick: 5s}\n":                                                                                  `2:13: unknown key "tick", did you mean run_for?`,
 		"steps:\n  - clock: {run_for: }\n":                                                                                 `2:22: the value is missing: write it after the colon`,
-		"steps:\n  - clock: {run_for: 5s}\n    dialog: accept\n":                                                           `3:5: clock has no option dialog, it belongs to goto, click, press, drag: clock accepts timeout_ms, name`,
+		"steps:\n  - clock: {run_for: 5s}\n    dialog: accept\n":                                                           `3:5: clock has no option dialog, it belongs to goto, click, press, go, drag: clock accepts timeout_ms, name`,
 		"geolocation: Paris\nsteps:\n  - screenshot: a\n":                                                                  `1:14: write both numbers: {latitude: 48.85, longitude: 2.35}`,
 		"geolocation: {latitude: 5}\nsteps:\n  - screenshot: a\n":                                                          `1:14: write both numbers: {latitude: 48.85, longitude: 2.35}`,
 		"geolocation: {latitude: 95, longitude: 5}\nsteps:\n  - screenshot: a\n":                                           `1:14: a latitude goes from -90 to 90`,

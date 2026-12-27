@@ -48,6 +48,8 @@ func scriptsWith(s string, x float64, n int) []*Script {
 		{Clock: &ClockChange{PauseAt: "2026-12-24T10:00:00.5-05:00"}, TimeoutMS: n},
 		{Clock: &ClockChange{Resume: true}},
 		{Clock: &ClockChange{FixedTime: "2026-12-24T10:00:00Z"}},
+		{Go: Direction(s)},
+		{Go: Back, Dialog: &Answer{Accept: true}, TimeoutMS: n},
 		{Clock: &ClockChange{SystemTime: "2026-12-24T10:00:00Z"}},
 	}
 	step := []Step{{Click: button}}
@@ -65,6 +67,8 @@ func scriptsWith(s string, x float64, n int) []*Script {
 		{Viewport: &Viewport{n, 5}, TimeoutMS: n, Steps: step},
 		{Video: &Video{Format: s, FPS: n, ShowActions: true}, Steps: step},
 		{Video: &Video{Quality: s, Size: &Viewport{n, 5}}, Steps: step},
+		{FailOnPageErrors: &FailOnPageErrors{}, Steps: step},
+		{FailOnPageErrors: &FailOnPageErrors{Allow: []Text{*is, *contains, *matches}}, Steps: step},
 		{Overlays: []Overlay{{When: &Target{Text: matches}, Click: &Target{Label: is}, Frame: Frames{{CSS: s}, *button}}, {When: button, Click: button}}, Steps: step},
 	}
 	for _, s := range list {

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
@@ -43,6 +44,7 @@ type fakePage struct {
 	responses []fakeResponse
 	filmed    []bridge.Video
 	filmNote  string
+	hears     atomic.Pointer[func(page, bridge.PageError)] // of the errors of pages
 }
 
 type fakeMock struct {
@@ -90,6 +92,30 @@ func (p *fakePage) call(ctx context.Context, format string, args ...any) error {
 func (p *fakePage) open(ctx context.Context, address string) (int, error) {
 	return p.status, p.call(ctx, "goto %s", address)
 }
+func (p *fakePage) move(ctx context.Context, to Direction) (int, error) {
+	return p.status, p.call(ctx, "go %s", to)
+}
+
+func (p *fakePage) watchErrors(fn func(page, bridge.PageError)) (stop func()) {
+	p.hears.Store(&fn)
+	return func() { p.hears.Store(nil) }
+}
+
+// failed tells of an error when somebody listens.
+func (p *fakePage) failed(at page, e bridge.PageError) {
+	if fn := p.hears.Load(); fn != nil {
+		(*fn)(at, e)
+	}
+}
+func (p *fakePage) awaitErrors(context.Context) {}
+
+func (p *fakePage) finds(ctx context.Context, pattern, text string) (bool, error) {
+	if err := p.call(ctx, "find %s", pattern); err != nil {
+		return false, err
+	}
+	return regexp.MustCompile(pattern).MatchString(text), nil
+}
+
 func (p *fakePage) press(ctx context.Context, key string) error { return p.call(ctx, "press %s", key) }
 func (p *fakePage) expectURL(ctx context.Context, pattern string) error {
 	return p.call(ctx, "expect url %s", pattern)
