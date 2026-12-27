@@ -1,5 +1,5 @@
 package saltimbanque
 
-import "os"
+import "os/exec"
 
-func peakMemory(*os.ProcessState) int64 { return 0 }
+func peakMemory(cmd *exec.Cmd) (int64, error) { return 0, cmd.Run() }
