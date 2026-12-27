@@ -612,7 +612,6 @@ type heldRequest interface {
 	fulfill(ctx context.Context, reply saltimbanque.Reply) error
 	// next leaves the request to an older mock, or else to the server.
 	next(ctx context.Context) error
-	send(ctx context.Context) error // to the server
 	abort(ctx context.Context) error
 }
 
@@ -632,6 +631,9 @@ func (r *runner) mock(ctx context.Context, m *Mock) error {
 	}
 	var used atomic.Int64
 	stop, err := r.root.intercept(ctx, pattern, func(ctx context.Context, q heldRequest) error {
+		if _, ok := r.delayed.Load(q); ok {
+			return q.next(ctx)
+		}
 		if m.Method != "" && m.Method != q.method() {
 			return q.next(ctx)
 		}
@@ -662,7 +664,8 @@ func (r *runner) mock(ctx context.Context, m *Mock) error {
 			defer func() { <-r.answering }()
 			return q.fulfill(ctx, reply)
 		}
-		return q.send(ctx)
+		r.delayed.Store(q, nil)
+		return q.next(ctx) // not Continue: the program can have a route of its own
 	})
 	if err != nil {
 		return err

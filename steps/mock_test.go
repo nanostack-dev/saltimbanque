@@ -157,7 +157,6 @@ func (q fakeRequest) fulfill(_ context.Context, reply saltimbanque.Reply) error 
 	return nil
 }
 func (q fakeRequest) next(context.Context) error  { q.got <- "next"; return nil }
-func (q fakeRequest) send(context.Context) error  { q.got <- "send"; return nil }
 func (q fakeRequest) abort(context.Context) error { q.got <- "abort"; return nil }
 
 // asks sends requests to the newest mock at the time of a call to the browser.
@@ -181,8 +180,7 @@ func TestMocksDecide(t *testing.T) {
 		`{url: "**", method: POST, status: 500}`: `next, 500  , next, next, next, next`,
 		`{url: "**", body: "{{x}}", times: 1}`:   `0 text/plain; charset=utf-8 1*, next, next, next, next, next`,
 		`{url: "**", abort: true}`:               `abort, abort, abort, abort, abort, abort`,
-		`{url: "**", delay: 1ms}`:                `send, send, send, send, send, send`,
-		`{url: "**", method: PUT, delay: 1ms}`:   `next, next, next, next, next, next`,
+		`{url: "**", delay: 1ms}`:                `next, next, next, next, next, next`,
 	} {
 		p := newFake()
 		got := ""
@@ -272,7 +270,7 @@ func TestDelayEndsWithTheRun(t *testing.T) {
 		if _, err := run(t.Context(), p, mustParse(t, "mocks: [{url: '**', delay: 20s}]\nsteps:\n  - press: Enter\n"), Options{}); err != nil {
 			t.Fatal(err)
 		}
-		if got := <-q.got; got != "send" || time.Since(started) > 2*time.Second {
+		if got := <-q.got; got != "next" || time.Since(started) > 2*time.Second {
 			t.Errorf("got %s after %s", got, time.Since(started))
 		}
 	})

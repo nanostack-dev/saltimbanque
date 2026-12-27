@@ -482,8 +482,16 @@ func (n *network) busy() bool {
 // abandon ends the requests of a document that is gone. The browser does not always tell.
 func (n *network) abandon(gone func(*hop) bool) {
 	for id, m := range n.missed {
-		e := decode[requestEvent](m.event)
-		if f, known := n.frameOf(m.from, &e); !known || gone(&hop{frame: f, loader: e.LoaderID, from: m.from}) {
+		if m.hop == nil { // once: a page can remove many frames while much is open
+			e := decode[requestEvent](m.event)
+			f, known := n.frameOf(m.from, &e)
+			if !known {
+				delete(n.missed, id)
+				continue
+			}
+			m.hop, m.event = &hop{frame: f, loader: e.LoaderID, from: m.from}, nil
+		}
+		if gone(m.hop) {
 			delete(n.missed, id)
 		}
 	}

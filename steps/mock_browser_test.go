@@ -105,6 +105,27 @@ func TestMocksInAPage(t *testing.T) {
 			t.Errorf("status %d after the run", answer.Status())
 		}
 	})
+	// A program can have a route of its own, which no mock may go around.
+	t.Run("a delay before a route of the program", func(t *testing.T) {
+		script, err := steps.Parse([]byte("base_url: " + base + "\nmocks:\n  - {url: '**/api/**', body: mocked}\n  - {url: '**/api/**', delay: 10ms}\nsteps:\n  - goto: /\n" +
+			click + expect("200 from the program")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := browser.NewPage(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = page.Close() }()
+		if _, err := page.Context().Route(t.Context(), "**/api/**", func(ctx context.Context, r *saltimbanque.Route) error {
+			return r.Fulfill(ctx, saltimbanque.Reply{Body: []byte("from the program")})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := steps.Run(t.Context(), page, script, steps.Options{}); err != nil {
+			t.Error(err)
+		}
+	})
 	t.Run("responds", func(t *testing.T) {
 		_, err := play(t, browser, base, "", "  - goto: /\n    responds: {url: /frame, status: 200}\n"+
 			click+"    responds: {url: '**/api/save?*', method: POST, status: 202}\n"+expect("202 real"))

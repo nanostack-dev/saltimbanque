@@ -31,7 +31,8 @@ type heldRequest struct {
 // it, it goes on as it is, as one does that somebody heard of.
 type missedRequest struct {
 	from  *source
-	event json.RawMessage
+	event json.RawMessage // nil once hop is known
+	hop   *hop            // nil until a document or a frame goes: nobody reads most events
 }
 
 // pausedRequest is a request that waits until somebody decides. nil is one that does not.

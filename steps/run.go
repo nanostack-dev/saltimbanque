@@ -188,6 +188,7 @@ type runner struct {
 	stops     []func()         // for the end of the run
 	over      chan struct{}    // closed at the end of the run
 	answering chan struct{}    // has a value for each answer of a mock on its way
+	delayed   sync.Map         // the requests that a mock only delayed: those before it leave them alone
 	secrets   []secretField
 	bytes     int       // size of the pictures kept
 	saved     int       // size of the saved texts
