@@ -27,6 +27,7 @@ var faultyPages = map[string]string{
 		<button onclick="new Worker('/worker.js')">Worker</button>
 		<button onclick="resize()">Resize</button>
 		<button onclick="throw new Error('key ' + code.value)">Code</button><input id=code aria-label=Code>
+		<button onclick="throw new Error('key' + ' '.repeat(65530) + code.value)">Far code</button>
 		<button onclick="window.open('/broken')">Open</button>
 		<button onclick="window.addEventListener('beforeunload', () => { throw new Error('leaves') })">Leave</button>
 		<iframe name=near src="/frame"></iframe><iframe name=far src="{{far}}/frame"></iframe>`,
@@ -113,6 +114,8 @@ func TestPageErrorsInABrowser(t *testing.T) {
 		"another one allowed":          {`{allow: [{matches: '^TypeError(?=x)'}]}`, "  - click: button \"Throw\"\n" + fine, 1, "toFixed"},
 		"a loop that the browser ends": {"true", "  - click: button \"Resize\"\n  - expect: status\n    contains: ResizeObserver loop\n", -1, ""},
 		"secret":                       {"true", "  - fill: textbox \"Code\"\n    value: '{{secret}}'\n  - click: button \"Code\"\n", 2, "Error: key *** ("},
+		// The engine keeps 64 KiB of a text. Half a secret at its end is one that nobody finds.
+		"secret behind a gap": {"true", "  - fill: textbox \"Code\"\n    value: '{{secret}}'\n  - click: button \"Far code\"\n", 2, "Error: key *** ("},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := runFaulty(t, browser, base, tt.setting, tt.list)

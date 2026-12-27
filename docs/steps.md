@@ -607,11 +607,11 @@ The failure names the error, the place in the source and the step:
             when it is expected, add it to allow in fail_on_page_errors
 ```
 
-- **What counts**: an exception that no script catches, and a promise that is rejected and that nobody handles. It counts in the page, in its iframes and workers, and in each page that opens during the run. `console.error` does not count, and neither does an error that the page handles itself, a request that fails, the script of a service worker, or the remark of a browser about a `ResizeObserver` loop.
+- **What counts**: an exception that no script catches, and a promise that is rejected and that nobody handles. It counts in the page, in its iframes and workers, and in each page that opens during the run. `console.error` does not count, and neither does an error that the page handles itself, a request that fails, the script of a service worker or a shared worker, or the remark of a browser about a `ResizeObserver` loop.
 - **`allow`** names errors that are expected. A plain text is the whole error, as the report shows it, with its kind in front: `TypeError: total is undefined`. `contains` is a part of it, and `matches` a pattern, as in JavaScript. Several spaces or lines count as one space.
 - **Which step fails**: the one that runs when the error comes. That can be a later one than the step that caused it, when the page works on something meanwhile. The step still runs to its end, and the steps after it do not run. A step that acts takes up to a tenth of a second longer, because browsers tell that late of a rejected promise.
 - **A step that fails by itself** keeps its own reason, and the errors stand below it. They are often the cause.
-- **At the end**, the page has 50 milliseconds after the last step. An error that comes later, or while the page closes, does not count, and what fails in the event `pagehide` is never reported. So end the file with an `expect` for what the page shows when it is ready.
+- **At the end**, the page has 50 milliseconds after the last step. An error that comes later, or while the page closes, does not count, and what fails in the event `pagehide` is never reported. A promise that is rejected right before the page leaves can get lost too. So end the file with an `expect` for what the page shows when it is ready.
 - Secrets in the text of an error print as `***`.
 
 ### Banners that come at any time

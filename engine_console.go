@@ -189,13 +189,16 @@ func (p *Page) onException(e driver.Exception) {
 	}
 	m := PageError{Name: cutText(e.Name), Message: cutText(e.Message), Stack: cutText(e.Stack), URL: cutText(e.URL), Line: e.Line, Column: e.Column, Page: p}
 	p.traceError(m)
-	p.tellUncaught(m)
+	whole := m
+	whole.Name, whole.Message = e.Name, e.Message
+	p.tellUncaught(whole)
 	if p.config().history {
 		p.memory.errors.add(m, historyLimit)
 	}
 	publish(p, &p.on.pageError, &p.context.on.pageError, errorCalls, len(m.Name)+len(m.Message)+len(m.Stack)+len(m.URL), m)
 }
 
+// tellUncaught gives the whole text, because nobody recognises half a secret at its end.
 func (p *Page) tellUncaught(e PageError) {
 	if p.hidden {
 		return

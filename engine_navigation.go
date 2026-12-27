@@ -269,8 +269,9 @@ func (p *Page) history(ctx context.Context, delta int, cfg gotoConfig) (*Respons
 	mu := &p.browser.mu
 	mu.Lock()
 	var all []*navCollector
+	earlier := map[*Frame]*document{} // on their way already: the step takes their place
 	for _, f := range p.main.subtree() {
-		all = append(all, f.collect())
+		all, earlier[f] = append(all, f.collect()), f.pending
 	}
 	mu.Unlock()
 	defer func() {
@@ -293,7 +294,7 @@ func (p *Page) history(ctx context.Context, delta int, cfg gotoConfig) (*Respons
 	case !move.MaybeInFrame:
 		all = all[:1] // an iframe that goes somewhere else meanwhile does not count
 	}
-	in, n, err := p.awaitMove(ctx, all, move)
+	in, n, err := p.awaitMove(ctx, all, earlier, move)
 	if err != nil {
 		return nil, err
 	}
@@ -303,12 +304,12 @@ func (p *Page) history(ctx context.Context, delta int, cfg gotoConfig) (*Respons
 // awaitMove waits for the navigation that a step in the history causes, in the main frame, which
 // is the first, or in an iframe. The page can change its address by itself just before: that
 // address is another one.
-func (p *Page) awaitMove(ctx context.Context, all []*navCollector, move driver.Move) (in *Frame, found navigation, err error) {
+func (p *Page) awaitMove(ctx context.Context, all []*navCollector, earlier map[*Frame]*document, move driver.Move) (in *Frame, found navigation, err error) {
 	err = p.await(ctx, func() bool {
 		for _, c := range all {
 			for _, e := range c.events {
 				isMain := c.frame == p.main
-				if e.late || isMain && e.doc == nil && e.err == "" && e.url != move.URL {
+				if e.late || e.doc != nil && e.doc.same(earlier[c.frame]) || isMain && e.doc == nil && e.err == "" && e.url != move.URL {
 					continue
 				}
 				in, found = c.frame, e

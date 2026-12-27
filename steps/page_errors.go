@@ -40,11 +40,16 @@ const (
 // because the engine reports while it holds its lock, and runner.mu is held where the engine is
 // called.
 type pageErrors struct {
-	mu     sync.Mutex
-	list   []*pageError
-	byText map[string]*pageError
-	bytes  int
-	left   int // different errors that are not kept
+	mu    sync.Mutex
+	list  []*pageError
+	known map[pageErrorKey]*pageError
+	bytes int
+	left  int // different errors that are not kept
+}
+
+type pageErrorKey struct {
+	page page
+	text string // and its place
 }
 
 type pageError struct {
@@ -57,27 +62,33 @@ type pageError struct {
 
 // add runs while the engine holds its lock.
 func (l *pageErrors) add(p page, e bridge.PageError) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	size := len(e.Name) + len(e.Message) + len(e.Stack) + len(e.URL)
+	if size > maxErrorBytes {
+		l.left++
+		return
+	}
 	text := strings.Join(strings.Fields(e.Name), " ")
 	if message := strings.Join(strings.Fields(e.Message), " "); text == "" || message != "" {
 		text = strings.TrimPrefix(text+": "+message, ": ")
 	}
-	key := fmt.Sprintf("%s\n%s\n%d:%d", text, e.URL, e.Line, e.Column)
-	size := len(key) + len(e.Name) + len(e.Message) + len(e.Stack)
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	switch known := l.byText[key]; {
-	case known != nil && known.page == p:
+	text = cmp.Or(text, "an error without a text") // such as throw ""
+	key := pageErrorKey{p, fmt.Sprintf("%s\n%s\n%d:%d", text, e.URL, e.Line, e.Column)}
+	size += len(text) + len(key.text)
+	if known := l.known[key]; known != nil {
 		known.times++
 		return
-	case len(l.list) == maxErrors || l.bytes+size > maxErrorBytes:
+	}
+	if len(l.list) == maxErrors || l.bytes+size > maxErrorBytes {
 		l.left++
 		return
 	}
 	one := &pageError{PageError: e, page: p, text: text, times: 1}
-	if l.byText == nil {
-		l.byText = map[string]*pageError{}
+	if l.known == nil {
+		l.known = map[pageErrorKey]*pageError{}
 	}
-	l.byText[key] = one
+	l.known[key] = one
 	l.list = append(l.list, one)
 	l.bytes += size
 }
@@ -86,7 +97,7 @@ func (l *pageErrors) take() (list []*pageError, left int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	list, left = l.list, l.left
-	l.list, l.byText, l.bytes, l.left = nil, nil, 0, 0
+	l.list, l.known, l.bytes, l.left = nil, nil, 0, 0
 	return list, left
 }
 

@@ -92,6 +92,20 @@ func TestBackInAnIframe(t *testing.T) {
 	}
 }
 
+// The page is on its way to a server that does not answer when somebody goes back.
+func TestBackWhileThePageLeaves(t *testing.T) {
+	s := startServer(t)
+	s.Handle("/slow.html", testserver.Route{Header: htmlHeader, Body: "slow", Delay: 10 * time.Second})
+	p := openPage(t)
+	openAt(t, p, s.Prefix+"/title.html")
+	openAt(t, p, s.Prefix+"/empty.html")
+	script[any](t, p, "setTimeout(() => { location.href = '/slow.html' }), 0")
+	do(t, p.mainFrame().await(testContext(t), func() bool { return p.main.pending != nil }))
+	_, err := p.GoBack(testContext(t))
+	do(t, err)
+	equal(t, "URL", p.URL(), s.Prefix+"/title.html")
+}
+
 // The page that changes its own address while it leaves has not arrived anywhere.
 func TestBackWhileThePageChangesItsAddress(t *testing.T) {
 	s := startServer(t)

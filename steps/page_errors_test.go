@@ -127,6 +127,8 @@ func TestPageErrorFailsItsStep(t *testing.T) {
 		"a part":         {"fail_on_page_errors: {allow: [{contains: a is null}]}", []bridge.PageError{isNull}, "passed passed passed", ""},
 		"a pattern":      {"fail_on_page_errors: {allow: [b, {matches: '^Type.*null$'}]}", []bridge.PageError{isNull}, "passed passed passed", ""},
 		"not all":        {"fail_on_page_errors: {allow: [{contains: a is null}]}", []bridge.PageError{isNull, boom}, "passed failed not_run", "an uncaught error in the page: boom\nwhen it is expected, add it to allow in fail_on_page_errors"},
+		"an empty text":  {"fail_on_page_errors: true", []bridge.PageError{{URL: "https://shop.example/app.js", Line: 1, Column: 2}}, "passed failed not_run", "an uncaught error in the page: an error without a text (https://shop.example/app.js:1:2)\nwhen it is expected, add it to allow in fail_on_page_errors"},
+		"allowed empty":  {"fail_on_page_errors: {allow: [an error without a text]}", []bridge.PageError{{}}, "passed passed passed", ""},
 		"without a text": {"fail_on_page_errors: true", []bridge.PageError{{Name: "Error"}}, "passed failed not_run", "an uncaught error in the page: Error\nwhen it is expected, add it to allow in fail_on_page_errors"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -272,6 +274,26 @@ func TestPageErrorsOfOtherPages(t *testing.T) {
 	res, err := run(t.Context(), p, mustParse(t, "fail_on_page_errors: true\nsteps:\n  - hover: link\n  - click: button\n    opens: receipt\n"), Options{})
 	if statuses(res) != "passed failed" || !strings.Contains(err.Error(), "(https://shop.example/app.js:12:7), on page receipt\n") || res.PageErrors[0].Page != "receipt" {
 		t.Errorf("got %v, %+v", err, res.PageErrors)
+	}
+}
+
+// Two pages can have the same error in turn, such as two tabs that lost their server.
+func TestSamePageErrorInTwoPages(t *testing.T) {
+	p := newFake()
+	opened := p.child("receipt")
+	p.next = opened
+	p.on = func(_ context.Context, call string) error {
+		if call == "click button" {
+			for range 30 {
+				p.failed(p, isNull)
+				p.failed(opened, isNull)
+			}
+		}
+		return nil
+	}
+	res, err := run(t.Context(), p, mustParse(t, "fail_on_page_errors: true\nsteps:\n  - click: button\n    opens: receipt\n"), Options{})
+	if err == nil || !strings.Contains(err.Error(), "60 uncaught errors") || len(res.PageErrors) != 2 || res.PageErrors[0].Times != 30 || res.PageErrors[1].Times != 30 {
+		t.Errorf("got %v, %d errors", err, len(res.PageErrors))
 	}
 }
 
