@@ -277,6 +277,37 @@ func TestRunFilms(t *testing.T) {
 	}
 }
 
+// The file asks for the video, and a video that cannot be made does not stop the run.
+func TestRunFilmsWhatTheFileAsksFor(t *testing.T) {
+	url, dir := site(t), t.TempDir()
+	script := "video: {size: 640x400, show_actions: true}\n" + tiny + "  - fill: {label: Password}\n    value: \"{{password}}\"\n"
+	env := map[string]string{"PW": "correct horse"}
+	run := func(script string, more ...string) outcome {
+		return command(t, env, "", append([]string{"run", write(t, script), "--input", "url=" + url, "--secret-env", "password=PW"}, more...)...)
+	}
+	path := filepath.Join(dir, "video.mp4")
+	got := run(script, "--out", dir)
+	if _, err := os.Stat(path); err == nil || got.code != exitPassed || !strings.Contains(got.out, "  no video: a video cannot cover the secret {{password}}: ") {
+		t.Errorf("%v, %+v", err, got)
+	}
+	got = run(script)
+	if got.code != exitPassed || !strings.Contains(got.err, "add --out DIRECTORY or --video FILE") {
+		t.Errorf("%+v", got)
+	}
+	got = run(strings.Replace(script, "true", "true, with_secrets: true", 1), "--out", dir, "--json")
+	var report struct {
+		Video string
+		File  steps.VideoFile `json:"video_file"`
+	}
+	if err := json.Unmarshal([]byte(got.out), &report); err != nil {
+		t.Fatalf("%v: %+v", err, got)
+	}
+	info, err := os.Stat(path)
+	if err != nil || got.code != exitPassed || report.Video != path || report.File.Bytes != info.Size() || report.File.Width != 640 || report.File.Height != 360 || report.File.ContentType != "video/mp4" || report.File.DurationMS < 500 {
+		t.Errorf("%v, %+v, %+v", err, got, report)
+	}
+}
+
 // A warning that comes after the end of its step is not lost, and none comes twice.
 func TestLateWarnings(t *testing.T) {
 	var out strings.Builder

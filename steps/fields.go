@@ -11,7 +11,7 @@ import (
 // The tables are the single description of the format. The parser, the validator, Marshal,
 // the JSON Schema and the runner all read them. A key that belongs to a feature is in the
 // file of the feature: fields_context.go, fields_credentials.go, fields_expect.go, fields_aria.go,
-// fields_drag.go, fields_dialog.go, fields_overlay.go, fields_mock.go.
+// fields_drag.go, fields_dialog.go, fields_overlay.go, fields_mock.go, fields_video.go.
 
 var (
 	scriptFields []field[Script]
@@ -32,6 +32,7 @@ func init() {
 		clockFields,
 		credentialFields,
 		mocksFields,
+		videoFields,
 		scriptLimitFields,
 		scriptOverlayFields,
 	)

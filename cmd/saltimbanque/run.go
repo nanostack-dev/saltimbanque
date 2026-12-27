@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ type runOptions struct {
 	out     string
 	trace   recorded
 	video   recorded
+	asked   bool // the command line asks for the video, not only the file
 	secrets bool // the video can have them
 	json    bool
 	headed  bool
@@ -47,9 +49,15 @@ func (a *app) runScript(ctx context.Context, args []string) int {
 	if err != nil {
 		return a.stopped(o, err)
 	}
+	if err := o.checkSecrets(script); err != nil {
+		return a.misuse(err)
+	}
 	store, err := newStore(o.out)
 	if err != nil {
 		return a.stopped(o, err)
+	}
+	if o.placeVideo(script); script.Video != nil && o.video.path == "" {
+		fmt.Fprintln(a.err, "saltimbanque: the file asks for a video: add --out DIRECTORY or --video FILE to get it")
 	}
 	result, err := a.browse(ctx, script, o, store)
 	if result == nil {
@@ -66,7 +74,10 @@ func (a *app) runScript(ctx context.Context, args []string) int {
 	saveErr = errors.Join(saveErr, err)
 	video, err := o.video.close()
 	saveErr = errors.Join(saveErr, err)
-	r := report{result, pictures, downloads, trace, video}
+	if result.Video != nil && result.Video.Err != nil {
+		video = ""
+	}
+	r := report{Result: result, Screenshots: pictures, Downloads: downloads, Trace: trace, Video: video, VideoFile: result.Video}
 	if o.json {
 		saveErr = errors.Join(saveErr, writeJSON(a.out, r))
 	} else {
@@ -127,7 +138,7 @@ func (a *app) browse(ctx context.Context, script *steps.Script, o *runOptions, s
 		options.Trace = &o.trace
 	}
 	if o.video.path != "" {
-		options.Video, options.VideoFormat, options.VideoWithSecrets = &o.video, videoFormat(o.video.path), o.secrets
+		options.Video, options.VideoFormat, options.VideoWithSecrets, options.VideoMayFail = &o.video, videoFormat(o.video.path), o.secrets, !o.asked
 	}
 	if !o.json {
 		fmt.Fprintln(a.out, printable(title(script, o.path)))
@@ -203,8 +214,15 @@ func (a *app) runOptions(args []string) (*runOptions, error) {
 	if len(others) != 1 {
 		return nil, fmt.Errorf("run needs one step file, got %d", len(others))
 	}
-	o.path = others[0]
+	o.path, o.asked = others[0], o.video.path != ""
 	return o, o.checkVideo()
+}
+
+// placeVideo gives the video that only the file asks for a place beside the pictures.
+func (o *runOptions) placeVideo(script *steps.Script) {
+	if script.Video != nil && !o.asked && o.out != "" {
+		o.video.path = filepath.Join(o.out, "video."+cmp.Or(script.Video.Format, "mp4"))
+	}
 }
 
 func videoFormat(path string) string {
@@ -218,8 +236,16 @@ func (o *runOptions) checkVideo() error {
 	if !slices.Contains([]string{"mp4", "webm", "gif"}, videoFormat(o.video.path)) {
 		return fmt.Errorf("--video writes .mp4, .webm and .gif, and the last two need ffmpeg: end %s in .mp4", o.video.path)
 	}
+	return nil
+}
+
+// checkSecrets says what to do about a video of secrets in the words of the command line.
+func (o *runOptions) checkSecrets(script *steps.Script) error {
+	if !o.asked || o.secrets || script.Video != nil && script.Video.WithSecrets {
+		return nil
+	}
 	for _, name := range slices.Sorted(maps.Keys(o.inputs)) {
-		if o.inputs[name].secret && !o.secrets {
+		if o.inputs[name].secret {
 			return fmt.Errorf("a video cannot cover the secret %s: add --video-with-secrets when everybody who gets the video may see what the page shows of it", name)
 		}
 	}

@@ -24,6 +24,10 @@ var (
 
 	// ErrVideoCut comes with a video that is saved all the same.
 	ErrVideoCut = errors.New("the video is saved, but the last change of the page can be missing in it")
+	// ErrVideoSecret says why there is no video: its pages can show a secret.
+	ErrVideoSecret = errors.New("a video cannot cover a secret")
+	// ErrVideoTooLarge says why there is no video: it has more bytes than the program allows.
+	ErrVideoTooLarge = errors.New("the video is too large")
 )
 
 // Error says what failed, on which target and why. It never holds a value typed

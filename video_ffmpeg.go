@@ -1,6 +1,7 @@
 package saltimbanque
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -22,6 +23,13 @@ type exportConfig struct {
 	speed    float64
 	from, to time.Duration
 	width    int
+
+	// For a file of steps.
+	encoder string // the one of ffmpeg that makes a smaller mp4 file; empty for H.264
+	quality string // low, medium, or high when empty
+	rate    int    // of the pictures of a GIF; 0 for gifRate
+	threads int    // 0 for 2
+	most    int64  // bytes; 0 for no limit
 }
 
 // ExportOption changes what Export writes.
@@ -132,36 +140,119 @@ func findFFmpeg(kind string) (string, error) {
 // encoders have the arguments for each kind of file. A picture of the filter has even sides.
 var encoders = map[string][]string{
 	".mp4":  {"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", "mp4"},
-	".webm": {"-c:v", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1", "-pix_fmt", "yuv420p", "-f", "webm"},
+	".webm": {"-c:v", "libvpx-vp9", "-b:v", "0", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1", "-pix_fmt", "yuv420p", "-f", "webm"},
 	".gif":  {"-f", "gif"},
 }
+
+// smaller are the encoders of ffmpeg that make a smaller file than the browser, which has AV1 too.
+// The first one that is there does it. In a recording of ten seconds that scrolls, the browser has
+// 578 KB, libaom 354 for medium and 219 for low, in 5 s of one processor. H.264 has 675 KB with the
+// same look, so it is no way to a smaller file. A picture stays as long as in the recording: with a
+// steady rate, a page at rest takes three times more, and ffmpeg 6.1 would make 1,000 a second.
+var smaller = []struct {
+	name        string
+	args        []string
+	low, medium string // -crf
+}{
+	{"libaom-av1", []string{"-usage", "realtime", "-cpu-used", "6", "-row-mt", "0", "-aom-params", "tune-content=screen", "-b:v", "0"}, "54", "40"},
+	{"libsvtav1", []string{"-preset", "8", "-svtav1-params", "lp=1:scm=1"}, "55", "45"},
+}
+
+func smallerArgs(encoder, quality string) []string {
+	for _, e := range smaller {
+		if e.name == encoder {
+			crf := e.medium
+			if quality == "low" {
+				crf = e.low
+			}
+			return slices.Concat([]string{"-c:v", e.name}, e.args, []string{
+				"-crf", crf, "-g", "9999", "-fps_mode", "passthrough", "-enc_time_base", "1:1000", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", "mp4",
+			})
+		}
+	}
+	return encoders[".mp4"]
+}
+
+// findSmaller returns the encoder for a smaller file.
+func findSmaller(ctx context.Context, program string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, encodersLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, program, "-hide_banner", "-encoders") //nolint:gosec // the user has installed it
+	cmd.Env, cmd.WaitDelay = []string{}, time.Second
+	list, err := cmd.Output()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if err != nil {
+		return "", fmt.Errorf("ffmpeg: %w", err)
+	}
+	var known []string
+	for _, e := range smaller {
+		if bytes.Contains(list, []byte(" "+e.name+" ")) {
+			return e.name, nil
+		}
+		known = append(known, e.name)
+	}
+	return "", fmt.Errorf("this ffmpeg cannot make a smaller video: install one with the encoder %s: %w", strings.Join(known, " or "), exec.ErrNotFound)
+}
+
+const encodersLimit = 10 * time.Second
 
 // gifRate is how many pictures a second a GIF has at most. The format counts in hundredths.
 const gifRate = 10
 
-func ffmpegArgs(from, to, kind string, rate int, cfg exportConfig) []string {
+// Less colors make a smaller GIF, and leave its text sharp. Dots between the colors would do the
+// opposite: 15 % more bytes.
+var (
+	gifColors   = map[string]string{"low": "16", "medium": "64", "": "256", "high": "256"}
+	webmQuality = map[string]string{"low": "50", "medium": "40", "": "31", "high": "31"} // -crf
+)
+
+// ffmpegArgs are the arguments for the file to. For a GIF, palette is the file with its colors: the
+// first run makes it, with to empty, and the second one reads it. In one run, ffmpeg keeps all
+// pictures in memory until it knows the colors: 500 MB for ten seconds.
+func ffmpegArgs(from, to, palette, kind string, rate int, cfg exportConfig) []string {
+	threads := strconv.Itoa(cmp.Or(cfg.threads, 2))
 	args := []string{
 		"-nostdin", "-hide_banner", "-nostats", "-loglevel", "error", "-progress", "pipe:1", "-y",
-		"-threads", "2", "-filter_threads", "2", "-protocol_whitelist", "file,pipe", "-f", "mov",
+		"-threads", threads, "-filter_threads", threads, "-protocol_whitelist", "file,pipe",
 	}
+	read := []string{"-f", "mov"}
 	if cfg.from > 0 {
-		args = append(args, "-ss", secondsOf(cfg.from))
+		read = append(read, "-ss", secondsOf(cfg.from))
 	}
 	if cfg.to > 0 {
-		args = append(args, "-to", secondsOf(cfg.to))
+		read = append(read, "-to", secondsOf(cfg.to))
 	}
+	read = append(read, "-i", from)
 	if kind == ".gif" {
-		rate = min(rate, gifRate)
+		rate = cmp.Or(cfg.rate, min(rate, gifRate))
 	}
-	// eof_action keeps the picture of a video that is shorter than one.
-	filter := fmt.Sprintf("setpts=PTS/%s,fps=%d:eof_action=pass", strconv.FormatFloat(cfg.speed, 'f', -1, 64), rate)
+	filter := "null"
+	if cfg.encoder == "" {
+		// eof_action keeps the picture of a video that is shorter than one.
+		filter = fmt.Sprintf("setpts=PTS/%s,fps=%d:eof_action=pass", strconv.FormatFloat(cfg.speed, 'f', -1, 64), rate)
+	}
 	if cfg.width > 0 {
 		filter += fmt.Sprintf(",scale=%d:-2:flags=lanczos", cfg.width&^1)
 	}
-	if kind == ".gif" {
-		filter += ",split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+	encoder := encoders[kind]
+	switch {
+	case cfg.encoder != "":
+		encoder = smallerArgs(cfg.encoder, cfg.quality)
+	case kind == ".webm":
+		encoder = append([]string{"-crf", webmQuality[cfg.quality]}, encoder...)
+	case kind == ".gif" && to == "":
+		filter += ",palettegen=stats_mode=diff:max_colors=" + gifColors[cfg.quality]
+		encoder, to = []string{"-frames:v", "1", "-f", "image2", "-update", "1"}, palette
+	case kind == ".gif":
+		read = append(read, "-f", "png_pipe", "-i", palette)
+		filter = "[0:v]" + filter + "[v];[v][1:v]paletteuse=dither=none:diff_mode=rectangle"
 	}
-	return append(slices.Concat(args, []string{"-i", from, "-an", "-filter_complex", filter, "-threads", "2"}, encoders[kind]), to)
+	if cfg.most > 0 && to != palette {
+		encoder = append([]string{"-fs", strconv.FormatInt(cfg.most, 10)}, encoder...)
+	}
+	return append(slices.Concat(args, read, []string{"-an", "-filter_complex", filter, "-threads", threads}, encoder), to)
 }
 
 func secondsOf(d time.Duration) string { return strconv.FormatFloat(d.Seconds(), 'f', 3, 64) }
@@ -195,7 +286,7 @@ func (v *Video) played(ctx context.Context) (string, error) {
 	return to, nil
 }
 
-// runFFmpeg gives ffmpeg our file and nothing else.
+// runFFmpeg makes the file to.
 func runFFmpeg(ctx context.Context, program, from, to, kind string, rate int, cfg exportConfig) error {
 	ctx, cancel := withDefaultTimeout(ctx, exportLimit)
 	defer cancel()
@@ -210,11 +301,34 @@ func runFFmpeg(ctx context.Context, program, from, to, kind string, rate int, cf
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, program, ffmpegArgs(from, to, kind, rate, cfg)...) //nolint:gosec // the user has installed it
+	palette := ""
+	if kind == ".gif" {
+		palette = to + ".png"
+		err = callFFmpeg(ctx, program, ffmpegArgs(from, "", palette, kind, rate, cfg), cfg)
+	}
+	if err == nil {
+		err = callFFmpeg(ctx, program, ffmpegArgs(from, to, palette, kind, rate, cfg), cfg)
+	}
+	if palette != "" {
+		err = errors.Join(err, removeIfThere(palette))
+	}
+	if err != nil || cfg.most == 0 {
+		return err
+	}
+	made, err := os.Stat(to)
+	if err == nil && made.Size() >= cfg.most { // ffmpeg has stopped there
+		err = tooLarge(cfg.most)
+	}
+	return err
+}
+
+// callFFmpeg gives ffmpeg our file and nothing else.
+func callFFmpeg(ctx context.Context, program string, args []string, cfg exportConfig) error {
+	cmd := exec.CommandContext(ctx, program, args...) //nolint:gosec // the user has installed it
 	cmd.Env, cmd.WaitDelay = []string{}, time.Second
 	var progress, complaints strings.Builder
 	cmd.Stdout, cmd.Stderr = &progress, &complaints
-	err = cmd.Run()
+	err := cmd.Run()
 	// Without a picture, ffmpeg fails for a GIF and writes an empty file for the others.
 	isEmpty := strings.Contains(progress.String(), "progress=end") && !hasPictures(progress.String())
 	switch {

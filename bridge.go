@@ -1,10 +1,8 @@
 package saltimbanque
 
 import (
-	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 
 	"github.com/nanostack-dev/saltimbanque/internal/bridge"
@@ -33,8 +31,11 @@ func init() {
 	bridge.HoldsSecret = func(c any, text string) bool {
 		return c.(*BrowserContext).secrets.Holds(context.Background(), text)
 	}
-	bridge.RecordVideo = func(page any, format string, withSecrets bool) (func(context.Context, io.Writer) error, error) {
-		return recordVideo(page.(*Page), format, withSecrets)
+	bridge.RecordVideo = func(ctx context.Context, page any, v bridge.Video) (func(context.Context, io.Writer) (bridge.VideoFile, error), error) {
+		return recordVideo(ctx, page.(*Page), v)
+	}
+	bridge.WithoutMarks = func(ctx context.Context, page any, fn func() error) error {
+		return page.(*Page).withoutMarks(ctx, fn)
 	}
 	bridge.Videos = func(c any) any { return c.(*BrowserContext).allVideos() }
 	bridge.DropVideos = func(c any) {
@@ -60,38 +61,6 @@ func expected(target any) (l *Locator, not bool) {
 	}
 	e := target.(*PageExpectation)
 	return e.page.documentRoot(), e.not
-}
-
-func recordVideo(p *Page, format string, withSecrets bool) (stop func(context.Context, io.Writer) error, err error) {
-	kind, program := "."+cmp.Or(format, videoExt[1:]), ""
-	if encoders[kind] == nil {
-		return nil, fmt.Errorf("%w: a video is mp4, webm or gif, not %q", ErrInvalid, format)
-	}
-	if kind != videoExt {
-		if program, err = findFFmpeg(kind); err != nil {
-			return nil, err
-		}
-	}
-	cfg := newVideoConfig(nil)
-	cfg.withSecrets = withSecrets
-	p.browser.mu.Lock()
-	v := p.startVideo(cfg)
-	p.browser.mu.Unlock()
-	if isClosed(v.over) { // it cannot begin
-		return nil, v.err
-	}
-	return func(ctx context.Context, to io.Writer) error {
-		v.end()
-		if program != "" {
-			return errors.Join(cmp.Or(v.export(ctx, program, to, kind, exportConfig{speed: 1}), v.cut), v.forget(ctx))
-		}
-		in, err := v.Open(ctx)
-		if err != nil {
-			return err
-		}
-		_, err = io.Copy(to, in)
-		return errors.Join(cmp.Or(err, in.Close()), v.forget(ctx)) // ErrVideoCut says that all is written
-	}, nil
 }
 
 func stillPicture(ctx context.Context, target any, options []CompareOption) ([]byte, error) {

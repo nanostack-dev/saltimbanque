@@ -28,7 +28,7 @@ saltimbanque run login.yaml --secret-env password=SHOP_PASSWORD
 
 - `install` downloads the browser, once.
 - `check` finds mistakes in the file without a browser.
-- `run` does the steps. Here it takes `{{password}}` from the environment variable `SHOP_PASSWORD`. For a value that is not secret write `--input email=ada@example.com`. `--headed` shows the browser (`saltimbanque install --headed` downloads one that has a window), `--browser` with a name chooses it, `--out results` saves the pictures and a picture of the failure, `--trace shop.zip` records each step for a viewer, and `--video shop.mp4` films the page: see [recording.md](recording.md).
+- `run` does the steps. Here it takes `{{password}}` from the environment variable `SHOP_PASSWORD`. For a value that is not secret write `--input email=ada@example.com`. `--headed` shows the browser (`saltimbanque install --headed` downloads one that has a window), `--browser` with a name chooses it, `--out results` saves the pictures and a picture of the failure, `--trace shop.zip` records each step for a viewer, and `--video shop.mp4` films the page: see [A video of the run](#a-video-of-the-run) and [recording.md](recording.md).
 
 A failure names the step, what was on the page and what you expected:
 
@@ -430,7 +430,7 @@ You can use `{{ }}` in values, names, addresses, expected texts and the answers 
 
 - Read a secret as soon as the page shows it. Until then nobody knows it, so a picture that is taken before the `read` can show it, also the picture of a failure. The `read` gives a warning when there are such pictures.
 - When a `read` with `secret: true` fails, there is no picture of the failure and no list of the elements that match: they can show the secret.
-- Pictures do not cover a secret in a canvas, an image or a video.
+- Pictures do not cover a secret in a canvas, an image or a video. A run with a secret has no [video](#a-video-of-the-run) without `with_secrets: true`.
 - A secret is also found in the forms that addresses, HTML, JSON, base64 and the names of downloads give it, and one that you give encoded for an address also in its plain form. Other encodings are not found, and neither is a secret that the page shows in pieces.
 - Do not put a secret in an address or in the name of an element: the site and its logs see it there.
 - A secret of one or two characters hides these characters everywhere in the report. Pictures cover texts only for secrets of four characters or more, and fields always.
@@ -505,6 +505,7 @@ steps:
 | `clock` | The time that the pages see at the first step, see [The clock](#the-clock) |
 | `http_credentials` | The login for a site that asks for one before it shows a page, see [A site behind a login of the browser](#a-site-behind-a-login-of-the-browser) |
 | `mocks` | Answers for requests, in place of the server, see [Requests of the page](#requests-of-the-page) |
+| `video` | A video of the run, see [A video of the run](#a-video-of-the-run) |
 | `timeout_ms` | Time limit of the whole file |
 | `inputs` | The names that `{{ }}` may use. Without this list every name is accepted |
 | `overlays` | What can come over the page at any time, and how to close it, see below |
@@ -526,6 +527,42 @@ steps:
 ```
 
 A button that pastes, or a page that reads the clipboard by itself, needs `clipboard-read`. A browser with a window, as with `--headed`, has the clipboard of the machine, so a file with `clipboard-read` does not run there: no page gets what you have copied elsewhere. `press: ControlOrMeta+V` types it into the page, though.
+
+### A video of the run
+
+`video: true` films the page from the first step to the last one, also when a step fails. Without the key there is no video.
+
+```yaml
+base_url: https://shop.example
+video:
+  size: 960x540
+  show_actions: true
+steps:
+  - goto: /
+  - click: link "Tea"
+```
+
+| Key | Meaning |
+|---|---|
+| `format` | `mp4` (default) or `gif`. An mp4 file has AV1: Chrome, Edge and Firefox play it, and Safari on machines with a decoder for it. A gif plays everywhere, but takes 3 to 14 times as many bytes |
+| `size` | The picture fits in it and keeps the shape of the page. The default is the size of the page, up to 1920 by 1920. Half the width and height take 0.4 to 0.5 of the bytes |
+| `quality` | `high` (default), `medium` or `low`, for a smaller file. An mp4 file gets softer, and with `low` the smallest gray text can be hard to read. A gif gets 64 or 16 colors in place of 256, and its text stays sharp |
+| `fps` | Pictures a second at most, from 1 to 60, for a gif to 50. The default is 25, for a gif 10. Less makes the video less smooth, but hardly smaller |
+| `show_actions` | `true` shows the pointer, an outline around the element and the name of the step before each action. Each action takes half a second longer. The limits of the steps and of the file do not count that time, and the pictures that steps take do not show it |
+| `with_secrets` | `true` films a run with secrets too. Nothing can cover a secret in a video: everybody who gets it sees what the page shows |
+
+This is what 8 to 12 seconds took at 1280 by 720:
+
+| The page | mp4 | `quality: medium` | `quality: low` | gif |
+|---|---|---|---|---|
+| A long article that scrolls | 580 KB | 350 KB | 220 KB | 7.7 MB |
+| Four sites, one after the other | 350 KB | 270 KB | 160 KB | 1.5 MB |
+| Typing into a list | 37 KB | 11 KB | 8 KB | 390 KB |
+
+- **To watch it**, run the file with `--out results`, which writes `results/video.mp4`, or with `--video shop.mp4`, whose extension wins over `format`. `--video` also films when the file has no `video`.
+- **ffmpeg.** A gif and a quality below `high` need the program [ffmpeg](https://ffmpeg.org), in `PATH` or at the path in the variable `SALTIMBANQUE_FFMPEG`. The rest needs nothing. The file is converted after the last step, for two minutes at most. A `quality` that takes longer, or that makes no smaller file, gives the video as the browser has made it.
+- **A video never decides over a run** when only the file asks for it: if there is none, the report says why, and the steps count alone. With `--video`, the command stops before the first step when it cannot film.
+- The video shows the page that the run starts with, not one that a click opens.
 
 ### Banners that come at any time
 
@@ -563,6 +600,7 @@ result, err := steps.Run(ctx, page, script, steps.Options{Resolve: resolve})
 - `Run` puts the `clock` in place, and it stays in the pages after `Run`: a page cannot go back to the real time. A second script with the same `clock` goes on where the first one stopped. One with another `clock` is an error that matches `saltimbanque.ErrInvalid`: give it a page of a new browser context.
 - `Resolve` gives the value of each `{{name}}` and says whether it is secret. It is called once for each name, before the first step. If one has no value, no step runs.
 - `Options.Secrets` are secrets that your program knows, such as those that it has put into the file itself. The report, the pictures and the recordings hide them, as those that `Resolve` marks.
+- `Options.Video` gets the video, and without it there is none, whatever the file asks for. To film only when the file does, set it when `script.Video` is not nil. `MaxVideoBytes` limits the file: at the limit the recording stops and is deleted. With `VideoMayFail`, nothing about the video changes the run. `Result.Video` has the type, size and length of the file, or the reason why there is none in `Err`, which matches `saltimbanque.ErrVideoSecret`, `saltimbanque.ErrVideoTooLarge`, or `exec.ErrNotFound` when ffmpeg is missing or cannot do it.
 - `Warnings` finds what a file may do and what is probably not meant, such as a `count: 0` right after `goto`.
 - `OnStep` may receive a text before a later `read` with `secret: true` marks it as secret. The texts of the result are clean. Pictures that were taken before the `read` are not.
 - The status of a step is `passed`, `failed`, `skipped` or `not_run`. The result also holds pages, downloads, dialogs and warnings, at most 50 of each, with long texts cut. Saved values are not cut: together they have at most 8 MiB. Of the pictures it keeps 20, with at most 20 MiB together, or what you set in `Options`.

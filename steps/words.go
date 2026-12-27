@@ -104,6 +104,7 @@ var verbWords = map[string]string{
 	"intercept": toMock, "route": toMock, "stub": toMock, "fulfill": toMock, "mocks": "mock", "mockresponse": toMock, "mockapi": toMock,
 	"setcookie": noCookie, "addcookies": noCookie, "clearcookies": noCookie, "localstorage": noCookie,
 	"resize": noResize, "viewport": noResize, "setviewportsize": noResize, "maximizewindow": noResize,
+	"recordvideo": "video", "record": "video", "recording": "video", "film": "video", "screencast": "video",
 	"include": noImport, "import": noImport, "use": noImport,
 }
 
@@ -185,6 +186,7 @@ var scriptWords = map[string]string{
 	"mock": "mocks", "routes": "mocks", "intercept": "mocks", "stubs": "mocks",
 	"auth": "http_credentials", "basicauth": "http_credentials", "httpauth": "http_credentials", "credentials": "http_credentials", "login": "http_credentials",
 	"overlay": "overlays", "popups": "overlays", "banners": "overlays", "handlers": "overlays",
+	"recordvideo": "video", "record": "video", "recording": "video", "film": "video", "screencast": "video",
 	"include": noImport, "import": noImport, "cookies": noCookie, "headers": "there is no key for headers: the program that runs the file sets them",
 }
 
@@ -222,6 +224,11 @@ var keyWords = map[string]string{
 }
 
 // wordsOf gives the table for the value of a key.
-var wordsOf = map[string]map[string]string{"role": roleWords, "state": stateWords, "browser": browserWords}
+var wordsOf = map[string]map[string]string{"role": roleWords, "state": stateWords, "browser": browserWords, "quality": qualityWords}
 
 var browserWords = map[string]string{"chrome": "chromium", "edge": "chromium", "msedge": "chromium", "gecko": "firefox", "safari": "webkit"}
+
+var qualityWords = map[string]string{
+	"best": "high", "max": "high", "good": "high", "full": "high", "normal": "medium", "default": "high", "middle": "medium",
+	"min": "low", "small": "low", "worst": "low",
+}

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nanostack-dev/saltimbanque/internal/bridge"
 	"github.com/nanostack-dev/saltimbanque/internal/injected"
 )
 
@@ -22,6 +23,7 @@ type scene struct {
 	// Guarded by browserState.mu.
 	layers []*injected.Layer // oldest first
 	hidden bool
+	plain  bool           // without cursor and mark for a moment, see withoutMarks
 	styles []*ActionStyle // the last one counts
 	cursor *injected.Point
 	mark   *injected.Mark
@@ -146,9 +148,19 @@ func (p *Page) showAction(ctx context.Context, a *action, s *spot, at *point) er
 	if style == nil {
 		return nil
 	}
+	title := strings.TrimSpace(a.op + " " + a.target)
+	// The time counts for the limit of the action. So a click with 300 ms would fail in a file of
+	// steps, but its limits stand still meanwhile.
+	if label, ok := ctx.Value(bridge.ActionLabel{}).(*bridge.Label); ok {
+		if label == nil {
+			return nil
+		}
+		title = label.Title
+		defer label.Hold()()
+	}
 	shown := cmp.Or(style.Duration, actionShown)
 	mark := &injected.Mark{
-		Title: p.context.hide(strings.TrimSpace(a.op + " " + a.target)), Position: style.Position, DurationMS: shown.Milliseconds(),
+		Title: p.context.hide(title), Position: style.Position, DurationMS: shown.Milliseconds(),
 		TitleCSS: style.Title, PointCSS: style.Point, HighlightCSS: style.Highlight, Moves: !style.NoCursor,
 	}
 	if at != nil {
@@ -361,6 +373,9 @@ func (p *Page) drawScene(ctx context.Context) error {
 	defer s.turn.give()
 	mu.Lock()
 	args := injected.DecorateArgs{Overlays: []injected.Layer{}, Hidden: s.hidden, Cursor: s.cursor, Mark: s.mark}
+	if s.plain {
+		args.Cursor, args.Mark = nil, nil
+	}
 	for _, l := range s.layers {
 		args.Overlays = append(args.Overlays, *l)
 	}

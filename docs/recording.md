@@ -49,15 +49,15 @@ return errors.Join(page.Close(), page.Video().SaveAs(ctx, "checkout.mp4"))
 | You run | A video comes from |
 |---|---|
 | Tests in Go | `SALTIMBANQUE_VIDEO=failure go test ./... -artifacts`, or `Config.Video` |
-| A file of steps | `saltimbanque run shop.yaml --video shop.mp4` |
+| A file of steps | `saltimbanque run shop.yaml --video shop.mp4`, or [`video` in the file](steps.md#a-video-of-the-run) with `--out` |
 | Steps from a program | `steps.Options.Video` |
 
-- **Sharp and small.** The picture has the size of the page. Ten seconds of typing and scrolling at 1280 by 720 take about 280 KB, and a page that rests takes next to nothing. `VideoSize` makes the picture smaller, but not the file: small text gets blurred, and that is hard to encode.
+- **Sharp and small.** The picture has the size of the page. Ten seconds of typing and scrolling at 1280 by 720 take about 280 KB, and a page that rests takes next to nothing. `VideoSize` makes the picture smaller, and small text harder to read. The file shrinks less than the picture: half the width and height took 0.4 to 0.5 of the bytes, and three quarters took 0.8. `FPS` hardly changes the size.
 - **Who plays it.** The file is an mp4 with AV1. Chrome, Edge and Firefox play it, and Safari on machines that have a decoder for it. For the others see *Other kinds of files*.
 - **When something breaks.** The video is saved until `Browser.Close`, whatever has happened to the page, and `Page.Close` waits until it is complete. When the browser dies or a page closes itself, its last seconds are missing, because the browser hands a video over in parts of a few seconds. If there was no part yet, `SaveAs` says so. The last change of a page that you close is in its video. If nothing proves that, `SaveAs`, `Export` and `Screencast.Stop` write the file and return an error that matches `ErrVideoCut`. A run of steps passes all the same and has a warning.
 - **What it costs.** The browser takes about 90 MB more memory for a page of 1280 by 720, and a processor has work while the page moves. The close of a page waits until its last change is in the video: 0.1 to 0.3 seconds, up to 1.2 more after a navigation, because a new document can come into the video a second late, and up to 2.5 when the page computes or a dialog is open. With a low `FPS` it also waits for one more picture: a second with `FPS(1)`.
 
-**Secrets.** Nothing can cover a secret in a video. When the context knows one, by `AddSecrets`, the option `Secret` or HTTP credentials, the recording ends and is deleted, and `SaveAs` says why. A run of steps with a secret is refused before its first step. If everybody who gets the video may see what the page shows, allow it: `VideoWithSecrets`, or `--video-with-secrets`. A password field shows dots.
+**Secrets.** Nothing can cover a secret in a video. When the context knows one, by `AddSecrets`, the option `Secret` or HTTP credentials, the recording ends and is deleted, and `SaveAs` returns an error that matches `ErrVideoSecret`. A run of steps with a secret is refused before its first step, or goes on without a video with `steps.Options.VideoMayFail`. If everybody who gets the video may see what the page shows, allow it: `VideoWithSecrets`, `--video-with-secrets`, or `with_secrets: true` in the file of steps. A password field shows dots.
 
 **One part of a run.** `Page.Screencast` records from `Start` to `Stop`, into a file or as pictures for your own program:
 
@@ -78,7 +78,7 @@ err := page.Video().Export(ctx, "checkout.gif",
 	saltimbanque.ExportSpeed(2), saltimbanque.ExportWidth(800), saltimbanque.ExportRange(0, 20*time.Second))
 ```
 
-`saltimbanque run --video shop.gif` and `steps.Options.VideoFormat` do the same, and `VideoFormat("webm")` makes `SaveAs` and `Screencast.Stop` write webm. saltimbanque looks for ffmpeg in `PATH`, or at the path in `SALTIMBANQUE_FFMPEG`, and does not bring it along: builds with H.264 have a license of their own. It runs after the recording, once at a time, so it takes nothing from the browser while it works. It converts each file only when somebody saves it.
+`saltimbanque run --video shop.gif` and `steps.Options.VideoFormat` do the same, and `VideoFormat("webm")` makes `SaveAs` and `Screencast.Stop` write webm. saltimbanque looks for ffmpeg in `PATH`, or at the path in `SALTIMBANQUE_FFMPEG`, and does not bring it along: builds with H.264 have a license of their own. A long GIF takes no more memory than a short one, about 100 MB, but many bytes: 8 MB for ten seconds of a page that scrolls. It runs after the recording, once at a time, so it takes nothing from the browser while it works. It converts each file only when somebody saves it.
 
 ## A video that explains
 

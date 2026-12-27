@@ -178,7 +178,7 @@ func (p *Page) startCast(ctx context.Context, cfg screencastConfig) error {
 	return nil
 }
 
-var errCastSecret = errors.New("the context knows a secret, and a picture cannot cover it: use VideoWithSecrets to go on")
+var errCastSecret = fmt.Errorf("%w, and the context knows one: use VideoWithSecrets to go on", ErrVideoSecret)
 
 // watch gives the pictures to the function of the program.
 func (c *casting) watch(ctx context.Context, cfg screencastConfig) error {

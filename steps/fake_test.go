@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/bridge"
 )
 
 // fakePage records calls and answers from its hooks.
@@ -40,6 +41,8 @@ type fakePage struct {
 	clockAt   time.Time
 	mocks     []fakeMock // newest first
 	responses []fakeResponse
+	filmed    []bridge.Video
+	filmNote  string
 }
 
 type fakeMock struct {
@@ -145,6 +148,20 @@ func (p *fakePage) record(ctx context.Context, file recording) (func(context.Con
 		}
 		_, err := io.WriteString(file.to, "{}")
 		return err
+	}, nil
+}
+
+func (p *fakePage) film(ctx context.Context, v bridge.Video) (func(context.Context, io.Writer) (bridge.VideoFile, error), error) {
+	p.filmed = append(p.filmed, v)
+	if err := p.call(ctx, "record Video"); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, to io.Writer) (bridge.VideoFile, error) {
+		if err := p.call(ctx, "stop recording"); err != nil {
+			return bridge.VideoFile{}, err
+		}
+		_, err := io.WriteString(to, "{}")
+		return bridge.VideoFile{Width: 640, Height: 360, Duration: 1500 * time.Millisecond, Bytes: 2, Note: p.filmNote}, err
 	}, nil
 }
 

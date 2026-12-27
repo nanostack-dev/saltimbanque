@@ -63,6 +63,8 @@ func scriptsWith(s string, x float64, n int) []*Script {
 		{Clock: s, Steps: step},
 		{Inputs: []string{s, "b"}, Steps: step},
 		{Viewport: &Viewport{n, 5}, TimeoutMS: n, Steps: step},
+		{Video: &Video{Format: s, FPS: n, ShowActions: true}, Steps: step},
+		{Video: &Video{Quality: s, Size: &Viewport{n, 5}}, Steps: step},
 		{Overlays: []Overlay{{When: &Target{Text: matches}, Click: &Target{Label: is}, Frame: Frames{{CSS: s}, *button}}, {When: button, Click: button}}, Steps: step},
 	}
 	for _, s := range list {

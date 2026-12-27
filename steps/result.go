@@ -35,6 +35,27 @@ type Result struct {
 	Pages       []OpenedPage `json:"pages,omitempty"`   // pages that opened during the run
 	Dialogs     []Dialog     `json:"dialogs,omitempty"` // dialogs that no step declared
 	Downloads   []Download   `json:"downloads,omitempty"`
+	Video       *VideoFile   `json:"video,omitempty"` // nil when Options.Video is
+}
+
+// VideoFile is what Options.Video has got.
+type VideoFile struct {
+	ContentType string `json:"content_type,omitempty"` // video/mp4, image/gif or video/webm
+	Width       int    `json:"width,omitempty"`
+	Height      int    `json:"height,omitempty"`
+	DurationMS  int64  `json:"duration_ms,omitempty"`
+	Bytes       int64  `json:"bytes,omitempty"`
+
+	// Err says why there is no video. Then the fields above are empty, and what Options.Video has
+	// got, if anything, is no video. Test for it with errors.Is:
+	//
+	//   - saltimbanque.ErrVideoSecret: the run knows a secret, see Options.VideoWithSecrets
+	//   - saltimbanque.ErrVideoTooLarge: it has more bytes than Options.MaxVideoBytes
+	//   - exec.ErrNotFound: the file needs ffmpeg, or another ffmpeg
+	//   - context.Canceled: the run was cancelled before the video was converted
+	Err error `json:"-"`
+	// Error is the text of Err.
+	Error string `json:"error,omitempty"`
 }
 
 // StepResult is the outcome of one step.
