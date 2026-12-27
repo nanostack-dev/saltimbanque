@@ -187,6 +187,7 @@ type runner struct {
 	announced map[page]int     // pages that are opening, and the step that caused each
 	stops     []func()         // for the end of the run
 	over      chan struct{}    // closed at the end of the run
+	answering chan struct{}    // has a value for each answer of a mock on its way
 	secrets   []secretField
 	bytes     int       // size of the pictures kept
 	saved     int       // size of the saved texts
@@ -229,7 +230,7 @@ func newRunner(root page, script *Script, options Options) *runner {
 	}
 	r := &runner{
 		root: root, script: script, options: options,
-		values: map[string]Value{}, pages: map[string]page{}, announced: map[page]int{}, over: make(chan struct{}),
+		values: map[string]Value{}, pages: map[string]page{}, announced: map[page]int{}, over: make(chan struct{}), answering: make(chan struct{}, maxAnswers),
 		result: &Result{Name: script.Name, Status: Failed, Values: map[string]Value{}, Steps: make([]StepResult, len(script.Steps))},
 	}
 	for i := range script.Steps {

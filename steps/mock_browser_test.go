@@ -64,7 +64,8 @@ func TestMocksInAPage(t *testing.T) {
 			"  - mock: {url: '**/api/save**', json: {ok: true}, status: 201}\n"+click+expect(`'201 {"ok": true}'`)+
 			"  - mock: {url: '**/api/save**', abort: true, times: 1}\n"+click+expect("No network")+
 			click+expect(`'201 {"ok": true}'`)+
-			"  - mock: {url: '/api/save?n=*', delay: 300ms, times: 1}\n"+click+expect("Sending")+expect(`'201 {"ok": true}'`))
+			"  - mock: {url: '/api/save?n=*', delay: 300ms, times: 1}\n"+click+expect("Sending")+expect("202 real")+
+			click+expect(`'201 {"ok": true}'`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,6 +120,35 @@ func TestMocksInAPage(t *testing.T) {
 			t.Error("too slow")
 		}
 	})
+}
+
+// A web font is on its way when the mock starts, and a screenshot waits for it. The mock is
+// for another address.
+func TestMockRightAfterAClickThatLoads(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/a.woff2" {
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<!doctype html><style>
+			@font-face { font-family: M; font-display: swap; src: url(/a.woff2) format("woff2") }
+			.m { font-family: M }
+		</style><button onclick="document.querySelector('div').innerHTML = '<p class=m>Preview</p>'">Choose</button><div></div>`)
+	}))
+	t.Cleanup(server.Close)
+	browser := launch(t)
+	for i := range 12 {
+		_, err := play(t, browser, server.URL, "", `  - goto: /
+  - click: button "Choose"
+  - mock: {url: "**/api", method: POST, abort: true, times: 1}
+  - expect: {text: Preview}
+  - screenshot: one
+    timeout_ms: 5000
+`)
+		if err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+	}
 }
 
 // An answer to an earlier request is not the one that a click causes.

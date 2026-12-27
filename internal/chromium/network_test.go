@@ -264,6 +264,19 @@ func TestUnwatchedRequests(t *testing.T) {
 		t.Error(story)
 	}
 	page := p.Page.(*Page)
+	missed := func() int {
+		page.mu.Lock()
+		defer page.mu.Unlock()
+		return len(page.net.missed)
+	}
+	p.run("void fetch('/slow?page')")
+	p.run("void document.querySelector('iframe').contentWindow.fetch('/slow?frame')")
+	eventually(t, "the driver remembers what is open", func() bool { return missed() == 2 })
+	p.run("document.querySelector('iframe').remove()")
+	eventually(t, "the request of the iframe is forgotten", func() bool { return missed() == 1 })
+	p.open(address + "/echo")
+	p.ended(p.started("/echo").ID)
+	eventually(t, "the request of the page is forgotten", func() bool { return missed() == 0 })
 	page.mu.Lock()
 	defer page.mu.Unlock()
 	if n := len(page.net.exchanges); n != 0 {

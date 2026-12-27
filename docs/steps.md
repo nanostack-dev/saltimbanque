@@ -277,9 +277,9 @@ steps:
 | `headers` | More headers of the answer: `headers: {X-Total: 3}` |
 | `abort` | `abort: true` lets the request fail, as it does without a network |
 | `times` | How many requests the mock answers. The next ones go to the server |
-| `delay` | How long the request waits, such as `500ms` or `2s`, at most 20 seconds. A mock with a `delay` alone sends the request to the server after it |
+| `delay` | How long the request waits, such as `500ms` or `2s`, at most 20 seconds. A mock with a `delay` alone sends the request to the server after it, also when an earlier mock fits |
 
-- The mock that comes last in the file is asked first. A request that no mock takes goes to the server.
+- The mock that comes last in the file is asked first. A request that no mock takes goes to the server, and so does one that the page made before the step.
 - A mock is data. One with an answer never takes a request for a page, an iframe, a script or a worker: the real one comes from the server, and the report has a warning that names the mock. So write a narrow pattern, such as `**/api/**`. `abort` and `delay` work for every request.
 - A site can have a service worker, which passes requests on. Nobody can tell then what the page asked for, so a mock with an answer does not take them either, and the report says so.
 - While there is a mock, the browser does not use its cache.

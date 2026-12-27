@@ -34,6 +34,7 @@ func (q engineRequest) fulfill(ctx context.Context, reply saltimbanque.Reply) er
 	return q.r.Fulfill(ctx, reply)
 }
 func (q engineRequest) next(ctx context.Context) error  { return q.r.Fallback(ctx) }
+func (q engineRequest) send(ctx context.Context) error  { return q.r.Continue(ctx) }
 func (q engineRequest) abort(ctx context.Context) error { return q.r.Abort(ctx) }
 
 func (e enginePage) responds(ctx context.Context, pattern string, fits func(method string, status int, address string) bool, action func(context.Context) error) error {

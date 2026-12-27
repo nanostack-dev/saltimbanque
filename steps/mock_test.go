@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -156,6 +157,7 @@ func (q fakeRequest) fulfill(_ context.Context, reply saltimbanque.Reply) error 
 	return nil
 }
 func (q fakeRequest) next(context.Context) error  { q.got <- "next"; return nil }
+func (q fakeRequest) send(context.Context) error  { q.got <- "send"; return nil }
 func (q fakeRequest) abort(context.Context) error { q.got <- "abort"; return nil }
 
 // asks sends requests to the newest mock at the time of a call to the browser.
@@ -179,7 +181,8 @@ func TestMocksDecide(t *testing.T) {
 		`{url: "**", method: POST, status: 500}`: `next, 500  , next, next, next, next`,
 		`{url: "**", body: "{{x}}", times: 1}`:   `0 text/plain; charset=utf-8 1*, next, next, next, next, next`,
 		`{url: "**", abort: true}`:               `abort, abort, abort, abort, abort, abort`,
-		`{url: "**", delay: 1ms}`:                `next, next, next, next, next, next`,
+		`{url: "**", delay: 1ms}`:                `send, send, send, send, send, send`,
+		`{url: "**", method: PUT, delay: 1ms}`:   `next, next, next, next, next, next`,
 	} {
 		p := newFake()
 		got := ""
@@ -269,8 +272,49 @@ func TestDelayEndsWithTheRun(t *testing.T) {
 		if _, err := run(t.Context(), p, mustParse(t, "mocks: [{url: '**', delay: 20s}]\nsteps:\n  - press: Enter\n"), Options{}); err != nil {
 			t.Fatal(err)
 		}
-		if got := <-q.got; got != "next" || time.Since(started) > 2*time.Second {
+		if got := <-q.got; got != "send" || time.Since(started) > 2*time.Second {
 			t.Errorf("got %s after %s", got, time.Since(started))
+		}
+	})
+}
+
+// slowRequest counts the answers that are on their way to the browser.
+type slowRequest struct {
+	fakeRequest
+	now, most *atomic.Int64
+}
+
+func (q slowRequest) fulfill(ctx context.Context, reply saltimbanque.Reply) error {
+	if n := q.now.Add(1); n > q.most.Load() {
+		q.most.Store(n)
+	}
+	time.Sleep(time.Millisecond)
+	q.now.Add(-1)
+	return q.fakeRequest.fulfill(ctx, reply)
+}
+
+// Each answer on its way holds a copy of its content, so many that waited do not go at once.
+func TestManyAnswersAfterADelay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const requests = 1000
+		p := newFake()
+		got := make(chan string, requests)
+		var now, most atomic.Int64
+		p.on = func(_ context.Context, call string) error {
+			if strings.HasPrefix(call, "press") {
+				answer := p.mocks[0].answer
+				for range requests {
+					go func() { _ = answer(context.Background(), slowRequest{fakeRequest{"GET", "fetch", got}, &now, &most}) }()
+				}
+				time.Sleep(2 * time.Second)
+			}
+			return nil
+		}
+		if _, err := run(t.Context(), p, mustParse(t, "mocks: [{url: '**', delay: 1s, body: text}]\nsteps:\n  - press: Enter\n"), Options{}); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != requests || most.Load() > maxAnswers {
+			t.Errorf("%d answers, %d of them at once", len(got), most.Load())
 		}
 	})
 }

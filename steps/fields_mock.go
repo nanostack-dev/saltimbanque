@@ -58,6 +58,7 @@ func (d Duration) String() string { return time.Duration(d).String() }
 const (
 	maxDelay   = 20 * time.Second // a request may wait for its answer as long as an action, 30 s
 	maxTimes   = 100000
+	maxAnswers = 16   // on their way to the browser at once: each holds its content several times
 	maxJSONKey = 1000 // YAML has no longer keys in one line
 )
 
@@ -611,6 +612,7 @@ type heldRequest interface {
 	fulfill(ctx context.Context, reply saltimbanque.Reply) error
 	// next leaves the request to an older mock, or else to the server.
 	next(ctx context.Context) error
+	send(ctx context.Context) error // to the server
 	abort(ctx context.Context) error
 }
 
@@ -652,9 +654,15 @@ func (r *runner) mock(ctx context.Context, m *Mock) error {
 		case m.Abort:
 			return q.abort(ctx)
 		case m.answers():
+			select {
+			case r.answering <- struct{}{}:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			defer func() { <-r.answering }()
 			return q.fulfill(ctx, reply)
 		}
-		return q.next(ctx)
+		return q.send(ctx)
 	})
 	if err != nil {
 		return err

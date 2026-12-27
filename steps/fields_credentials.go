@@ -1,6 +1,7 @@
 package steps
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"regexp"
@@ -31,8 +32,11 @@ var credentialKeys = []field[HTTPCredentials]{
 	}),
 	str("origin", "Scheme and host of the site. The default is that of base_url, or else of the first goto.", func(c *HTTPCredentials) *string { return &c.Origin }).
 		withTemplates().withCheck(func(v *validator, path string, c *HTTPCredentials) {
-		if !hasTemplate(c.Origin) && checkBase(c.Origin) != nil {
-			v.report(path, "%s", errSite)
+		if hasTemplate(c.Origin) {
+			return
+		}
+		if err := checkOrigin(c.Origin); err != nil {
+			v.report(path, "%s", err)
 		}
 	}),
 }
@@ -40,6 +44,17 @@ var credentialKeys = []field[HTTPCredentials]{
 var credentialKeyByName = index(credentialKeys)
 
 var errSite = errors.New("an origin is the scheme and host of a site, such as https://shop.example")
+
+// checkOrigin does not repeat the address, which can hold a password.
+func checkOrigin(origin string) error {
+	if checkBase(origin) != nil {
+		return errSite
+	}
+	if u, err := parseAddress("", origin); err != nil || u.User != nil {
+		return errors.New("an origin has no name and no password: give them as username and password")
+	}
+	return nil
+}
 
 var credentialWords = map[string]string{
 	"user": "username", "login": "username", "name": "username", "pass": "password", "secret": "password",
@@ -101,11 +116,13 @@ func (r *runner) logIn(ctx context.Context) error {
 }
 
 func (r *runner) siteOfLogin() (string, error) {
-	site := r.script.HTTPCredentials.Origin
-	if site == "" {
-		site = r.script.BaseURL
+	origin := r.script.HTTPCredentials.Origin
+	if origin != "" {
+		if err := checkOrigin(origin); err != nil {
+			return "", err
+		}
 	}
-	if site != "" {
+	if site := cmp.Or(origin, r.script.BaseURL); site != "" {
 		if checkBase(site) != nil {
 			return "", errSite
 		}
