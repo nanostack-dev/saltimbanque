@@ -986,6 +986,76 @@
         },
         {
           "additionalProperties": false,
+          "properties": {
+            "dialog": {
+              "description": "The step opens a dialog: accept it, dismiss it, or accept a prompt with a text. After dismiss, the page also stays when it asks whether to leave it.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "accept",
+                    "dismiss"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accept": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accept"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "go": {
+              "description": "Go to the page before in the history, or to the one after it: back or forward.",
+              "enum": [
+                "back",
+                "forward"
+              ]
+            },
+            "name": {
+              "description": "Label of the step in reports.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "page": {
+              "description": "Name of the page to use, given earlier by opens.",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "responds": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/response"
+                }
+              ],
+              "description": "The step causes this answer of the server, and waits for it."
+            },
+            "timeout_ms": {
+              "description": "Time limit of the step, in milliseconds. The default is 30000, for expect 5000.",
+              "maximum": 86400000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "go"
+          ],
+          "title": "go",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "oneOf": [
             {
               "required": [
@@ -1946,6 +2016,29 @@
         "string",
         "number",
         "boolean"
+      ]
+    },
+    "fail_on_page_errors": {
+      "description": "Fail a step when a page has an error during it that no script has caught: true, or the errors to allow.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "description": "Errors that are expected: the whole text, a part of it with contains, or a pattern with matches.",
+              "items": {
+                "$ref": "#/definitions/comparison"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "type": "object"
+        }
       ]
     },
     "geolocation": {

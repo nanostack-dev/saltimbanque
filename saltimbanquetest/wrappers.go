@@ -3054,7 +3054,9 @@ func (p *Page) GetByTitle(text any, opts ...saltimbanque.LocatorOption) *Locator
 	return &Locator{p.s, v0}
 }
 
-// GoBack goes back in history. The response is nil when there is no entry.
+// GoBack goes back in history and waits for the load event. A link in an iframe has made an entry
+// too: then it waits for the iframe. The response is nil when there is no entry, inside one
+// document, and for a page that comes from the back-forward cache.
 func (p *Page) GoBack(opts ...saltimbanque.GotoOption) *Response {
 	p.s.Helper()
 	ctx, cancel := p.s.call()
@@ -3064,7 +3066,7 @@ func (p *Page) GoBack(opts ...saltimbanque.GotoOption) *Response {
 	return p.s.wrapResponse(v0)
 }
 
-// GoForward goes forward in history.
+// GoForward goes forward in history, as GoBack goes back.
 func (p *Page) GoForward(opts ...saltimbanque.GotoOption) *Response {
 	p.s.Helper()
 	ctx, cancel := p.s.call()

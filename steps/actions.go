@@ -64,13 +64,7 @@ func (r *runner) open(ctx context.Context, p page, a *action) error {
 	}
 	return r.expecting(p, a, r.withDialog(a, func(ctx context.Context) error {
 		status, err := p.open(ctx, address)
-		if err != nil && r.refusedToLeave() && ctx.Err() == nil {
-			return nil // as the step asks
-		}
-		if err == nil && status >= 400 {
-			r.warn(a.result, fmt.Sprintf("the server answered with status %d", status))
-		}
-		return err
+		return r.arrived(ctx, a, status, err)
 	}))(ctx)
 }
 

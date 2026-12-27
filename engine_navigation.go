@@ -40,7 +40,7 @@ func (f *Frame) goTo(ctx context.Context, address, referer string, until WaitUnt
 	case errors.Is(err, errContextLost):
 		// An iframe that comes back to the process of its parent closes the session
 		// that would have answered. Its next document is the one asked for.
-		n, err := f.awaitNavigation(ctx, events, true)
+		n, err := f.awaitNavigation(ctx, events)
 		if err != nil {
 			return nil, err
 		}
@@ -201,12 +201,12 @@ func (f *Frame) awaitState(ctx context.Context, until WaitUntil) error {
 	return phase(fmt.Sprintf("the page did not reach %q", until), err)
 }
 
-// awaitNavigation waits for the next navigation of the frame.
-func (f *Frame) awaitNavigation(ctx context.Context, events *navCollector, newDocument bool) (navigation, error) {
+// awaitNavigation waits for the next document of the frame.
+func (f *Frame) awaitNavigation(ctx context.Context, events *navCollector) (navigation, error) {
 	var found navigation
 	err := f.await(ctx, func() bool {
 		for _, e := range events.events {
-			if e.late || newDocument && e.doc == nil && e.err == "" {
+			if e.late || e.doc == nil && e.err == "" {
 				continue
 			}
 			found = e
@@ -223,10 +223,11 @@ func (f *Frame) awaitNavigation(ctx context.Context, events *navCollector, newDo
 	return found, nil
 }
 
-// afterCommand sends a command that navigates and waits for the result.
-func (p *Page) afterCommand(ctx context.Context, cfg gotoConfig, newDocument bool, command func() (bool, error)) (*Response, error) {
+var errOnlyGotoRefers = fmt.Errorf("%w: only Goto can send a Referer of the program", ErrInvalid)
+
+func (p *Page) reload(ctx context.Context, cfg gotoConfig) (*Response, error) {
 	if cfg.referer != "" {
-		return nil, fmt.Errorf("%w: only Goto can send a Referer of the program", ErrInvalid)
+		return nil, errOnlyGotoRefers
 	}
 	if err := p.awaitRefusal(ctx); err != nil {
 		return nil, err
@@ -241,28 +242,89 @@ func (p *Page) afterCommand(ctx context.Context, cfg gotoConfig, newDocument boo
 		events.stop()
 		mu.Unlock()
 	}()
-	if started, err := command(); err != nil || !started {
-		return nil, err
+	if err := p.driver.Reload(ctx); err != nil {
+		return nil, p.driverError(err)
 	}
-	n, err := f.awaitNavigation(ctx, events, newDocument)
+	n, err := f.awaitNavigation(ctx, events)
 	if err != nil {
 		return nil, err
 	}
 	return f.finish(ctx, n.doc, cfg.until)
 }
 
-func (p *Page) reload(ctx context.Context, cfg gotoConfig) (*Response, error) {
-	return p.afterCommand(ctx, cfg, true, func() (bool, error) {
-		return true, p.driverError(p.driver.Reload(ctx))
-	})
+var (
+	errNothingBack    = errors.New("there is nothing to go back to: this is the first page of the history")
+	errNothingForward = errors.New("there is nothing to go forward to: this is the last page of the history")
+)
+
+// history moves one entry. It reports nil when there is no such entry, or an error when
+// cfg.needsEntry is set.
+func (p *Page) history(ctx context.Context, delta int, cfg gotoConfig) (*Response, error) {
+	if cfg.referer != "" {
+		return nil, errOnlyGotoRefers
+	}
+	if err := p.awaitRefusal(ctx); err != nil {
+		return nil, err
+	}
+	mu := &p.browser.mu
+	mu.Lock()
+	var all []*navCollector
+	earlier := map[*Frame]*document{} // on their way already: the step takes their place
+	for _, f := range p.main.subtree() {
+		all, earlier[f] = append(all, f.collect()), f.pending
+	}
+	mu.Unlock()
+	defer func() {
+		mu.Lock()
+		for _, c := range all {
+			c.stop()
+		}
+		mu.Unlock()
+	}()
+	move, err := p.driver.History(ctx, delta, cfg.needsEntry)
+	switch {
+	case err != nil:
+		return nil, p.driverError(err)
+	case !move.Found && cfg.needsEntry && delta < 0:
+		return nil, errNothingBack
+	case !move.Found && cfg.needsEntry:
+		return nil, errNothingForward
+	case !move.Found:
+		return nil, nil //nolint:nilnil // as in Playwright
+	case !move.MaybeInFrame:
+		all = all[:1] // an iframe that goes somewhere else meanwhile does not count
+	}
+	in, n, err := p.awaitMove(ctx, all, earlier, move)
+	if err != nil {
+		return nil, err
+	}
+	return in.finish(ctx, n.doc, cfg.until)
 }
 
-// history moves delta entries. It reports nil when there is no such entry.
-func (p *Page) history(ctx context.Context, delta int, cfg gotoConfig) (*Response, error) {
-	return p.afterCommand(ctx, cfg, false, func() (bool, error) {
-		started, err := p.driver.History(ctx, delta)
-		return started, p.driverError(err)
+// awaitMove waits for the navigation that a step in the history causes, in the main frame, which
+// is the first, or in an iframe. The page can change its address by itself just before: that
+// address is another one.
+func (p *Page) awaitMove(ctx context.Context, all []*navCollector, earlier map[*Frame]*document, move driver.Move) (in *Frame, found navigation, err error) {
+	err = p.await(ctx, func() bool {
+		for _, c := range all {
+			for _, e := range c.events {
+				isMain := c.frame == p.main
+				if e.late || e.doc != nil && e.doc.same(earlier[c.frame]) || isMain && e.doc == nil && e.err == "" && e.url != move.URL {
+					continue
+				}
+				in, found = c.frame, e
+				return true
+			}
+		}
+		return false
 	})
+	switch {
+	case err != nil:
+		return in, found, phase("no navigation", err)
+	case found.err != "":
+		return in, found, errors.New(found.err)
+	}
+	return in, found, nil
 }
 
 // waitForURL waits until the address of the frame matches, now or later.

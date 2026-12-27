@@ -45,7 +45,7 @@ func TestRunCallsTheBrowserInOrder(t *testing.T) {
 	p.file = "content"
 	p.texts[`{testid: order-id}`] = reading{text: "Order 42", found: true}
 	p.on = func(_ context.Context, call string) error {
-		if strings.HasPrefix(call, `click row`) || strings.Contains(call, "Rename") {
+		if strings.HasPrefix(call, `click row`) || strings.Contains(call, "Rename") || call == "go forward" {
 			p.dialogs(&fakeDialog{typ: "confirm"})
 		}
 		return nil
@@ -89,6 +89,8 @@ func TestRunCallsTheBrowserInOrder(t *testing.T) {
 		`clock {fast_forward: 30m}`,
 		`drag listitem "Milk" > button "Move" to {role: listitem, has_text: Done}`,
 		`drag slider "Price" by 120, -5.5`,
+		`go back`,
+		`go forward`,
 	}
 	if !slices.Equal(*p.calls, want) {
 		for i := range max(len(want), len(*p.calls)) {

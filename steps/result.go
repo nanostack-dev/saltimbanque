@@ -22,7 +22,7 @@ const (
 )
 
 // Result tells what a run did. No text in it holds a secret: secrets print ***. It
-// keeps 50 pages, dialogs, downloads and warnings, and the last step has a warning with
+// keeps 50 pages, dialogs, downloads, page errors and warnings, and the last step has a warning with
 // the number of the others. Long texts are cut, but not the saved values.
 type Result struct {
 	Name       string           `json:"name,omitempty"`
@@ -35,7 +35,8 @@ type Result struct {
 	Pages       []OpenedPage `json:"pages,omitempty"`   // pages that opened during the run
 	Dialogs     []Dialog     `json:"dialogs,omitempty"` // dialogs that no step declared
 	Downloads   []Download   `json:"downloads,omitempty"`
-	Video       *VideoFile   `json:"video,omitempty"` // nil without Options.Video, and when the run stopped before the recording
+	PageErrors  []PageError  `json:"page_errors,omitempty"` // that failed a step, see Script.FailOnPageErrors
+	Video       *VideoFile   `json:"video,omitempty"`       // nil without Options.Video, and when the run stopped before the recording
 }
 
 // VideoFile is what Options.Video has got.
@@ -130,6 +131,19 @@ type Dialog struct {
 	Type    string `json:"type"` // alert, confirm, prompt or beforeunload
 	Message string `json:"message"`
 	Answer  string `json:"answer"` // accepted or dismissed
+}
+
+// PageError is an error of a page that no script has caught, or a promise that was rejected and
+// that nobody handles.
+type PageError struct {
+	Step    int    `json:"step"`           // during which it came
+	Page    string `json:"page,omitempty"` // the name given by opens, or the address; empty for the page of the run
+	Message string `json:"message"`        // such as TypeError: x is null
+	Times   int    `json:"times"`          // how often it came from the same place
+	URL     string `json:"url,omitempty"`  // of the script
+	Line    int    `json:"line,omitempty"`
+	Column  int    `json:"column,omitempty"`
+	Stack   string `json:"stack,omitempty"`
 }
 
 // Download is a file that a click downloaded.

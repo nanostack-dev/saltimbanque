@@ -34,6 +34,7 @@ type topics struct {
 	frameAttached, frameNavigated, frameDetached topic[func(*Frame)]
 
 	pageError    topic[func(PageError)]
+	uncaught     topic[func(PageError)] // of a context only: called at once, so it neither blocks nor calls the page
 	dialog       topic[func(*Dialog) error]
 	dialogClosed topic[func(*Dialog)]
 	download     topic[func(*Download)]

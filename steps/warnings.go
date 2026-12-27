@@ -5,8 +5,8 @@ import "fmt"
 // Warnings finds what a script may do and what is probably not meant. The Line of each is 0. See
 // the function Warnings for a file.
 //
-// Today it knows one: a check for "nothing there" right after goto, which passes while the page
-// is still empty.
+// Today it knows one: a check for "nothing there" right after goto or go, which passes while the
+// page is still empty.
 func (s *Script) Warnings() Problems { return s.warnings(newDecoder()) }
 
 // Warnings is Script.Warnings for a file in YAML or JSON, with lines and columns. For one that
@@ -19,14 +19,15 @@ func Warnings(data []byte) Problems {
 }
 
 func (s *Script) warnings(d *decoder) (found Problems) {
-	empty := map[string]bool{} // pages that nobody has seen anything of since goto, by name
+	empty := map[string]Verb{} // pages that nobody has seen anything of since goto or go, by name
 	for i := range s.Steps {
 		step := &s.Steps[i]
-		switch {
-		case step.Verb() == Goto:
-			empty[step.Page] = true
+		switch verb := step.Verb(); {
+		case verb == Goto, verb == Go:
+			empty[step.Page] = verb
 		case step.expectsNothing():
-			if !empty[step.Page] {
+			came := empty[step.Page]
+			if came == "" {
 				continue
 			}
 			delete(empty, step.Page) // one warning is enough
@@ -36,7 +37,7 @@ func (s *Script) warnings(d *decoder) (found Problems) {
 			}
 			path := fmt.Sprintf("steps[%d].%s", i, key)
 			at := d.values[path]
-			found = append(found, Problem{Path: path, Line: at.line, Column: at.column, Message: "this also passes while the page is still empty after goto: " +
+			found = append(found, Problem{Path: path, Line: at.line, Column: at.column, Message: fmt.Sprintf("this also passes while the page is still empty after %s: ", came) +
 				"first expect something that the page shows when it is ready"})
 		case step.seesNothing():
 		default:

@@ -13,7 +13,6 @@ const (
 	noScroll = "there is no scroll step: every step scrolls to its element"
 	noScript = "there is no step that runs JavaScript: do what a person does on the page, or write a Go test"
 	noReload = "there is no reload step: write goto with the same address"
-	noBack   = "there is no back step: click a link of the page, or write goto with the address"
 	noFocus  = "there is no focus step: fill focuses its element, and so does press with on"
 	noIf     = "there is no condition: only a click can be skipped, with optional: true and timeout_ms"
 	noLoop   = "there is no loop: write each step, or run the file once for each value"
@@ -47,8 +46,8 @@ var verbWords = map[string]string{
 	"fillin": "fill", "paste": "fill", "clear": `fill with value: ""`, "cleartext": `fill with value: ""`,
 
 	"navigate": "goto", "navigateto": "goto", "open": "goto", "openurl": "goto", "visit": "goto", "browse": "goto",
-	"load": "goto", "url": "goto", "reload": noReload, "refresh": noReload, "back": noBack, "goback": noBack,
-	"forward": noBack, "goforward": noBack,
+	"load": "goto", "url": "goto", "reload": noReload, "refresh": noReload, "back": "go: back", "goback": "go: back",
+	"forward": "go: forward", "goforward": "go: forward", "history": "go: back, or go: forward",
 
 	"fastforward": "clock with {fast_forward: 30m}", "runfor": "clock with {run_for: 10s}",
 	"pauseat": "clock with {pause_at: ...}", "setfixedtime": "clock with {fixed_time: ...}", "setsystemtime": "clock with {system_time: ...}",
@@ -188,6 +187,9 @@ var scriptWords = map[string]string{
 	"auth": "http_credentials", "basicauth": "http_credentials", "httpauth": "http_credentials", "credentials": "http_credentials", "login": "http_credentials",
 	"overlay": "overlays", "popups": "overlays", "banners": "overlays", "handlers": "overlays",
 	"recordvideo": "video", "record": "video", "recording": "video", "film": "video", "screencast": "video",
+	"pageerrors": "fail_on_page_errors", "pageerror": "fail_on_page_errors", "onpageerror": "fail_on_page_errors", "failonpageerror": "fail_on_page_errors", "failonerrors": "fail_on_page_errors",
+	"failonerror": "fail_on_page_errors", "errors": "fail_on_page_errors", "uncaughterrors": "fail_on_page_errors", "uncaughtexception": "fail_on_page_errors", "javascripterrors": "fail_on_page_errors",
+	"allowpageerrors": "fail_on_page_errors with allow", "ignoreerrors": "fail_on_page_errors with allow",
 	"include": noImport, "import": noImport, "cookies": noCookie, "headers": "there is no key for headers: the program that runs the file sets them",
 }
 
@@ -225,7 +227,7 @@ var keyWords = map[string]string{
 }
 
 // wordsOf gives the table for the value of a key.
-var wordsOf = map[string]map[string]string{"role": roleWords, "state": stateWords, "browser": browserWords, "quality": qualityWords}
+var wordsOf = map[string]map[string]string{"role": roleWords, "state": stateWords, "browser": browserWords, "quality": qualityWords, "go": directionWords}
 
 var browserWords = map[string]string{"chrome": "chromium", "edge": "chromium", "msedge": "chromium", "gecko": "firefox", "safari": "webkit"}
 

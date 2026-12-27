@@ -21,6 +21,8 @@ func TestWordsGiveUsefulAdvice(t *testing.T) {
 		"role":    {roleWords, roles},
 		"state":   {stateWords, states},
 		"clock":   {clockWords, names(clockKeys)},
+		"go":      {directionWords, []string{"back", "forward"}},
+		"errors":  {pageErrorWords, names(pageErrorKeys)},
 		"key":     {keyWords, namedKeys},
 
 		"credential": {credentialWords, names(credentialKeys)},

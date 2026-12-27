@@ -15,6 +15,8 @@ type gotoConfig struct {
 	until    WaitUntil
 	referer  string
 	keepBody bool
+
+	needsEntry bool // GoBack and GoForward fail when there is none
 }
 
 func newGotoConfig(opts []GotoOption) (gotoConfig, error) {

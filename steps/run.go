@@ -24,7 +24,7 @@ const (
 	maxSaved  = 8 << 20  // bytes of all saved texts
 	maxReason = 16 << 10 // bytes of an error or a warning
 	maxShown  = 2 << 10  // bytes of any other text in the result
-	maxKept   = 50       // dialogs, pages, downloads, warnings and reasons not to start, 50 of each
+	maxKept   = 50       // dialogs, pages, downloads, page errors, warnings and reasons not to start, 50 of each
 
 	holdsLimit  = time.Second           // for one search; after it, the text counts as a secret
 	shortLimit  = 5 * time.Second       // for all texts during a run; after it, they are hidden
@@ -225,7 +225,10 @@ type runner struct {
 	saved     int       // size of the saved texts
 	warned    int       // warnings kept
 	acted     time.Time // when the last action ended
-	left      struct{ pages, downloads, warnings int }
+	left      struct{ pages, downloads, warnings, errors int }
+
+	errors pageErrors
+	others []page // of the browser context that were open before the run
 
 	shortening atomic.Int64 // nanoseconds spent in short
 
@@ -476,6 +479,7 @@ func (r *runner) steps(ctx context.Context) error {
 			stop()
 		}
 	}()
+	r.watchPages()
 	if err := r.logIn(ctx); err != nil {
 		return err
 	}
@@ -537,23 +541,40 @@ func (r *runner) runStep(ctx context.Context, i int) error {
 	default:
 		res.Status = Failed
 	}
+	text, outOfTime := "", false
 	if err != nil {
-		text := explain(stepCtx, err, s.Verb())
-		if res.Status == Skipped {
-			r.warn(res, "skipped: "+text)
-			err = nil
-		} else {
-			clean := r.clean(err, text)
-			if limit, ok := errors.AsType[*limitError](context.Cause(ctx)); ok && limit.script {
-				clean = &outOfTimeError{clean}
-			}
-			res.Error = clean.Error()
-			err = &StepError{Index: i, Verb: res.Verb, Target: res.Target, Name: res.Name, Err: clean}
-			r.failurePicture(r.caller, &s, res)
-		}
+		text = explain(stepCtx, err, s.Verb())
+	}
+	if res.Status == Skipped {
+		r.warn(res, "skipped: "+text)
+		err = nil
+	}
+	if err != nil {
+		limit, ok := errors.AsType[*limitError](context.Cause(ctx))
+		outOfTime = ok && limit.script
+		r.failurePicture(r.caller, &s, res)
 	}
 	res.DurationMS = time.Since(started).Milliseconds()
 	last := err != nil || i == len(r.script.Steps)-1
+	if found := r.uncaught(ctx, acts, last); len(found) > 0 {
+		reason := r.keepErrors(i, found, err != nil && s.Read != nil && s.Secret)
+		if err != nil {
+			text += "\nbesides, there was " + reason
+		} else {
+			res.Status, last = Failed, true
+			r.failurePicture(r.caller, &s, res)
+			text = reason + "\nwhen it is expected, add it to allow in fail_on_page_errors"
+		}
+		err = errors.Join(err, ErrPageError)
+	}
+	if err != nil {
+		clean := r.clean(err, text)
+		if outOfTime {
+			clean = &outOfTimeError{clean}
+		}
+		res.Error = clean.Error()
+		err = &StepError{Index: i, Verb: res.Verb, Target: res.Target, Name: res.Name, Err: clean}
+	}
 	if last {
 		r.settle(ctx)
 	}
@@ -598,7 +619,7 @@ func (r *runner) countLeftOut(s *StepResult) {
 	for _, one := range []struct {
 		n    int
 		what string
-	}{{dialogs, "dialogs"}, {r.left.pages, "pages"}, {r.left.downloads, "downloads"}, {r.left.warnings, "warnings"}} {
+	}{{dialogs, "dialogs"}, {r.left.pages, "pages"}, {r.left.downloads, "downloads"}, {r.left.errors, "page errors"}, {r.left.warnings, "warnings"}} {
 		if one.n > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", one.n, one.what))
 		}
@@ -720,6 +741,12 @@ func (r *runner) finish(ctx context.Context, took time.Duration, err error) {
 	for i := range res.Downloads {
 		clean(&res.Downloads[i].URL, maxShown)
 		clean(&res.Downloads[i].File, maxShown)
+	}
+	for i := range res.PageErrors {
+		e := &res.PageErrors[i]
+		for _, text := range []*string{&e.Page, &e.Message, &e.URL, &e.Stack} {
+			clean(text, maxShown)
+		}
 	}
 	for name, v := range res.Values {
 		v.secret = v.secret || r.redact.Holds(ctx, v.text)

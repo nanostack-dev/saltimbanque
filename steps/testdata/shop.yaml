@@ -77,3 +77,6 @@ steps:
     within: listitem "Milk"
   - drag: slider "Price"
     by: {x: 120, y: -5.5}
+  - go: back
+  - go: forward
+    dialog: accept

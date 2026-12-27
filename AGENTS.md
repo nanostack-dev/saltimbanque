@@ -89,7 +89,7 @@ This file learns. When a change teaches you something about Chromium, the protoc
 ### Text
 
 - A page moves the focus, or draws the field again, in a microtask, and that runs only when our script has ended. Look at the focus again after two timers, and only then send text. `EXT-20` `EXT-23`
-- After a key or a press, Chromium holds timers back until the next picture, so waiting for one takes 16 ms. Typing waits before the last key only: a focus that moved is still away then. `TestFillProof`
+- After a key or a press, Chromium holds timers back until the next picture, so waiting for one takes 16 ms. Typing waits before the last key only: a focus that moved is still away then. `TestFillProof` A promise that is rejected becomes an error later still, up to 0.1 s after a click, while timers run: wait for a `toggle` event, which comes from the same queue. `TestPageErrorsInABrowser`
 - Draft.js learns its selection from `selectionchange`, which comes in a later task. Text that is sent before goes beside the old text. `TestFillProof`
 - A field can put a prefix such as `+1` or `$` back, so its last text does not tell whether the old text was replaced. The first `input` event shows the field before the page changes it. `EXT-36`
 - `focus()` can fail in silence behind a modal dialog or in an `inert` part. Without a check, a password goes into another field. `EXT-06` `EXT-07` `TestFillNeverTypesIntoAnotherField`
@@ -110,7 +110,7 @@ This file learns. When a change teaches you something about Chromium, the protoc
 - After a refused `goto`, the late `chrome-error://` page can break the next `goto`. A test takes the address from `testserver.ClosedPort`: a port that the system chose and got back goes to the next test server, and then it answers. `EXT-11` `TestLateErrorPageIsIgnored`
 - Status 204, downloads and `mailto:` never commit: only `Network.loadingFailed` ends the wait. `Page.navigate` answers before the browser announces the download that it became. Wait for the announcement, or the next `Download` call gets that file. The page itself learns later still that its navigation is over, and until then Chromium ignores the same link without a word: our browsers have `IgnoreDuplicateNavs` off, and a click in one of others fails. `ACT-11` `NAV-03` `TestDownloads` `TestSameDownloadAgain` `TestLinkThatTheBrowserIgnores`
 - To remove some cookies, set them again with the time 0. Clearing all and writing the others back tells the page that those are gone. `COO-05`
-- Execution context numbers are used again after a navigation. Use `uniqueContextId`. `TestStaleWorld`
+- Execution context numbers are used again after a navigation. Use `uniqueContextId`. `TestStaleWorld` A page from the back-forward cache brings its old worlds before the browser tells of the page, and nothing tells of its iframes: ask for the tree. `TestBackToAPageOfTheCache`
 - The browser forgets the content of a response when the page leaves, and a `Page.navigate` that follows `Network.getResponseBody` at once wins against it. Ask for the copy when the last byte is there, and navigate when the copy has come. `NET-24` `TestContentOfResponses`
 - A negative expectation on a missing element must fail, or a page that never loaded passes. `AST-02` `AST-08` A document that has not answered is not an empty one: while its script computed, `IsVisible` said false after two seconds. `TestReadsOfAPageThatComputes`
 

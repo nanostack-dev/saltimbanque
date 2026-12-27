@@ -81,3 +81,30 @@ var TempDir func(context any) (dir string, remove func() error, err error)
 // SaveTrace makes the recording of a *Tracing write its file when the context closes before
 // Stop.
 var SaveTrace func(tracing any, path string)
+
+// PageError is an exception that no script has caught, or a promise that was rejected.
+type PageError struct {
+	Name, Message string
+	Stack         string
+	URL           string // of the script
+	Line, Column  int
+}
+
+var (
+	// WatchErrors tells of each error of all pages of a *BrowserContext, until stop. page is a
+	// *Page, also one that the program has not met yet. fn runs before the browser hears anything
+	// else, so it neither waits nor calls the page.
+	WatchErrors func(context any, fn func(page any, e PageError)) (stop func())
+
+	// AwaitErrors returns when WatchErrors has told of what a *Page did so far. A page that does
+	// not answer does not hold it up.
+	AwaitErrors func(ctx context.Context, page any)
+)
+
+// MatchText reports whether a regular expression of JavaScript finds something in a text. An
+// expression that Go does not have runs in a *Page.
+var MatchText func(ctx context.Context, page any, expression, text string) (bool, error)
+
+// GoHistory is GoBack of a *Page for delta -1 and GoForward for 1, but it fails when there is no
+// such page. The empty page that a tab starts with is none. status is 0 without a new response.
+var GoHistory func(ctx context.Context, page any, delta int) (status int, err error)

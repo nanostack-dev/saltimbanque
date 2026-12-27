@@ -614,3 +614,18 @@ repeat lock=disabled,readOnly <<
   playwright value #b ""
   saltimbanque value #b "two"
 >>
+
+=== EXT-305 P1 Back and forward after a link in an iframe
+# saltimbanque, no upstream test. Playwright 1.67 waits for the page around the iframe.
+route /a.html body="<a href='/b.html'>next</a>"
+route /b.html body="<h1>two</h1>"
+goto /empty.html
+content <iframe src="{PREFIX}/a.html"></iframe>
+click frameLocator("iframe").locator("a")
+waitfor frameLocator("iframe").locator("h1") visible
+playwright fails timeout back timeout=1s
+saltimbanque back
+expect frameLocator("iframe").locator("a") text "next"
+playwright fails timeout forward timeout=1s
+saltimbanque forward
+expect frameLocator("iframe").locator("h1") text "two"
