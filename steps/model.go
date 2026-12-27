@@ -29,6 +29,8 @@ type Script struct {
 	HTTPCredentials *HTTPCredentials `json:"http_credentials,omitempty"`
 	// Mocks are in force from the first step to the end.
 	Mocks []Mock `json:"mocks,omitempty"`
+	// Video asks for a recording of the run.
+	Video *Video `json:"video,omitempty"`
 	// TimeoutMS bounds the whole script.
 	TimeoutMS int `json:"timeout_ms,omitempty"`
 	// Inputs declares the names that {{name}} may use. Without it, any name is

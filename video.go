@@ -35,6 +35,7 @@ type Video struct {
 	over     chan struct{} // closed when the file is complete, or never will be
 	err      error         // why there is no file; set before over closes
 	cut      error         // why its end can be missing; set before over closes
+	file     mp4.File      // what the browser has made; set before over closes
 
 	turn    turn // for the fields below, and for the files
 	deleted bool
@@ -47,6 +48,7 @@ type videoConfig struct {
 	rate        int
 	withSecrets bool
 	actions     *ActionStyle // nil when they are not shown
+	most        int64        // bytes; 0 for no limit
 }
 
 // VideoOption changes RecordVideo or Screencast.Start.
@@ -99,8 +101,8 @@ func newVideoConfig(opts []VideoOption) videoConfig {
 }
 
 // VideoSize makes the picture fit into this size, in the shape of the page. The default is the
-// size that the page has when it opens, up to 1920 by 1920. A smaller picture blurs small text
-// and does not make a smaller file.
+// size that the page has when it opens, up to 1920 by 1920. A smaller picture blurs small text.
+// Half the width and height take about half the bytes.
 func VideoSize(width, height int) VideoOption {
 	return videoOption(func(c *videoConfig) { c.size = driver.Size{Width: width, Height: height} })
 }
@@ -205,7 +207,7 @@ func isClosed(c <-chan struct{}) bool {
 }
 
 var (
-	errVideoSecret = errors.New("the context knows a secret, and a video cannot cover it, so the recording has ended and is deleted: use VideoWithSecrets to keep it")
+	errVideoSecret = fmt.Errorf("%w, and the context knows one, so the recording has ended and is deleted: use VideoWithSecrets to keep it", ErrVideoSecret)
 	errVideoLost   = errors.New("the page was gone before the browser had written a part of the video, which it does every few seconds: end the page with Page.Close or BrowserContext.Close, which wait for the video")
 	errVideoEmpty  = errors.New("the page has shown nothing")
 	errVideoGone   = errors.New("the video was deleted")
@@ -223,7 +225,27 @@ func (v *Video) record(from driver.Recording) {
 	}
 }
 
-func (v *Video) copyAll(from driver.Recording, out *os.File) error {
+// fence is a file that takes no more than most bytes, or all when that is 0.
+type fence struct {
+	*os.File
+	most, has int64
+}
+
+func (f *fence) Write(data []byte) (int, error) {
+	if f.has += int64(len(data)); f.isFull() {
+		return 0, tooLarge(f.most)
+	}
+	return f.File.Write(data)
+}
+
+func (f *fence) isFull() bool { return f.most > 0 && f.has > f.most }
+
+func tooLarge(most int64) error {
+	return fmt.Errorf("%w: it has more than %.4g MiB", ErrVideoTooLarge, float64(most)/(1<<20))
+}
+
+func (v *Video) copyAll(from driver.Recording, file *os.File) error {
+	out := &fence{File: file, most: v.cfg.most}
 	var secret <-chan struct{} // never closed when secrets are allowed
 	if !v.cfg.withSecrets {
 		secret = v.page.context.secretKnown
@@ -243,7 +265,7 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 		}
 	}
 	var rest io.Writer = out
-	if isClosed(secret) || v.dropped.Load() {
+	if isClosed(secret) || v.dropped.Load() || out.isFull() {
 		rest = nil
 	}
 	var fresh time.Duration
@@ -251,17 +273,20 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 	switch {
 	case isClosed(secret):
 		return errVideoSecret
+	case out.isFull():
+		return tooLarge(out.most)
 	case rest == nil:
 		return errVideoGone
 	}
 	if _, ofFile := errors.AsType[*fs.PathError](cut); ofFile {
 		return cut // the disk is full
 	}
-	file, err := mp4.Finish(out, v.cfg.rate)
+	made, err := mp4.Finish(file, v.cfg.rate)
+	v.file = made
 	switch {
 	case err != nil:
 		return err
-	case file.Parts > 0:
+	case made.Parts > 0:
 		gone := isClosed(v.page.goneCh)
 		for _, kind := range []error{driver.ErrClosed, driver.ErrCrashed, driver.ErrWorldEnded} {
 			gone = gone || errors.Is(cut, kind)
@@ -272,8 +297,8 @@ func (v *Video) copyAll(from driver.Recording, out *os.File) error {
 			v.cut = fmt.Errorf("%w: the browser did not end the recording: %w", ErrVideoCut, cut)
 		case fresh < 0:
 			v.cut = fmt.Errorf("%w: the page did not draw its last change in time", ErrVideoCut)
-		case file.Still > fresh:
-			v.cut = fmt.Errorf("%w: the browser took its last picture %v before the end", ErrVideoCut, file.Still.Round(time.Millisecond))
+		case made.Still > fresh:
+			v.cut = fmt.Errorf("%w: the browser took its last picture %v before the end", ErrVideoCut, made.Still.Round(time.Millisecond))
 		}
 		return nil
 	case cut == nil:

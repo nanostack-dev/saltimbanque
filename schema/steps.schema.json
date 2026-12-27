@@ -1867,6 +1867,46 @@
           "type": "object"
         }
       ]
+    },
+    "video": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "description": "Kind of the file. The default is mp4.",
+          "enum": [
+            "mp4",
+            "gif"
+          ]
+        },
+        "fps": {
+          "description": "Pictures a second at most. The default is 25, for a gif 10.",
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "quality": {
+          "description": "How good the picture is, for a file of less bytes. The default is high.",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "show_actions": {
+          "description": "Show the pointer, an outline and a label before each action. The run takes longer.",
+          "type": "boolean"
+        },
+        "size": {
+          "description": "Size of the picture, such as 960x540. It keeps the shape of the page. The default is the size of the page.",
+          "pattern": "^[1-9][0-9]*x[1-9][0-9]*$",
+          "type": "string"
+        },
+        "with_secrets": {
+          "description": "Record a run with secrets too: everybody who gets the video sees what the page shows of them.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     }
   },
   "description": "A browser script for saltimbanque.",
@@ -2066,6 +2106,17 @@
         "string",
         "number",
         "boolean"
+      ]
+    },
+    "video": {
+      "description": "Record a video of the run: true, or its settings.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/definitions/video"
+        }
       ]
     },
     "viewport": {

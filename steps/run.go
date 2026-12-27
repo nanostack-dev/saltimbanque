@@ -74,15 +74,32 @@ type Options struct {
 	Trace io.Writer
 	// Video gets a video of the page that the run starts with: an mp4 file with AV1, which
 	// Chrome, Edge and Firefox play. Pages that open later are not in it. When its end can be
-	// missing, see saltimbanque.ErrVideoCut, the last step has a warning.
+	// missing, see saltimbanque.ErrVideoCut, the last step has a warning. Result.Video says what
+	// is in the file.
+	//
+	// Run records whenever Video is there. To record only when the file of steps asks for it, set
+	// Video when Script.Video is not nil. The settings of Script.Video count in both cases, and
+	// without Video nothing is recorded, whatever the file asks for.
 	Video io.Writer
-	// VideoFormat is mp4, the default, webm or gif. The last two need the program ffmpeg, in PATH or
-	// at the path in the variable SALTIMBANQUE_FFMPEG.
+	// VideoFormat is mp4, webm or gif, and wins over the format of Script.Video. The default is
+	// mp4. The last two need the program ffmpeg, in PATH or at the path in the variable
+	// SALTIMBANQUE_FFMPEG, and so does a quality below high.
 	VideoFormat string
-	// VideoWithSecrets allows a Video of a script with secrets. Nothing can cover them in a
-	// video: everybody who gets it sees what the page shows of them. Password fields show dots.
-	// Without it, Run refuses such a script before the first step.
+	// VideoWithSecrets allows a Video of a script with secrets, as with_secrets of Script.Video
+	// does. Nothing can cover them in a video: everybody who gets it sees what the page shows of
+	// them. Password fields show dots. Without it, Run refuses such a script before the first step,
+	// or runs it without a video, see VideoMayFail.
 	VideoWithSecrets bool
+	// VideoMayFail keeps the run apart from its video. Whatever goes wrong with the video, the
+	// steps run and the status and the error are those of the steps, and Result.Video says why there
+	// is none.
+	// Without it, a video that cannot be made stops the run before the first step, and one that is
+	// not written is an error of Run.
+	VideoMayFail bool
+	// MaxVideoBytes limits the file. At the limit, the recording stops and is deleted. A GIF has a
+	// limit of 100 MiB without it. A recording that is converted afterwards may have three times as
+	// much, because it gets smaller.
+	MaxVideoBytes int64
 
 	// ScreenshotOnFailure adds a picture named "failure" when a step fails.
 	ScreenshotOnFailure bool
@@ -119,18 +136,19 @@ func run(ctx context.Context, root page, script *Script, options Options) (*Resu
 	started := time.Now()
 	err := r.prepare(ctx)
 	if err == nil {
-		err = r.recorded(ctx, []recording{{what: recordHAR, to: options.HAR}, {what: recordTrace, to: options.Trace}, {recordVideo, options.Video, options.VideoFormat, options.VideoWithSecrets}})
+		err = r.recorded(ctx, []recording{{what: recordHAR, to: options.HAR}, {what: recordTrace, to: options.Trace}, {what: recordVideo, to: options.Video}})
 	}
-	r.finish(ctx, time.Since(started), err)
+	if r.took == 0 {
+		r.took = time.Since(started)
+	}
+	r.finish(ctx, r.took, err)
 	return r.result, err
 }
 
 // recording is a file about the run: the name of the field of Options, and its value.
 type recording struct {
-	what        string
-	to          io.Writer
-	format      string // of a video
-	withSecrets bool
+	what string
+	to   io.Writer
 }
 
 const (
@@ -142,11 +160,17 @@ const (
 // recorded does the steps while the files are recorded.
 func (r *runner) recorded(ctx context.Context, files []recording) error {
 	if len(files) == 0 {
-		return r.steps(ctx)
+		started := time.Now()
+		err := r.steps(ctx)
+		r.took = time.Since(started) // the files are no part of it
+		return err
 	}
 	file := files[0]
 	if file.to == nil {
 		return r.recorded(ctx, files[1:])
+	}
+	if file.what == recordVideo {
+		return r.filmed(ctx)
 	}
 	stop, err := r.root.record(ctx, file)
 	if err != nil {
@@ -155,18 +179,22 @@ func (r *runner) recorded(ctx context.Context, files []recording) error {
 	err = r.recorded(ctx, files[1:])
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeLimit)
 	defer cancel()
-	failed, last := stop(ctx), &r.result.Steps[len(r.result.Steps)-1]
+	return r.orUnwritten(file, err, stop(ctx))
+}
+
+// orUnwritten returns the error of a run whose steps ended with err, and whose file with failed.
+func (r *runner) orUnwritten(file recording, err, failed error) error {
 	switch {
 	case failed == nil:
-	case errors.Is(failed, saltimbanque.ErrVideoCut): // the file is there, and the steps did their work
-		r.warn(last, failed.Error())
 	case err == nil:
 		return r.unwritten(file, failed)
 	default:
-		r.warn(last, r.unwritten(file, failed).Error())
+		r.warn(r.lastStep(), r.unwritten(file, failed).Error())
 	}
 	return err
 }
+
+func (r *runner) lastStep() *StepResult { return &r.result.Steps[len(r.result.Steps)-1] }
 
 func (r *runner) unwritten(file recording, err error) error {
 	return r.clean(err, "write Options."+file.what+": "+err.Error())
@@ -179,6 +207,9 @@ type runner struct {
 	options Options
 	redact  redact.Set
 	result  *Result
+	took    time.Duration // the steps
+	shows   bool          // a video shows the actions
+	limits  []*limited    // that stand still meanwhile
 
 	values    map[string]Value // of {{name}}, saved values included
 	pages     map[string]page  // by the name of opens
@@ -290,8 +321,10 @@ func (r *runner) prepare(ctx context.Context) error {
 	if len(problems) > 0 {
 		return problems
 	}
-	if secret := r.anySecret(); r.options.Video != nil && !r.options.VideoWithSecrets && secret != "" {
-		return fmt.Errorf("%w: a video cannot cover %s: leave out Options.Video, or set Options.VideoWithSecrets when everybody who gets the video may see what the page shows of it", saltimbanque.ErrInvalid, secret)
+	if r.options.Video != nil && !r.options.VideoMayFail {
+		if err := r.checkFilm(); err != nil {
+			return fmt.Errorf("%w: %w", saltimbanque.ErrInvalid, err)
+		}
 	}
 	if want, got := r.script.Browser, r.root.browser(); want != "" && want != got {
 		return fmt.Errorf("%w: the script asks for %s, but the page is in %s", saltimbanque.ErrUnsupported, want, got)
@@ -429,9 +462,8 @@ func (r *runner) typesSecret(s *Step) bool {
 
 func (r *runner) steps(ctx context.Context) error {
 	if ms := r.script.TimeoutMS; ms > 0 {
-		limit := &limitError{time.Duration(ms) * time.Millisecond, "the timeout_ms of the script", true}
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeoutCause(ctx, limit.after, limit)
+		ctx, cancel = r.limit(ctx, &limitError{time.Duration(ms) * time.Millisecond, "the timeout_ms of the script", true})
 		defer cancel()
 	}
 	if err := r.installClock(ctx); err != nil {
@@ -478,18 +510,18 @@ func (r *runner) runStep(ctx context.Context, i int) error {
 	}
 	res.Status = Running
 	r.notify(*res)
+	title := res.Name
+	if title == "" {
+		title = strings.TrimSpace(string(res.Verb) + " " + res.Target)
+	}
 	if r.options.Trace != nil {
-		title := res.Name
-		if title == "" {
-			title = strings.TrimSpace(string(res.Verb) + " " + res.Target)
-		}
 		defer r.root.group(title)()
 	}
 
 	started := time.Now()
-	limit := limitOf(&s)
-	stepCtx, cancel := context.WithTimeoutCause(ctx, limit.after, limit)
+	stepCtx, cancel := r.limit(ctx, limitOf(&s))
 	defer cancel()
+	stepCtx = r.labelled(stepCtx, title)
 	if err == nil {
 		err = r.do(stepCtx, &action{Step: s, secret: secret, result: res})
 	}

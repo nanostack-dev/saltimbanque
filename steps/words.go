@@ -25,6 +25,7 @@ const (
 	noHTTP   = "there is no step for requests: check what the page shows, or write responds under the step that sends one"
 	toMock   = "mock, to answer requests in place of the server"
 	noCookie = "there is no step for cookies: the program that runs the file sets them"
+	noVideo  = "there is no step for a video: write video: true at the top of the file"
 	noResize = "there is no resize step: write viewport: 1280x720 at the top of the file"
 	noImport = "there is no way to include another file: write its steps here"
 	noForce  = "there is no force: a step fails when a person could not do it either"
@@ -104,6 +105,7 @@ var verbWords = map[string]string{
 	"intercept": toMock, "route": toMock, "stub": toMock, "fulfill": toMock, "mocks": "mock", "mockresponse": toMock, "mockapi": toMock,
 	"setcookie": noCookie, "addcookies": noCookie, "clearcookies": noCookie, "localstorage": noCookie,
 	"resize": noResize, "viewport": noResize, "setviewportsize": noResize, "maximizewindow": noResize,
+	"video": noVideo, "recordvideo": noVideo, "record": noVideo, "recording": noVideo, "film": noVideo, "screencast": noVideo,
 	"include": noImport, "import": noImport, "use": noImport,
 }
 
@@ -185,6 +187,7 @@ var scriptWords = map[string]string{
 	"mock": "mocks", "routes": "mocks", "intercept": "mocks", "stubs": "mocks",
 	"auth": "http_credentials", "basicauth": "http_credentials", "httpauth": "http_credentials", "credentials": "http_credentials", "login": "http_credentials",
 	"overlay": "overlays", "popups": "overlays", "banners": "overlays", "handlers": "overlays",
+	"recordvideo": "video", "record": "video", "recording": "video", "film": "video", "screencast": "video",
 	"include": noImport, "import": noImport, "cookies": noCookie, "headers": "there is no key for headers: the program that runs the file sets them",
 }
 
@@ -222,6 +225,11 @@ var keyWords = map[string]string{
 }
 
 // wordsOf gives the table for the value of a key.
-var wordsOf = map[string]map[string]string{"role": roleWords, "state": stateWords, "browser": browserWords}
+var wordsOf = map[string]map[string]string{"role": roleWords, "state": stateWords, "browser": browserWords, "quality": qualityWords}
 
 var browserWords = map[string]string{"chrome": "chromium", "edge": "chromium", "msedge": "chromium", "gecko": "firefox", "safari": "webkit"}
+
+var qualityWords = map[string]string{
+	"best": "high", "max": "high", "good": "high", "full": "high", "normal": "medium", "default": "high", "middle": "medium",
+	"min": "low", "small": "low", "worst": "low",
+}

@@ -77,8 +77,11 @@ func (r report) print(w io.Writer) {
 	if r.Trace != "" {
 		fmt.Fprintf(w, "  trace: %s, open it with: npx playwright show-trace %[1]s\n", r.Trace)
 	}
-	if r.Video != "" {
+	switch {
+	case r.Video != "":
 		fmt.Fprintf(w, "  video: %s\n", r.Video)
+	case r.VideoFile != nil && r.VideoFile.Err != nil:
+		fmt.Fprintf(w, "  no video: %s\n", printable(r.VideoFile.Error))
 	}
 	n := map[steps.Status]int{}
 	for _, s := range r.Steps {
@@ -129,4 +132,6 @@ type report struct {
 	Downloads   []savedDownload `json:"downloads,omitempty"`
 	Trace       string          `json:"trace,omitempty"`
 	Video       string          `json:"video,omitempty"`
+
+	VideoFile *steps.VideoFile `json:"video_file,omitempty"` // what is in it, or why there is none
 }

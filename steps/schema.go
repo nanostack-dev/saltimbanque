@@ -30,6 +30,7 @@ func Schema() []byte {
 			"mock":        mapShape(mockKeys, "url"),
 			"response":    mapShape(responseKeys, "url"),
 			"credentials": mapShape(credentialKeys, "username", "password"),
+			"video":       object{"type": "object", "additionalProperties": false, "properties": properties(videoKeys)},
 		},
 	}
 	var b bytes.Buffer

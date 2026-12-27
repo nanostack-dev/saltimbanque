@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/saltimbanque"
+	"github.com/nanostack-dev/saltimbanque/internal/bridge"
 )
 
 // The runner talks to a browser through these small interfaces. engine.go
@@ -32,6 +33,8 @@ type page interface {
 	// record makes the file of a field of Options, such as HAR, from now on. stop copies it to
 	// its writer.
 	record(ctx context.Context, file recording) (stop func(context.Context) error, err error)
+	// film records a video of the page from now on. stop writes it.
+	film(ctx context.Context, v bridge.Video) (stop func(context.Context, io.Writer) (bridge.VideoFile, error), err error)
 	// group puts what happens until end under a name in the trace.
 	group(name string) (end func())
 	// closeOverlay clicks on an element whenever another one is visible, until stop is called.

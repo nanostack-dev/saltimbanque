@@ -101,6 +101,6 @@ func (o *Overlay) pathTo(t *Target) []lookup { return append(framesOf(o.Frame), 
 func (e enginePage) closeOverlay(when, click []lookup) (stop func()) {
 	button := e.find(click).(engineElement).l
 	return e.p.AddLocatorHandler(e.find(when).(engineElement).l, func(ctx context.Context, _ *saltimbanque.Locator) error {
-		return button.Click(ctx)
+		return button.Click(unlabelled(ctx))
 	}).Stop
 }

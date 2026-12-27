@@ -145,13 +145,6 @@ func (e enginePage) authenticate(ctx context.Context, login saltimbanque.HTTPCre
 }
 
 func (e enginePage) record(ctx context.Context, file recording) (stop func(context.Context) error, err error) {
-	if file.what == recordVideo {
-		stop, err := bridge.RecordVideo(e.p, file.format, file.withSecrets)
-		if err != nil {
-			return nil, err
-		}
-		return func(ctx context.Context) error { return stop(ctx, file.to) }, nil
-	}
 	dir, remove, err := bridge.TempDir(e.p.Context())
 	if err != nil {
 		return nil, err
@@ -181,6 +174,10 @@ func (e enginePage) record(ctx context.Context, file recording) (stop func(conte
 	}, nil
 }
 
+func (e enginePage) film(ctx context.Context, v bridge.Video) (stop func(context.Context, io.Writer) (bridge.VideoFile, error), err error) {
+	return bridge.RecordVideo(ctx, e.p, v)
+}
+
 func copyFile(to io.Writer, path string) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -207,7 +204,7 @@ const filledJS = `fields => fields.flatMap((e, i) => {
 	return value !== '' && isVisible ? [i] : [];
 })`
 
-func (e enginePage) screenshot(ctx context.Context, cover []element) ([]byte, error) {
+func (e enginePage) screenshot(ctx context.Context, cover []element) (picture []byte, err error) {
 	passwords := e.p.Locator("css=input[type=password]")
 	var filled []int
 	if err := passwords.EvaluateAll(ctx, filledJS, &filled); err != nil {
@@ -220,7 +217,11 @@ func (e enginePage) screenshot(ctx context.Context, cover []element) ([]byte, er
 	for _, c := range cover {
 		masks = append(masks, c.(engineElement).l)
 	}
-	return e.p.Screenshot(ctx, saltimbanque.Mask(masks...))
+	err = bridge.WithoutMarks(ctx, e.p, func() (err error) {
+		picture, err = e.p.Screenshot(ctx, saltimbanque.Mask(masks...))
+		return err
+	})
+	return picture, err
 }
 
 // textPattern turns a text into an argument of the saltimbanque finders.

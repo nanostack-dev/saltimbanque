@@ -20,6 +20,9 @@ type File struct {
 	// how long that picture was there by then, or 0 when the file does not tell. In a video of a
 	// few 100 ms it can be less than the truth, see spreadPictures.
 	Still time.Duration
+
+	Width, Height int           // of the picture
+	Duration      time.Duration // of all pictures
 }
 
 // Finish makes the file that a browser has written ready for players. Half a part at the end
@@ -30,7 +33,7 @@ func Finish(f *os.File, rate int) (v File, err error) {
 	if err != nil {
 		return v, err
 	}
-	scale := uint32(0)
+	scale, sum := uint32(0), uint64(0)
 	var last, before uint32 // how long the last two pictures take
 	whole := int64(0)       // where the last complete part ends
 	for at := int64(0); at < end; {
@@ -41,6 +44,7 @@ func Finish(f *os.File, rate int) (v File, err error) {
 		switch name {
 		case "moov":
 			scale = timeScale(f, start, next)
+			v.Width, v.Height = size(f, start, next)
 			whole = next
 		case "moof":
 			times, err := spreadPictures(f, start, next, scale, scale/uint32(rate)) //nolint:gosec // 1 to 60
@@ -49,6 +53,7 @@ func Finish(f *os.File, rate int) (v File, err error) {
 			}
 			for _, t := range times {
 				before, last = last, t
+				sum += uint64(t)
 			}
 		case "mdat":
 			v.Parts++
@@ -60,6 +65,7 @@ func Finish(f *os.File, rate int) (v File, err error) {
 	}
 	if scale > 0 {
 		v.Still = time.Duration(before) * time.Second / time.Duration(scale)
+		v.Duration = time.Duration(float64(sum) / float64(scale) * float64(time.Second))
 	}
 	return v, f.Truncate(whole)
 }
@@ -86,6 +92,27 @@ func timeScale(f *os.File, at, end int64) uint32 {
 		at = next
 	}
 	return 0
+}
+
+// size returns that of the first track.
+func size(f *os.File, at, end int64) (width, height int) {
+	for at < end {
+		name, start, next := BoxAt(f, at, end)
+		switch {
+		case next == 0:
+			return 0, 0
+		case name == "trak":
+			return size(f, start, next)
+		case name == "tkhd": // they are the last, as whole numbers of 16 bits with a fraction of 16
+			sides := make([]byte, 8)
+			if n, _ := f.ReadAt(sides, next-8); n < len(sides) {
+				return 0, 0
+			}
+			return int(binary.BigEndian.Uint16(sides)), int(binary.BigEndian.Uint16(sides[4:]))
+		}
+		at = next
+	}
+	return 0, 0
 }
 
 // BoxAt reads the start of a box. next is 0 when the box is not complete.

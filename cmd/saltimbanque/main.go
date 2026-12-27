@@ -37,7 +37,8 @@ Options of run:
   --secret-env NAME             take {{NAME}} from the environment variable NAME and
                                 keep it out of all output; [NAME=]VARIABLE names both
   --file NAME=PATH              the file that an upload step calls NAME
-  --out DIRECTORY               save screenshots and downloads, and a picture of a failure
+  --out DIRECTORY               save screenshots, downloads and the video that the file asks
+                                for, and a picture of a failure
   --trace FILE                  record each step with the page before and after it; look at
                                 it with: npx playwright show-trace FILE
   --video FILE.mp4              film the page; .webm and .gif need ffmpeg
