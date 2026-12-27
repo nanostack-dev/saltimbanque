@@ -2,6 +2,7 @@ package steps_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -209,5 +210,44 @@ steps:
 	defer page.Close()
 	if _, err := steps.Run(t.Context(), page, script, steps.Options{Video: io.Discard}); err != nil {
 		t.Error(err)
+	}
+}
+
+// What a step waits for counts, and it has all of its time for that.
+func TestLimitsOfStepsThatAreShown(t *testing.T) {
+	b := launch(t)
+	const page = `<!doctype html><title>Late</title><div role=textbox aria-label=Notes contenteditable></div>
+<div role=checkbox aria-checked=false aria-label=Gift>Gift</div>
+<script>
+const editor = document.querySelector('[role=textbox]'), box = document.querySelector('[role=checkbox]');
+editor.addEventListener('beforeinput', e => { e.preventDefault(); setTimeout(() => editor.textContent = e.data, 500); });
+box.onclick = () => setTimeout(() => box.setAttribute('aria-checked', 'true'), 500);
+</script>`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, page) }))
+	defer server.Close()
+	for name, c := range map[string]struct{ step, want string }{
+		"an editor that is slow":   {"fill: {label: Notes}\n    value: Tea\n    timeout_ms: 900", ""},
+		"a checkbox that is slow":  {"check: {label: Gift}\n    timeout_ms: 900", ""},
+		"a field that never comes": {"fill: {label: Name}\n    value: Ada\n    timeout_ms: 300", "gave up after 300ms, the timeout_ms of this step"},
+	} {
+		for _, shows := range []string{"false", "true"} {
+			script, err := steps.Parse([]byte("base_url: " + server.URL + "\nvideo: {show_actions: " + shows + "}\nsteps:\n  - goto: /\n  - " + c.step + "\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			page, err := b.NewPage(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			_, err = steps.Run(ctx, page, script, steps.Options{Video: io.Discard})
+			cancel()
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Errorf("%s, show_actions %s: %v", name, shows, err)
+			}
+			if err := page.Close(); err != nil {
+				t.Error(err)
+			}
+		}
 	}
 }

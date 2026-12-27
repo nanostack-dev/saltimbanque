@@ -221,6 +221,36 @@ func TestLimitsWhileAnActionIsShown(t *testing.T) {
 	})
 }
 
+// A page that makes an action start again and again, or that never shows it, does not hold the
+// limits up for good.
+func TestPageDoesNotHoldTheLimits(t *testing.T) {
+	for name, c := range map[string]struct{ shown, pause time.Duration }{
+		"one that hangs":    {time.Hour, 0},
+		"one after another": {500 * time.Millisecond, time.Millisecond},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			p := newFake()
+			p.on = func(ctx context.Context, call string) error {
+				for strings.HasPrefix(call, "click") && ctx.Err() == nil {
+					release := ctx.Value(bridge.ActionLabel{}).(*bridge.Label).Hold()
+					select {
+					case <-ctx.Done():
+					case <-time.After(c.shown):
+					}
+					release()
+					time.Sleep(c.pause)
+				}
+				return ctx.Err()
+			}
+			began := time.Now()
+			_, err := run(t.Context(), p, mustParse(t, "video: {show_actions: true}\nsteps:\n  - click: button\n    timeout_ms: 300\n"), Options{Video: io.Discard})
+			if took := time.Since(began); took > maxShows+time.Second || err == nil || !strings.Contains(err.Error(), "gave up after 300ms, the timeout_ms of this step") {
+				t.Errorf("%s: %v after %v", name, err, took)
+			}
+		})
+	}
+}
+
 func TestLabelIsShort(t *testing.T) {
 	if got := []rune(shorten(strings.Repeat("é", 500))); len(got) != maxLabel || got[maxLabel-1] != '…' {
 		t.Errorf("%d characters: %s", len(got), string(got))

@@ -548,7 +548,7 @@ steps:
 | `size` | The picture fits in it and keeps the shape of the page. The default is the size of the page, up to 1920 by 1920. Half the width and height take 0.4 to 0.5 of the bytes |
 | `quality` | `high` (default), `medium` or `low`, for a smaller file. An mp4 file gets softer, and with `low` the smallest gray text can be hard to read. A gif gets 64 or 16 colors in place of 256, and its text stays sharp |
 | `fps` | Pictures a second at most, from 1 to 60, for a gif to 50. The default is 25, for a gif 10. Less makes the video less smooth, but hardly smaller |
-| `show_actions` | `true` shows the pointer, an outline around the element and the name of the step before each action. Each action takes half a second longer. The limits of the steps and of the file do not count that time, and the pictures that steps take do not show it |
+| `show_actions` | `true` shows the pointer, an outline around the element and the name of the step before each action. Each action takes half a second longer. The limits of the steps and of the file do not count that time, for up to 5 seconds of a step, and the pictures that steps take do not show it |
 | `with_secrets` | `true` films a run with secrets too. Nothing can cover a secret in a video: everybody who gets it sees what the page shows |
 
 This is what 8 to 12 seconds took at 1280 by 720:

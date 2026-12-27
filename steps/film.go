@@ -106,21 +106,33 @@ func (r *runner) checkFilm() error {
 	}
 }
 
+// maxShows is how long the limits stand still for one step, however often its actions are shown.
+// A drag has two of them.
+const maxShows = 5 * time.Second
+
 // labelled gives the actions of a step their label in the video. The limits of the script and of
 // the step, which are there already, stand still while it is there, so that a step does and proves the same with it.
+// They do so for maxShows at most: a page that hangs, or that takes the element away each time, does not hold them up.
 func (r *runner) labelled(ctx context.Context, title string) context.Context {
 	if !r.shows {
 		return ctx
 	}
-	limits := slices.Clone(r.limits)
+	limits, left := slices.Clone(r.limits), maxShows
 	return context.WithValue(ctx, bridge.ActionLabel{}, &bridge.Label{Title: shorten(title), Hold: func() (release func()) {
+		began := time.Now()
 		for _, l := range limits {
 			l.stop()
 		}
-		return func() {
+		goOn := sync.OnceFunc(func() {
 			for _, l := range limits {
 				l.goOn()
 			}
+		})
+		timer := time.AfterFunc(left, goOn)
+		return func() {
+			timer.Stop()
+			goOn()
+			left = max(0, left-time.Since(began)) // the actions of a step come one after the other
 		}
 	}})
 }

@@ -35,7 +35,7 @@ type Result struct {
 	Pages       []OpenedPage `json:"pages,omitempty"`   // pages that opened during the run
 	Dialogs     []Dialog     `json:"dialogs,omitempty"` // dialogs that no step declared
 	Downloads   []Download   `json:"downloads,omitempty"`
-	Video       *VideoFile   `json:"video,omitempty"` // nil when Options.Video is
+	Video       *VideoFile   `json:"video,omitempty"` // nil without Options.Video, and when the run stopped before the recording
 }
 
 // VideoFile is what Options.Video has got.

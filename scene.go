@@ -149,14 +149,12 @@ func (p *Page) showAction(ctx context.Context, a *action, s *spot, at *point) er
 		return nil
 	}
 	title := strings.TrimSpace(a.op + " " + a.target)
-	// The time counts for the limit of the action. So a click with 300 ms would fail in a file of
-	// steps, but its limits stand still meanwhile.
-	if label, ok := ctx.Value(bridge.ActionLabel{}).(*bridge.Label); ok {
+	label, isLabelled := ctx.Value(bridge.ActionLabel{}).(*bridge.Label)
+	if isLabelled {
 		if label == nil {
 			return nil
 		}
 		title = label.Title
-		defer label.Hold()()
 	}
 	shown := cmp.Or(style.Duration, actionShown)
 	mark := &injected.Mark{
@@ -172,6 +170,12 @@ func (p *Page) showAction(ctx context.Context, a *action, s *spot, at *point) er
 			return err
 		}
 		a.shown = max(a.shown, 1)
+	}
+	// The time counts for the limit of the action. So a click with 300 ms would fail in a file of
+	// steps, but its limits stand still meanwhile. The search for the element above does count: it
+	// ends with the limit, or never.
+	if isLabelled {
+		defer holdLimits(ctx, label, s)()
 	}
 	mu.Lock()
 	p.scene.marks++
@@ -195,6 +199,18 @@ func (p *Page) showAction(ctx context.Context, a *action, s *spot, at *point) er
 	mu.Unlock()
 	draw()
 	return nil
+}
+
+// holdLimits stops the limits of a step until release, which gives the try the time back too.
+func holdLimits(ctx context.Context, label *bridge.Label, s *spot) (release func()) {
+	before, _ := ctx.Deadline()
+	goOn := label.Hold()
+	return func() {
+		goOn()
+		if after, ok := ctx.Deadline(); ok && s != nil {
+			s.deadline = s.deadline.Add(after.Sub(before))
+		}
+	}
 }
 
 // box waits for the element and returns its box in the main viewport, or nil when it has none.
