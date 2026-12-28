@@ -325,3 +325,32 @@ func TestIgnoredRepeat(t *testing.T) {
 		t.Errorf("the reason is %q", why)
 	}
 }
+
+// Google Chrome attaches its own window, of the type browser_ui, before the page. It took the
+// place of the hidden page, whose requests then went to the server.
+func TestAWindowIsNotTheHiddenPage(t *testing.T) {
+	b, e := open(t)
+	created, err := b.NewContext(t.Context(), driver.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := created.(*Context)
+	b.mu.Lock()
+	c.hiding = true
+	b.mu.Unlock()
+	b.onAttached(attachedEvent{SessionID: "window", TargetInfo: targetInfo{TargetID: "window", Type: "browser_ui", BrowserContextID: string(c.id)}})
+	b.mu.Lock()
+	kept := c.hiding
+	b.mu.Unlock()
+	if !kept {
+		t.Fatal("the window took the place of the hidden page")
+	}
+
+	id, err := c.NewPage(t.Context(), driver.NewPage{Hidden: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened := find[driver.PageOpened](t, e, id, nil); !opened.Hidden {
+		t.Error("the page is not hidden")
+	}
+}

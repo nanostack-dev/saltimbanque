@@ -117,6 +117,7 @@ This file learns. When a change teaches you something about Chromium, the protoc
 ### Process
 
 - Full Google Chrome on macOS outlives a killed parent. The headless shell does not. `LIF-06`
+- Full Google Chrome attaches a target of the type `browser_ui`, its window, before each page. Take the next target for the new page only when it is a page. `TestAWindowIsNotTheHiddenPage`
 - After `Target.closeTarget` a page has 500 ms to unload, and each new command starts them again. Full Chromium 148 can also forget the command during a commit. Ask again, but only after 750 ms. `TestCloseDuringNavigation`
 - Chromium sends no event for the download of an iframe that is gone, 1 of 40, and still writes the file. Refuse downloads in the browser unless somebody waits, and search the directory while they are allowed. `TestRefusedDownloads`
 - The browser keeps the last 1,000 console messages with their objects, and more for a client that does not release them, for each worker too. `TestLoggedObjectsAreReleased` The headless shell also writes them to its error output, and our errors show that to all contexts. `--log-level=1` stops it, but only beside `--enable-logging`. `TestConsoleIsNotInErrors`
