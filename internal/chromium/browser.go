@@ -134,7 +134,7 @@ func (b *Browser) onAttached(e attachedEvent) {
 	var settings driver.Settings
 	if c != nil {
 		settings = c.settings
-		if info.OpenerID == "" {
+		if info.Type == "page" && info.OpenerID == "" { // not the window of Google Chrome, which comes first
 			hidden, c.hiding = c.hiding, false
 		}
 	}
